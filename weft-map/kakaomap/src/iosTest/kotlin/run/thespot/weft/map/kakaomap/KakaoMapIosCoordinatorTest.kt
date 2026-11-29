@@ -2,10 +2,11 @@ package run.thespot.weft.map.kakaomap
 
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import run.thespot.weft.core.map.MapCircle
 import run.thespot.weft.core.map.MapPolygon
 import run.thespot.weft.core.map.MapPolyline
 import run.thespot.weft.core.map.MapMarker
+import run.thespot.weft.core.map.MapScope
 import run.thespot.weft.core.map.MapMarkerEvent
 import run.thespot.weft.core.map.Marker
 import run.thespot.weft.core.map.Polyline
@@ -327,10 +329,10 @@ class KakaoMapIosCoordinatorTest {
 
         val rgba = translucent.toKakaoMapIosOverlayColor()
 
-        assertEquals(1.0, rgba.red)
-        assertEquals(0.5, rgba.green)
-        assertEquals(0.25, rgba.blue)
-        assertTrue(kotlin.math.abs(rgba.alpha - 0.4) < 0.000001)
+        assertEquals(translucent.red.toDouble(), rgba.red)
+        assertEquals(translucent.green.toDouble(), rgba.green)
+        assertEquals(translucent.blue.toDouble(), rgba.blue)
+        assertEquals(translucent.alpha.toDouble(), rgba.alpha)
         assertEquals(3uL, 2.6f.toKakaoMapIosStrokeWidth())
         assertEquals(3, 2.6f.toKakaoMapIosZOrder())
     }
@@ -674,30 +676,24 @@ private class MapContentFactory : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + context)
     private val recomposerJob = scope.launch { recomposer.runRecomposeAndApplyChanges() }
     private val composition = Composition(NoOpApplier, recomposer)
-    private val markers = mutableStateOf(emptyList<MapMarker>())
-    private val polylines = mutableStateOf(emptyList<MapPolyline>())
-    private val polygons = mutableStateOf(emptyList<MapPolygon>())
-    private val circles = mutableStateOf(emptyList<MapCircle>())
-    private val content = mutableStateOf<MapContent?>(null)
+    private val currentContent = mutableStateOf<@Composable MapScope.() -> Unit>(
+        emptyContentLambda,
+        policy = neverEqualPolicy(),
+    )
+    private val snapshots = mutableListOf<MapContent>()
     private var frameTimeNanos = 0L
 
     init {
         composition.setContent {
-            val snapshot = rememberMapContent {
-                markers.value.forEach { Marker(it) }
-                polylines.value.forEach { Polyline(it) }
-                polygons.value.forEach { Polygon(it) }
-                circles.value.forEach { Circle(it) }
-            }
-            SideEffect { content.value = snapshot }
+            snapshots += rememberMapContent(currentContent.value)
         }
         recompose()
     }
 
     fun content(markers: List<MapMarker>): MapContent {
-        this.markers.value = markers
+        currentContent.value = { markers.forEach { Marker(it) } }
         recompose()
-        return checkNotNull(content.value) { "Map content was not published by composition." }
+        return snapshots.last()
     }
 
     fun contentWithPolyline(polyline: MapPolyline): MapContent =
@@ -708,12 +704,13 @@ private class MapContentFactory : AutoCloseable {
         polygons: List<MapPolygon> = emptyList(),
         circles: List<MapCircle> = emptyList(),
     ): MapContent {
-        markers.value = emptyList()
-        this.polylines.value = polylines
-        this.polygons.value = polygons
-        this.circles.value = circles
+        currentContent.value = {
+            polylines.forEach { Polyline(it) }
+            polygons.forEach { Polygon(it) }
+            circles.forEach { Circle(it) }
+        }
         recompose()
-        return checkNotNull(content.value) { "Map content was not published by composition." }
+        return snapshots.last()
     }
 
     private fun recompose() {
@@ -731,6 +728,8 @@ private class MapContentFactory : AutoCloseable {
         scope.cancel()
     }
 }
+
+private val emptyContentLambda: @Composable MapScope.() -> Unit = {}
 
 private object NoOpApplier : AbstractApplier<Unit>(Unit) {
     override fun insertTopDown(index: Int, instance: Unit) = Unit
