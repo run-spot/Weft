@@ -23,3 +23,4 @@
 ## Harness
 
 - [Profiles, scaffold generator, and verification](harness.md)
+- [Codex app builder plugin](../plugins/weft-app-builder/skills/weft-app-builder/SKILL.md)

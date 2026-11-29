@@ -78,5 +78,10 @@ class RequiredAppStackTests(unittest.TestCase):
             )
 
 
+class CodexPluginTests(unittest.TestCase):
+    def test_portable_plugin_and_local_marketplace_are_consistent(self) -> None:
+        self.assertEqual(weft.verify_codex_plugin(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
