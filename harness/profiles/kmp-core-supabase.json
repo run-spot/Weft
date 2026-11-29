@@ -5,7 +5,19 @@
   "description": "Share Kotlin domain and data behavior, keep app UI in Kotlin, and use Supabase Auth and managed backend services.",
   "uiSharing": "kotlin-platform",
   "backend": "supabase",
+  "standardModules": {
+    "network": "shared/core",
+    "presentation": "shared/feature",
+    "compositionRoot": "shared/feature",
+    "buildLogic": "build-logic"
+  },
   "modules": [
+    {
+      "path": "build-logic",
+      "kind": "gradle-build-logic",
+      "responsibility": "Included Gradle build for versioned app convention plugins, Ktorfit/KSP, Koin Compiler Plugin, and shared build checks.",
+      "sourceSets": ["main/kotlin"]
+    },
     {
       "path": "androidApp",
       "kind": "android-application",

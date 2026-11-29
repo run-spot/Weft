@@ -40,12 +40,26 @@ GROOVY_DEPENDENCY_RE = re.compile(
 )
 ADD_DEPENDENCY_RE = re.compile(r"\b(dependencies\s*\.\s*)?add(?:Provider|AllLater|All)?\s*\(")
 COORDINATE_RE = re.compile(r"(?P<group>[A-Za-z0-9_.-]+):(?P<artifact>[A-Za-z0-9_.-]+)")
+GRADLE_PROJECT_KINDS = {
+    "android-application",
+    "compose-multiplatform-app",
+    "kmp-library",
+    "kmp-feature",
+    "spring-boot-application",
+    "server-feature",
+}
 REPOSITORY_TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".py", ".sh"}
 GENERATED_PATH_PARTS = {".git", ".gradle", "build", "checkouts", "swiftPMCheckout"}
 REQUIRED_SKILL_RULES = {
     "weft-architect": (
         "dependency-policy.md",
-        "hard allowlist",
+        "required stack plus hard allowlist",
+        "Ktor Client",
+        "Koin Annotations",
+        "Montage",
+        "Gradle multi-project build",
+        "included",
+        "build-logic",
         "UIApplicationDelegate",
         "app UI, state, and business behavior in Kotlin",
         "policy blocker",
@@ -56,7 +70,12 @@ REQUIRED_SKILL_RULES = {
     ),
     "weft-scaffold": (
         "dependency-policy.md",
-        "strict direct-dependency allowlist",
+        "required Ktor Client/Ktorfit/Kotlin Serialization stack",
+        "Montage design system",
+        "Koin Annotations composition root",
+        "multi-project Gradle layout",
+        "included",
+        "build-logic",
         "ios_implementation: kotlin-first",
         "ask whether the team will operate a separate server",
         "do not treat PKCE itself as requiring a backend",
@@ -70,6 +89,10 @@ REQUIRED_SKILL_RULES = {
     ),
     "weft-review": (
         "dependency-policy.md",
+        "required Ktor Client/Ktorfit/Kotlin Serialization",
+        "Koin Annotations/Compiler Plugin",
+        "included",
+        "build-logic",
         "unapproved or unparsed dependency",
         "blocking policy violation",
         "Kotlin owns iOS app startup",
@@ -96,7 +119,16 @@ def load_profiles() -> dict[str, dict[str, Any]]:
         except (OSError, json.JSONDecodeError) as error:
             raise WeftError(f"cannot read profile {path.name}: {error}") from error
 
-        required = {"schemaVersion", "id", "title", "description", "uiSharing", "backend", "modules"}
+        required = {
+            "schemaVersion",
+            "id",
+            "title",
+            "description",
+            "uiSharing",
+            "backend",
+            "standardModules",
+            "modules",
+        }
         missing = required - profile.keys()
         if missing:
             raise WeftError(f"{path.name} is missing fields: {', '.join(sorted(missing))}")
@@ -110,6 +142,7 @@ def load_profiles() -> dict[str, dict[str, Any]]:
             raise WeftError(f"{path.name} must list one or more modules")
 
         seen_paths: set[str] = set()
+        modules_by_path: dict[str, dict[str, Any]] = {}
         for module in profile["modules"]:
             if not isinstance(module, dict) or not {"path", "kind", "responsibility", "sourceSets"} <= module.keys():
                 raise WeftError(f"{path.name} has an invalid module entry")
@@ -117,8 +150,39 @@ def load_profiles() -> dict[str, dict[str, Any]]:
             if module_path.is_absolute() or ".." in module_path.parts or str(module_path) in seen_paths:
                 raise WeftError(f"{path.name} has an unsafe or duplicate module path: {module['path']}")
             seen_paths.add(str(module_path))
+            modules_by_path[str(module_path)] = module
             if not isinstance(module["sourceSets"], list):
                 raise WeftError(f"{path.name}: {module['path']} sourceSets must be a list")
+        standard_modules = profile["standardModules"]
+        required_roles = {"network", "presentation", "compositionRoot", "buildLogic"}
+        if (
+            not isinstance(standard_modules, dict)
+            or set(standard_modules) != required_roles
+            or any(not isinstance(module_path, str) for module_path in standard_modules.values())
+        ):
+            raise WeftError(f"{path.name} must map the required app stack to standard modules")
+        for role, module_path in standard_modules.items():
+            if module_path not in modules_by_path:
+                raise WeftError(f"{path.name} standard module {role} does not exist: {module_path}")
+        if modules_by_path[standard_modules["buildLogic"]]["kind"] != "gradle-build-logic":
+            raise WeftError(f"{path.name} buildLogic must point to a gradle-build-logic module")
+        if modules_by_path[standard_modules["network"]]["kind"] != "kmp-library":
+            raise WeftError(f"{path.name} network must point to a kmp-library module")
+        if modules_by_path[standard_modules["presentation"]]["kind"] not in {
+            "compose-multiplatform-app",
+            "kmp-feature",
+        }:
+            raise WeftError(f"{path.name} presentation must point to a Compose app or KMP feature module")
+        if modules_by_path[standard_modules["compositionRoot"]]["kind"] not in {
+            "compose-multiplatform-app",
+            "kmp-feature",
+        }:
+            raise WeftError(f"{path.name} compositionRoot must point to a Compose app or KMP feature module")
+        project_modules = [
+            module for module in profile["modules"] if module["kind"] in GRADLE_PROJECT_KINDS
+        ]
+        if len(project_modules) < 2:
+            raise WeftError(f"{path.name} must define a multi-project Gradle app")
         module_kinds = {module["kind"] for module in profile["modules"]}
         if profile["backend"] == "supabase" and "supabase-project" not in module_kinds:
             raise WeftError(f"{path.name} must include a supabase-project module")
@@ -149,7 +213,9 @@ def show_plan(profile: dict[str, Any]) -> None:
     print(f"- UI sharing: {profile['uiSharing']}")
     print(f"- Backend: {profile['backend']}")
     print("- Authentication: OAuth 2.0 Authorization Code with PKCE")
-    print("- Dependency policy: strict Weft/Montage/networking allowlist")
+    print("- Required stack: Ktor Client + Ktorfit + Kotlin Serialization; Koin Annotations; Montage")
+    print("- Gradle: multi-project build with included build-logic and weft.* convention plugins")
+    print("- Dependency policy: required stack plus strict direct-dependency allowlist")
     print("- iOS implementation: Kotlin-first; Swift is limited to Xcode bootstrap, widgets/extensions, and SDK façades")
     print("- Toolchain: choose an officially compatible tuple; no versions are pinned by this plan.")
     print()
@@ -157,7 +223,11 @@ def show_plan(profile: dict[str, Any]) -> None:
     for module in profile["modules"]:
         print(f"- `{module['path']}` ({module['kind']}): {module['responsibility']}")
     print()
-    print("This plan is a structural starting point. Read the matching architecture docs before adding build files.")
+    print("Stack module ownership:")
+    for role, module_path in profile["standardModules"].items():
+        print(f"- {role}: {module_path}")
+    print()
+    print("This plan records the required build architecture. The current scaffold is still structural and needs validated build files.")
 
 
 def write_module(root: Path, module: dict[str, Any]) -> None:
@@ -178,6 +248,10 @@ def write_module(root: Path, module: dict[str, Any]) -> None:
                 "",
                 "Never commit access tokens, database passwords, OAuth client secrets, or Supabase secret/service-role keys. Use ignored local environment files and deployment secret storage.",
             ]
+        )
+    elif module["kind"] == "gradle-build-logic":
+        readme.append(
+            "This is the included Gradle build for shared app convention plugins. Add versioned weft.* convention plugins here and include this build from the root settings file."
         )
     else:
         readme.append(
@@ -215,14 +289,21 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         "ui_sharing: " + profile["uiSharing"],
         "backend: " + profile["backend"],
         "auth_flow: oauth2-authorization-code-pkce",
-        "dependency_policy: strict-direct-dependency-allowlist",
+        "app_stack: weft-standard",
+        "networking: ktor-client-ktorfit-kotlinx-serialization",
+        "design_system: montage-kmp",
+        "dependency_injection: koin-annotations",
+        "gradle_structure: multi-project-with-build-logic",
+        "dependency_policy: required-stack-and-strict-allowlist",
         "ios_implementation: kotlin-first",
         "toolchain_status: undecided",
         "",
         "## Decisions to finish",
         "",
         "- Select an exact Kotlin/Gradle/AGP/Compose/Xcode tuple using the Weft toolchain policy.",
-        "- Add build scripts and CI, then verify Android and iOS targets before calling this project build-ready.",
+        "- Implement the required shared-core Ktor/Ktorfit stack, profile-owned Montage/Koin composition root, and platform HTTP engines.",
+        "- Add build-logic convention plugins, apply a weft.* convention in every Gradle project, and enforce dependency verification by default.",
+        "- Add build scripts and CI, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
         "- Record the PKCE authorization issuer, app callback URLs, verifier/token storage boundary, and API token validation owner.",
         "- Provision credentials through the selected backend's deployment secret store; never commit production secrets.",
         "- Keep app startup, UIApplicationDelegate-level behavior, app UI, and business logic in Kotlin; limit Swift app code to an Xcode bootstrap/forwarder.",
@@ -236,11 +317,11 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
     (target / "WEFT.md").write_text("\n".join(manifest) + "\n", encoding="utf-8")
     (target / "README.md").write_text(
         f"# {name}\n\nGenerated with Weft profile `{profile['id']}`.\n\n"
-        "This is a structural scaffold, not a build-ready app. See `WEFT.md` for the decisions still required.\n",
+        "This is a structural scaffold, not a build-ready app. It records the mandatory Weft app stack; see WEFT.md for the build and validation work still required.\n",
         encoding="utf-8",
     )
     print(f"Created structural scaffold at {target}")
-    print("Next: review WEFT.md, select a verified toolchain tuple, then add build configuration.")
+    print("Next: implement the required stack and build-logic conventions, select a verified toolchain tuple, then validate Android and iOS.")
 
 
 def verify_skills() -> list[str]:
@@ -277,6 +358,26 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
             errors.append(f"missing required document: {path}")
     if not DEPENDENCY_POLICY_PATH.is_file():
         errors.append("missing dependency allowlist: harness/dependency-policy.json")
+    else:
+        try:
+            dependency_policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            errors.append(f"cannot read dependency policy: {error}")
+        else:
+            if (
+                dependency_policy.get("schemaVersion") != 2
+                or dependency_policy.get("mode") != "strict-direct-dependency-allowlist"
+            ):
+                errors.append("dependency policy must use schemaVersion 2 and strict direct-dependency mode")
+            required_stack = dependency_policy.get("requiredApplicationStack")
+            if not isinstance(required_stack, dict):
+                errors.append("dependency policy must define requiredApplicationStack")
+            elif not {
+                "dependencies",
+                "plugins",
+                "gradle",
+            } <= required_stack.keys():
+                errors.append("requiredApplicationStack must define dependencies, plugins, and Gradle structure")
     errors.extend(verify_skills())
     errors.extend(verify_relative_markdown_links())
     errors.extend(verify_repository_language())
@@ -369,8 +470,17 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
                 errors.append(f"missing planned source set: {module['path']}/src/{source_set}")
     if not re.search(r"^toolchain_status:\s*\S+", manifest, re.MULTILINE):
         errors.append("WEFT.md must record a toolchain status")
-    if not re.search(r"^dependency_policy:\s*strict-direct-dependency-allowlist\s*$", manifest, re.MULTILINE):
-        errors.append("WEFT.md must adopt the strict direct-dependency allowlist")
+    required_manifest = {
+        "app_stack": "weft-standard",
+        "networking": "ktor-client-ktorfit-kotlinx-serialization",
+        "design_system": "montage-kmp",
+        "dependency_injection": "koin-annotations",
+        "gradle_structure": "multi-project-with-build-logic",
+        "dependency_policy": "required-stack-and-strict-allowlist",
+    }
+    for key, value in required_manifest.items():
+        if not re.search(rf"^{re.escape(key)}:\s*{re.escape(value)}\s*$", manifest, re.MULTILINE):
+            errors.append(f"WEFT.md must record {key}: {value}")
     if not re.search(r"^ios_implementation:\s*kotlin-first\s*$", manifest, re.MULTILINE):
         errors.append("WEFT.md must adopt Kotlin-first iOS app implementation")
     project_readme = project / "README.md"
@@ -379,6 +489,7 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     elif "structural scaffold" not in project_readme.read_text(encoding="utf-8"):
         errors.append("project README must state whether this scaffold is build-ready")
     errors.extend(verify_project_dependencies(project, profile))
+    errors.extend(verify_gradle_structure(project, profile))
     return errors
 
 
@@ -421,6 +532,31 @@ def load_catalog_coordinates(project: Path) -> dict[str, tuple[str, str]]:
                 coordinate.group("group"),
                 coordinate.group("artifact"),
             )
+    return aliases
+
+
+def load_catalog_plugin_ids(project: Path) -> dict[str, str]:
+    aliases: dict[str, str] = {}
+    catalog_path = project / "gradle" / "libs.versions.toml"
+    if not catalog_path.is_file():
+        return aliases
+
+    in_plugins = False
+    for line in catalog_path.read_text(encoding="utf-8").splitlines():
+        section = re.match(r"^\s*\[([^]]+)\]\s*$", line)
+        if section:
+            in_plugins = section.group(1) == "plugins"
+            continue
+        if not in_plugins:
+            continue
+
+        entry = re.match(r"^\s*([A-Za-z0-9_.-]+)\s*=\s*(.+?)\s*$", line)
+        if not entry:
+            continue
+        alias, value = entry.groups()
+        plugin_id = re.search(r"\bid\s*=\s*['\"]([^'\"]+)['\"]", value)
+        if plugin_id:
+            aliases[normalize_catalog_alias(alias)] = plugin_id.group(1)
     return aliases
 
 
@@ -525,6 +661,7 @@ def verify_dependency_argument(
     relative: Path,
     aliases: dict[str, tuple[str, str]],
     policy: dict[str, Any],
+    declared_coordinates: set[tuple[str, str]] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     if is_local_project_dependency(argument):
@@ -536,6 +673,8 @@ def verify_dependency_argument(
     if coordinates:
         for coordinate in coordinates:
             group, artifact = coordinate.group("group", "artifact")
+            if declared_coordinates is not None:
+                declared_coordinates.add((group, artifact))
             if not coordinate_is_approved(group, artifact, policy):
                 errors.append(
                     f"unapproved dependency in {relative}: {group}:{artifact}; "
@@ -551,6 +690,8 @@ def verify_dependency_argument(
             errors.append(f"unresolved version catalog alias in {relative}: libs.{alias_match.group(1)}")
             return errors
         group, artifact = coordinate
+        if declared_coordinates is not None:
+            declared_coordinates.add((group, artifact))
         if not coordinate_is_approved(group, artifact, policy):
             errors.append(
                 f"unapproved dependency in {relative}: {group}:{artifact} via libs.{alias_match.group(1)}; "
@@ -565,6 +706,124 @@ def verify_dependency_argument(
     return errors
 
 
+def standard_roles_for_path(relative: Path, profile: dict[str, Any]) -> set[str]:
+    roles: set[str] = set()
+    for role, module_path in profile["standardModules"].items():
+        if role == "buildLogic":
+            continue
+        module_parts = Path(module_path).parts
+        if relative.parts[: len(module_parts)] == module_parts:
+            roles.add(role)
+    return roles
+
+
+def normalized_gradle_path(value: str) -> str:
+    path = value.strip().strip("'\"").replace("/", ":")
+    return path if path.startswith(":") else ":" + path
+
+
+def verify_gradle_structure(project: Path, profile: dict[str, Any]) -> list[str]:
+    gradle_files = [*project.rglob("*.gradle.kts"), *project.rglob("*.gradle")]
+    if not gradle_files:
+        return []
+
+    errors: list[str] = []
+    root_settings = next(
+        (
+            path for path in (project / "settings.gradle.kts", project / "settings.gradle")
+            if path.is_file()
+        ),
+        None,
+    )
+    if root_settings is None:
+        return ["Gradle app must have a root settings.gradle.kts or settings.gradle"]
+    settings_text = root_settings.read_text(encoding="utf-8")
+
+    try:
+        policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
+        gradle_policy = policy["requiredApplicationStack"]["gradle"]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError):
+        return ["dependency policy is missing required Gradle structure settings"]
+
+    included_build = gradle_policy["includedBuild"]
+    if not re.search(
+        rf'includeBuild\s*\(\s*["\']{re.escape(included_build)}["\']\s*\)',
+        settings_text,
+    ):
+        errors.append(f"root settings must include build logic with includeBuild(\"{included_build}\")")
+
+    included_projects: set[str] = set()
+    for match in re.finditer(r"\binclude\s*\(", settings_text):
+        arguments = read_call_argument(settings_text, match.end() - 1)
+        if arguments is None:
+            errors.append("cannot parse included Gradle project modules in root settings")
+            continue
+        for argument in split_top_level_arguments(arguments):
+            module_match = re.fullmatch(r"\s*['\"]([^'\"]+)['\"]\s*", argument)
+            if module_match:
+                included_projects.add(normalized_gradle_path(module_match.group(1)))
+    included_projects.update(
+        normalized_gradle_path(value)
+        for value in re.findall(r"\binclude\s+['\"](:[^'\"]+)['\"]", settings_text)
+    )
+    for match in re.finditer(r"(?m)^\s*include\s+([^\n]+)", settings_text):
+        included_projects.update(
+            normalized_gradle_path(value)
+            for value in re.findall(r"['\"]([^'\"]+)['\"]", match.group(1))
+        )
+
+    required_project_modules = [
+        module for module in profile["modules"] if module["kind"] in GRADLE_PROJECT_KINDS
+    ]
+    for module in required_project_modules:
+        gradle_path = normalized_gradle_path(module["path"])
+        if gradle_path not in included_projects:
+            errors.append(f"root settings must include Gradle project {gradle_path}")
+
+    version_catalog = project / gradle_policy["versionCatalog"]
+    if not version_catalog.is_file():
+        errors.append(f"missing central version catalog: {gradle_policy['versionCatalog']}")
+
+    build_logic = project / included_build
+    if not any((build_logic / name).is_file() for name in ("build.gradle.kts", "build.gradle")):
+        errors.append(f"included build is missing its Gradle build file: {included_build}")
+    convention_sources = list((build_logic / "src" / "main" / "kotlin").rglob("weft.*.gradle.kts"))
+    if not convention_sources:
+        errors.append(f"{included_build}/src/main/kotlin must define weft.* convention plugins")
+
+    convention_plugin_re = re.compile(
+        r'\bid\s*\(?\s*["\']weft\.|alias\s*\(\s*libs\.plugins\.weft(?:[.\s)]|$)'
+    )
+    for module in required_project_modules:
+        module_root = project / module["path"]
+        module_build_file = next(
+            (
+                path for path in (module_root / "build.gradle.kts", module_root / "build.gradle")
+                if path.is_file()
+            ),
+            None,
+        )
+        if module_build_file is None:
+            errors.append(f"Gradle project module is missing build.gradle.kts: {module['path']}")
+            continue
+        if not convention_plugin_re.search(module_build_file.read_text(encoding="utf-8")):
+            errors.append(f"{module['path']} must apply a convention plugin from the weft.* namespace")
+
+    composition_root = project / profile["standardModules"]["compositionRoot"]
+    composition_sources = list(composition_root.rglob("*.kt")) if composition_root.is_dir() else []
+    source_text = "\n".join(
+        source.read_text(encoding="utf-8")
+        for source in composition_sources
+        if not any(part in GENERATED_PATH_PARTS for part in source.parts)
+    )
+    for annotation in ("@Configuration", "@KoinApplication"):
+        if annotation not in source_text:
+            errors.append(
+                f"{profile['standardModules']['compositionRoot']} must declare the annotated Koin app graph ({annotation})"
+            )
+    return errors
+
+
 def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     gradle_files = [*project.rglob("*.gradle.kts"), *project.rglob("*.gradle")]
@@ -574,10 +833,13 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
         policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         return [f"cannot load dependency allowlist: {error}"]
-    if policy.get("schemaVersion") != 1 or policy.get("mode") != "strict-direct-dependency-allowlist":
+    if policy.get("schemaVersion") != 2 or policy.get("mode") != "strict-direct-dependency-allowlist":
         return ["dependency allowlist has an unsupported schema or mode"]
 
     aliases = load_catalog_coordinates(project)
+    declared_by_role: dict[str, set[tuple[str, str]]] = {
+        role: set() for role in profile["standardModules"] if role != "buildLogic"
+    }
     server_kinds = set(policy.get("serverModuleKinds", []))
     server_roots = [
         Path(module["path"]).parts
@@ -593,6 +855,8 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
         if any(relative.parts[: len(server_root)] == server_root for server_root in server_roots):
             continue
         source = build_file.read_text(encoding="utf-8")
+        declared_in_file: set[tuple[str, str]] = set()
+        module_roles = standard_roles_for_path(relative, profile)
         is_build_logic = any(part in {"build-logic", "buildSrc"} for part in relative.parts)
 
         if is_build_logic:
@@ -618,7 +882,9 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
             if argument is None:
                 errors.append(f"cannot parse dependency declaration in {relative}")
                 continue
-            errors.extend(verify_dependency_argument(argument, relative, aliases, policy))
+            errors.extend(
+                verify_dependency_argument(argument, relative, aliases, policy, declared_in_file)
+            )
 
         for match in GROOVY_DEPENDENCY_RE.finditer(source):
             coordinate = COORDINATE_RE.search(match.group(2))
@@ -626,6 +892,7 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
                 errors.append(f"unsupported dependency notation in {relative}: {match.group(2)}")
                 continue
             group, artifact = coordinate.group("group", "artifact")
+            declared_in_file.add((group, artifact))
             if not coordinate_is_approved(group, artifact, policy):
                 errors.append(
                     f"unapproved dependency in {relative}: {group}:{artifact}; "
@@ -651,7 +918,73 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
                 continue
             else:
                 continue
-            errors.extend(verify_dependency_argument(parts[1], relative, aliases, policy))
+            errors.extend(
+                verify_dependency_argument(parts[1], relative, aliases, policy, declared_in_file)
+            )
+
+        for role in module_roles:
+            declared_by_role[role].update(declared_in_file)
+
+    required_stack = policy.get("requiredApplicationStack")
+    if not isinstance(required_stack, dict):
+        errors.append("dependency policy is missing requiredApplicationStack")
+        return errors
+    for dependency in required_stack.get("dependencies", []):
+        role = dependency["role"]
+        group = dependency["group"]
+        artifact = dependency.get("artifact")
+        artifact_prefix = dependency.get("artifactPrefix")
+        matches = any(
+            found_group == group
+            and (
+                found_artifact == artifact
+                if artifact is not None
+                else found_artifact.startswith(artifact_prefix or "")
+            )
+            for found_group, found_artifact in declared_by_role.get(role, set())
+        )
+        if not matches:
+            expected = artifact if artifact is not None else f"{artifact_prefix}*"
+            module_path = profile["standardModules"].get(role, role)
+            errors.append(
+                f"missing required Weft app dependency in {module_path}: {group}:{expected}"
+            )
+
+    plugin_aliases = load_catalog_plugin_ids(project)
+    for plugin in required_stack.get("plugins", []):
+        role = plugin["role"]
+        plugin_id = plugin["id"]
+        module_path = project / profile["standardModules"][role]
+        module_build_files = [
+            path for path in [module_path / "build.gradle.kts", module_path / "build.gradle"]
+            if path.is_file()
+        ]
+        logic_path = project / profile["standardModules"]["buildLogic"]
+        logic_sources = [
+            path for path in logic_path.rglob("*.gradle.kts")
+            if path.is_file() and "src" in path.parts
+        ] if logic_path.is_dir() else []
+        plugin_sources = module_build_files + logic_sources
+        plugin_is_applied = False
+        for path in plugin_sources:
+            source = path.read_text(encoding="utf-8")
+            if re.search(rf'id\s*\(\s*["\']{re.escape(plugin_id)}["\']\s*\)', source):
+                plugin_is_applied = True
+                break
+            for alias_match in re.finditer(
+                r"\balias\s*\(\s*libs\.plugins\.([A-Za-z0-9_.-]+)\s*\)",
+                source,
+            ):
+                alias = normalize_catalog_alias(alias_match.group(1))
+                if plugin_aliases.get(alias) == plugin_id:
+                    plugin_is_applied = True
+                    break
+            if plugin_is_applied:
+                break
+        if not plugin_is_applied:
+            errors.append(
+                f"missing required Gradle plugin {plugin_id} in {module_path.relative_to(project)} or its build-logic convention"
+            )
 
     return errors
 

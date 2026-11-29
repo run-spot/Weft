@@ -18,6 +18,8 @@ internal object DependencyWhitelist {
      */
     val defaultGroups: List<String> = listOf(
         "run.thespot.weft",
+        "run.thespot.montage",
+        "de.jensklingenberg.ktorfit",
         "org.jetbrains.kotlin",
         "org.jetbrains.compose",
         "org.jetbrains.kotlinx",

@@ -1,6 +1,28 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "mode": "strict-direct-dependency-allowlist",
+  "requiredApplicationStack": {
+    "dependencies": [
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-core" },
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-okhttp" },
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-darwin" },
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-serialization-kotlinx-json" },
+      { "role": "network", "group": "de.jensklingenberg.ktorfit", "artifactPrefix": "ktorfit-lib" },
+      { "role": "presentation", "group": "run.thespot.montage", "artifact": "montage-kmp" },
+      { "role": "compositionRoot", "group": "io.insert-koin", "artifact": "koin-core" },
+      { "role": "compositionRoot", "group": "io.insert-koin", "artifact": "koin-annotations" }
+    ],
+    "plugins": [
+      { "role": "network", "id": "com.google.devtools.ksp" },
+      { "role": "network", "id": "de.jensklingenberg.ktorfit" },
+      { "role": "compositionRoot", "id": "io.insert-koin.compiler.plugin" }
+    ],
+    "gradle": {
+      "includedBuild": "build-logic",
+      "versionCatalog": "gradle/libs.versions.toml",
+      "conventionPluginPrefix": "weft."
+    }
+  },
   "allowedCoordinates": [
     { "group": "run.thespot.weft", "artifactPrefix": "weft-" },
     { "group": "run.thespot.montage", "artifacts": ["montage-kmp"] },

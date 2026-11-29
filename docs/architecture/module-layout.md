@@ -2,6 +2,14 @@
 
 Split modules by ownership and change boundary, not by platform name alone. Do not create a Gradle module just to move one file.
 
+## Required app build structure
+
+Every Weft app is a multi-project Gradle build with separate platform shells, shared core and feature modules, and an included `build-logic` build. Keep dependency versions in the root `gradle/libs.versions.toml`. Add each KMP/Compose/backend project through `settings.gradle.kts`, and apply a `weft.*` convention plugin in every Gradle project module. Do not place app modules in one monolithic Gradle project or repeat toolchain configuration across modules.
+
+The shared core module owns Ktor Client and Ktorfit APIs. CMP apps place their runtime composition root and Montage UI in `composeApp`; KMP-core apps place Kotlin UI and the composition root in `shared/feature`. Both profiles use annotated Koin definitions and assemble them at the app entry point. The platform shells depend on the shared application modules and keep only platform startup, manifest, signing, and Xcode bootstrap concerns.
+
+Convention plugins standardize Kotlin/KMP and Compose compiler setup, Ktorfit and KSP integration, Koin Compiler Plugin setup, test defaults, and Android configuration. Declare Montage, Ktorfit, Ktor, and Koin libraries in their owning modules' dependency blocks; the convention build must not hide product dependencies.
+
 ## KMP core with Kotlin platform UI
 
 ~~~text

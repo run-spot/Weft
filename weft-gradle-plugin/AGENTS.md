@@ -21,8 +21,8 @@ It registers three tasks and the `weft { }` extension:
 
 The split is deliberate: `check` must pass in an offline sandbox and on every pull request, while a
 credential probe needs the provider. A release job or a developer runs `./gradlew verifyWeftHealth`.
-The dependency allowlist stays opt-in so an existing build keeps its current dependency set until it
-adopts the policy.
+The generic plugin keeps dependency verification opt-in so an existing build keeps its current
+dependency set until it adopts the policy. Weft app convention plugins enable the check by default.
 
 ## `verifyWeftPlugins`
 
@@ -84,6 +84,8 @@ weft {
 }
 ~~~
 
+- The default groups include `run.thespot.montage` and `de.jensklingenberg.ktorfit` for the required
+  Weft app stack, as well as the existing Weft and platform groups.
 - An `allowedDependencyGroups` entry approves its own group and any dotted child, so `io.ktor`
   covers `io.ktor.client.core`; an entry ending in `.*` approves the whole family, as `androidx.*`
   does. The default list is `run.thespot.weft`, `org.jetbrains.kotlin`, `org.jetbrains.compose`,
@@ -121,8 +123,9 @@ plugin only collects and runs them.
 - Keep `verifyWeftHealth` out of `check`; it reaches the network and needs real credentials.
 - Never put a detected secret, a header value, or a token from a response into a message. Report the
   category and `file:line`, and mask anything else that is printed.
-- Keep `verifyWeftDependencies` opt-in for `check`; a library that is missing from the allowlist is
-  a policy decision, not something a plugin should impose on a build that never asked for it.
+- Keep `verifyWeftDependencies` opt-in for generic plugin consumers; Weft app convention plugins
+  turn it on by default. A library that is missing from the allowlist is a policy decision, not
+  something the generic plugin should impose on a build that never adopted the policy.
 - Do not hard-code vendor knowledge in a second place. A new provider belongs in its capability
   module as a `WeftHealthCheck`, with a derived fallback only when the credential is written
   literally in an `install(...)` block.

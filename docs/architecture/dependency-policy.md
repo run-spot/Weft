@@ -1,20 +1,29 @@
 # Application Dependency Policy
 
-Weft projects use a strict allowlist for direct application dependencies. The goal is to ship app features from a small, shared library set instead of selecting a new third-party library for each feature.
+Every Weft app uses the same required quality baseline. The stack is a project convention, not a menu of optional libraries. Keep modules small and responsibilities explicit so the same architecture can scale from a sample app to a maintained product.
 
-## Approved product libraries
+## Required app stack
 
-Application modules may directly depend on:
+- **HTTP:** `ktor-client-core`, `ktor-client-okhttp` for Android, `ktor-client-darwin` for Apple targets, `ktor-serialization-kotlinx-json`, and `de.jensklingenberg.ktorfit:ktorfit-lib-light`. Define remote APIs with Ktorfit in `shared/core`; keep transport, serialization, and engine selection in that module. Use one shared version catalog for library and plugin versions.
+- **Dependency injection:** `io.insert-koin:koin-core` and `io.insert-koin:koin-annotations` in the profile's composition-root module. Declare app modules and definitions with Koin annotations, then assemble the graph at the app entry point. Use the Koin Compiler Plugin through build logic. Do not use the deprecated Koin KSP processor. The Weft library's direct `Weft { install(...) }` API remains available to library consumers; Weft app profiles use the annotated Koin composition root.
+- **Design system:** `run.thespot.montage:montage-kmp` for Compose app UI. Apply Montage theme, tokens, and components consistently; do not build parallel one-off button, typography, or color systems in feature modules.
+- **Gradle structure:** every app is a Gradle multi-project build with an included `build-logic` build and a shared version catalog at `gradle/libs.versions.toml`. Every Gradle project module applies a convention plugin from the `weft.*` namespace. Convention plugins own shared Kotlin, KMP, Compose, KSP, Koin Compiler Plugin, test, and Android configuration. Product dependencies stay declared in the module that uses them so Weft verification can inspect them.
+
+`shared/core` owns the Ktor/Ktorfit clients and data adapters. CMP profiles place the composition root and Montage UI in `composeApp`; KMP-core profiles place the Kotlin UI and composition root in `shared/feature`. Backend implementation stays in the selected `server/` or `supabase/` boundary.
+
+The versions of Ktorfit, KSP, Koin, Montage, Kotlin, Compose, Gradle, AGP, and Xcode must be selected together and validated for Android and iOS. Do not silently replace a required library when a tuple fails. Record the incompatibility as a blocker, choose a compatible tuple, and verify both platform builds before calling the scaffold build-ready.
+
+## Other approved direct dependencies
+
+Application modules may also directly depend on:
 
 - Weft artifacts in `run.thespot.weft` whose artifact IDs start with `weft-`.
-- `run.thespot.montage:montage-kmp` for shared UI components and design-system behavior.
-- Ktor client artifacts (`io.ktor:ktor-client-*`) and the Kotlin serialization JSON adapter (`io.ktor:ktor-serialization-kotlinx-json`) for HTTP.
-- Ktorfit artifacts (`de.jensklingenberg.ktorfit:ktorfit-*`) for declarative HTTP APIs.
-- Koin artifacts (`io.insert-koin:koin-*`) when an app uses annotated module contributions to assemble its Weft runtime.
+- Kotlin, coroutines, serialization runtime, Compose Multiplatform, and the AndroidX Compose, Activity, Credentials, Lifecycle, SavedState, and Core foundation artifacts required by the selected profile.
+- Koin artifacts needed by the required annotated app graph.
 
-Kotlin, coroutines, serialization runtime, Compose Multiplatform, and the AndroidX Compose, Activity, Credentials, Lifecycle, SavedState, and Core foundation artifacts required by the selected profile are platform foundations. They are listed in [the machine-readable allowlist](../../harness/dependency-policy.json). Kotlin/Gradle plugins, Android SDKs, and Apple SDKs are toolchain or platform APIs, not application libraries.
+These foundations are listed in [the machine-readable dependency policy](../../harness/dependency-policy.json). Kotlin/Gradle plugins, Android SDKs, and Apple SDKs are toolchain or platform APIs, not application libraries.
 
-Do not add another direct library for dependency injection, navigation, storage, image loading, analytics, logging, date/time, or UI components. Koin is the approved dependency-injection option when using `WeftContribution`; apps that use the direct `Weft { install(...) }` API do not need to start Koin or apply its compiler plugin. Use the approved libraries and platform APIs. If a capability is missing, record the gap and add it to Weft or Montage through an explicit policy change. Do not install a one-off dependency in an app to bypass the allowlist.
+Do not add another direct library for dependency injection, navigation, storage, image loading, analytics, logging, date/time, or UI components. Use platform APIs or add the missing capability to Weft or Montage through an explicit policy and template change. Do not install a one-off dependency in an app or convention plugin to bypass the allowlist.
 
 The allowlist applies to direct dependencies. Approved libraries may have transitive dependencies required to implement their APIs; do not redeclare those transitive components directly unless they are also allowlisted.
 
@@ -33,15 +42,19 @@ Maven Central distributes the Kotlin bridge artifact; it does not embed the Swif
 
 ## Verification
 
-`python3 scripts/weft.py verify --project <path>` checks direct Maven dependencies when Gradle build files are present. The verifier supports direct coordinates, `add`/`addProvider` configuration declarations, and aliases from the default `gradle/libs.versions.toml` catalog. Unsupported or unresolved dependency notation fails closed and requires conversion to a checked form before approval. Do not hide application dependencies in convention plugins or indirect build logic; declare them in the application module so the policy check can inspect them.
+`python3 scripts/weft.py verify --project <path>` checks the required stack, Gradle multi-project structure, included convention build, and direct Maven dependencies when Gradle build files are present. The verifier supports direct coordinates, `add`/`addProvider` configuration declarations, and aliases from the default `gradle/libs.versions.toml` catalog. Unsupported or unresolved dependency notation fails closed and requires conversion to a checked form before approval. Declare product libraries in the module that uses them; convention plugins standardize build configuration, not hide app dependencies.
 
-The server is a separate optional profile. Server-only dependencies are outside the app allowlist and must follow the selected backend architecture.
+The backend choice is required, while a separately operated Spring Boot server is present only in Spring-backed profiles. Supabase-backed profiles still select a backend, but do not add a JVM server module. Server-only dependencies are outside the app allowlist and must follow the selected backend architecture.
 
-Gradle application modules can also enforce the policy during the build: apply `:weft-gradle-plugin` (`id("weft.verify")`) and set `weft { enforceDependencyWhitelist = true }`. `verifyWeftDependencies` then runs with `check` and fails on a declared `group:name` that `allowedDependencyGroups` or `allowedDependencies` does not approve. The task inspects declared external modules only — project and file dependencies are skipped, test source sets are outside the allowlist, and an approved library may bring any transitive dependency its API needs. The machine-readable list in [`harness/dependency-policy.json`](../../harness/dependency-policy.json) remains the source of truth; the Gradle defaults mirror its platform groups.
+Weft app convention plugins apply `:weft-gradle-plugin` (`id("weft.verify")`) and set `weft { enforceDependencyWhitelist = true }` by default. Generic consumers of the Gradle plugin opt in explicitly. `verifyWeftDependencies` runs with `check` and fails on a declared `group:name` that `allowedDependencyGroups` or `allowedDependencies` does not approve. The task inspects declared external modules only — project and file dependencies are skipped, test source sets are outside the allowlist, and an approved library may bring any transitive dependency its API needs. The machine-readable list in [`harness/dependency-policy.json`](../../harness/dependency-policy.json) remains the source of truth; the Gradle defaults mirror its platform groups.
 
 ## References
 
 - [Ktor Multiplatform client](https://ktor.io/docs/client-create-multiplatform-application.html)
-- [Ktorfit](https://foso.github.io/Ktorfit/)
+- [Ktorfit installation and KMP setup](https://foso.github.io/Ktorfit/installation/)
+- [Koin Compiler Plugin](https://insert-koin.io/docs/intro/koin-compiler-plugin/)
+- [Montage KMP design system](https://github.com/run-spot/montage-kmp)
 - [Gradle Java Platform and Maven BOMs](https://docs.gradle.org/current/userguide/java_platform_plugin.html)
 - [Kotlin SwiftPM import into KMP](https://kotlinlang.org/docs/multiplatform/multiplatform-spm-import.html)
+
+Reviewed 2026-11-29. This policy records required library families and build roles, not a currently supported version tuple. Version support still requires official compatibility evidence and successful Weft CI.

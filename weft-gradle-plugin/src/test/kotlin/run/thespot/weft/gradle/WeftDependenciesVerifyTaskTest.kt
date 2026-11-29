@@ -47,6 +47,8 @@ class WeftDependenciesVerifyTaskTest {
         listOf(
             "run.thespot.weft:weft-core:0.1.0-SNAPSHOT",
             "run.thespot.weft:weft-map:0.1.0-SNAPSHOT",
+            "run.thespot.montage:montage-kmp:0.0.12",
+            "de.jensklingenberg.ktorfit:ktorfit-lib-light:2.7.5",
             "org.jetbrains.kotlin:kotlin-stdlib:2.4.21",
             "org.jetbrains.compose.runtime:runtime:1.9.0",
             "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0",

@@ -14,7 +14,7 @@ This repository prepares six default Kotlin Multiplatform Maven Central publicat
 
 The build uses the Vanniktech Maven Publish Gradle plugin, which is a community plugin and is also used by Kotlin's current Multiplatform Maven Central tutorial. Sonatype does not provide an official Gradle publishing plugin.
 
-The `run.thespot` namespace must be verified in Central Portal before creating a release. Do not work around an unavailable namespace by publishing under a personal account.
+The `run.thespot` namespace was verified before the first release. Continue publishing the established `run.thespot.weft` coordinates; do not work around a namespace or credential issue by publishing under a personal account.
 
 The checked-in developer email is a reserved `.invalid` address for local POM validation. Set the repository Actions variable `WEFT_DEVELOPER_EMAIL` to a public maintainer contact before publishing. The release workflow fails when this value is missing and writes it into the publication POM.
 

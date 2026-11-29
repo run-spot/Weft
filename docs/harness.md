@@ -9,7 +9,7 @@ The Weft harness converts a selected architecture profile into a reviewable proj
 - scaffold: create WEFT.md, a project README, module READMEs, and empty module/source-set directories.
 - verify: validate profile JSON, required docs, skill frontmatter, Markdown links, generated module layouts, the strict application dependency policy, and generated BOM coordinates/constraints.
 
-The scaffold records the selected backend, `auth_flow: oauth2-authorization-code-pkce`, `dependency_policy: strict-direct-dependency-allowlist`, and `ios_implementation: kotlin-first` in WEFT.md. Every profile must select Spring Boot or Supabase; a no-backend profile is not supported. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. Unsupported dependency notation fails closed. Skills are also checked for backend-choice, PKCE, dependency, and Kotlin-first Apple-platform rules. This version does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
+The scaffold records the selected backend, `auth_flow: oauth2-authorization-code-pkce`, `app_stack: weft-standard`, `dependency_policy: required-stack-and-strict-allowlist`, `gradle_structure: multi-project-with-build-logic`, and `ios_implementation: kotlin-first` in WEFT.md. Every profile requires Ktor Client, Ktorfit, Kotlin Serialization, Koin Annotations, Montage, a multi-project layout, and an included `build-logic` build. Every Gradle project applies a `weft.*` convention plugin. Every profile must select Spring Boot or Supabase; a no-backend profile is not supported. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks the required module ownership, convention build, stack coordinates, direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. Unsupported dependency notation fails closed. Skills are also checked for backend-choice, PKCE, the required stack, and Kotlin-first Apple-platform rules. This version still does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
 
 ## Profiles
 
@@ -30,13 +30,23 @@ The Weft Architect skill asks whether the team will operate a separate server: y
 - Generated modules and responsibilities.
 - The unresolved toolchain tuple and next decisions.
 - The strict application dependency policy that generated modules must follow.
+- The required Ktor/Ktorfit, Montage, and Koin Annotations stack and the profile modules that own each part.
+- The included `build-logic` build and multi-project Gradle layout.
 - Kotlin-first iOS ownership and the narrow permitted Swift boundaries.
 
 Update the manifest and module READMEs when changing a generated project, before treating the structure as a new template.
 
+## Required library and convention placement
+
+- `shared/core` declares Ktor Client, its Android/iOS engines, Kotlin Serialization JSON, and Ktorfit.
+- `composeApp` (CMP) or `shared/feature` (KMP-core) declares Montage and Koin Annotations/runtime.
+- `build-logic` applies the Ktorfit/KSP and Koin Compiler Plugins through versioned `weft.*` convention plugins. App project modules apply those conventions; product library coordinates remain declared in their owning modules.
+- `gradle/libs.versions.toml` is the single version catalog for libraries and plugins.
+
 ## Next harness milestones
 
-1. Add a minimal KMP-core template that builds with an officially compatible tuple.
-2. Add an Android app shell, CMP module, and iOS wrapper with Android/iOS CI.
-3. Validate one SwiftPM-import fixture, including clean/incremental build and a native SDK flow.
-4. Mark a scaffold stable only after its template and release workflow are reproducible.
+1. Turn the standard multi-module profile into a buildable KMP-core template with the required libraries and convention plugins.
+2. Add a CMP template on the same dependency and build-logic baseline.
+3. Verify Android and iOS builds, Ktorfit code generation, Koin graph validation, and Montage rendering in CI.
+4. Validate one SwiftPM-import fixture, including clean/incremental build and a native SDK flow.
+5. Mark a scaffold stable only after its template and release workflow are reproducible.
