@@ -319,9 +319,9 @@ internal class KakaoMapAndroidMapViewHost(
             return LabelStyles.from(style)
         }
 
-        fun applyMarker(marker: MapMarker, label: Label) {
+        fun applyMarker(marker: MapMarker, label: Label, styles: LabelStyles) {
             label.moveTo(marker.position.toKakaoLatLng())
-            label.changeStyles(stylesFor(marker))
+            label.changeStyles(styles)
             label.changeText(marker.toLabelText())
             label.setRank(marker.zIndex.roundToLong())
             label.setClickable(true)
@@ -334,10 +334,11 @@ internal class KakaoMapAndroidMapViewHost(
         return KakaoMapAndroidMarkerReconciler(
             object : KakaoMapAndroidMarkerLayer {
                 override fun add(marker: MapMarker) {
+                    val styles = stylesFor(marker)
                     val label = checkNotNull(
-                        layer.addLabel(marker.toLabelOptions(stylesFor(marker))),
+                        layer.addLabel(marker.toLabelOptions(styles)),
                     ) { "Kakao Maps could not add marker '${marker.id}'." }
-                    applyMarker(marker, label)
+                    applyMarker(marker, label, styles)
                     labels[marker.id] = label
                 }
 
@@ -345,7 +346,7 @@ internal class KakaoMapAndroidMapViewHost(
                     val label = checkNotNull(labels[marker.id]) {
                         "Kakao Maps marker '${marker.id}' is not present."
                     }
-                    applyMarker(marker, label)
+                    applyMarker(marker, label, stylesFor(marker))
                 }
 
                 override fun remove(markerId: String) {
