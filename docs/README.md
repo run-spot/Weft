@@ -15,6 +15,7 @@
 - [Map APIs and provider support](architecture/maps.md)
 - [Push notifications](architecture/push-notifications.md)
 - [Sensor capabilities](architecture/sensors.md)
+- [Bluetooth capability](architecture/bluetooth.md)
 - [Maven Central publishing](architecture/maven-central-publishing.md)
 - [Backend choices and PKCE setup](architecture/backend.md)
 - [Supabase login with Weft](architecture/login.md)
