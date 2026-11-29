@@ -30,9 +30,11 @@ Kotlin's SwiftPM import guide labels the feature Alpha and currently documents K
 1. Check the Kotlin KMP compatibility guide for KGP, Gradle, AGP, and Xcode ranges.
 2. Check Android's KMP library plugin documentation.
 3. Check Compose Multiplatform compatibility for the selected Kotlin version.
-4. Build both CMP and KMP-core profiles on macOS CI.
-5. Keep unverified combinations as candidates; do not promote them to defaults.
-6. Record the review date, documentation URLs, exact version tuple, and CI run.
+4. Check that the selected Kotlin/KSP/Ktorfit and Kotlin/Koin Compiler Plugin versions are compatible; these use separate code-generation paths.
+5. Check Montage's published Kotlin and Compose Multiplatform target requirements.
+6. Build both CMP and KMP-core profiles on macOS CI, including Ktorfit generation, Koin graph validation, and Montage UI compilation.
+7. Keep unverified combinations as candidates; do not promote them to defaults.
+8. Record the review date, documentation URLs, exact version tuple, and CI run.
 
 ## Sources
 
@@ -41,6 +43,9 @@ Kotlin's SwiftPM import guide labels the feature Alpha and currently documents K
 - [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 - [Compose Multiplatform compatibility and releases](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html)
 - [Jetpack Compose compiler and dependency setup](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler)
+- [Ktorfit installation and KMP setup](https://foso.github.io/Ktorfit/installation/)
+- [Koin Compiler Plugin requirements](https://insert-koin.io/docs/intro/koin-compiler-plugin/)
+- [Montage KMP design system](https://github.com/run-spot/montage-kmp)
 - [Android Gradle Plugin 9.3 release notes](https://developer.android.com/build/releases/agp-9-3-0-release-notes)
 - [SwiftPM dependencies in KMP modules](https://kotlinlang.org/docs/multiplatform/multiplatform-spm-import.html)
 - [Android API and AGP compatibility](https://developer.android.com/studio/releases)

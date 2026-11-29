@@ -44,3 +44,7 @@ App screens and app lifecycle behavior stay in Kotlin in every profile. The UI-s
 - Observable signals that could justify revisiting the choice, such as UI delivery bottlenecks, platform-specific code volume, or build time.
 
 A profile is a starting structure. Do not force product features into modules that do not fit.
+
+## Required quality baseline
+
+All four profiles share one implementation baseline regardless of UI-sharing mode or backend: Ktor Client plus Ktorfit and Kotlin Serialization for app HTTP APIs, Koin Annotations for the app graph, Montage for Compose UI, a multi-project Gradle layout, and an included `build-logic` build that supplies `weft.*` convention plugins. The modules that own each dependency vary by profile; the libraries and build conventions do not.

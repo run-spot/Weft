@@ -5,7 +5,19 @@
   "description": "Share client UI with Compose Multiplatform and operate a separate Spring Boot backend with PKCE-compatible authentication.",
   "uiSharing": "compose",
   "backend": "spring-boot",
+  "standardModules": {
+    "network": "shared/core",
+    "presentation": "composeApp",
+    "compositionRoot": "composeApp",
+    "buildLogic": "build-logic"
+  },
   "modules": [
+    {
+      "path": "build-logic",
+      "kind": "gradle-build-logic",
+      "responsibility": "Included Gradle build for versioned app convention plugins, Ktorfit/KSP, Koin Compiler Plugin, and shared build checks.",
+      "sourceSets": ["main/kotlin"]
+    },
     {
       "path": "androidApp",
       "kind": "android-application",

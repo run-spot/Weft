@@ -10,13 +10,14 @@ Resolve these before public project operations or a real library release.
 
 - Should the first buildable template share all UI with CMP or use Kotlin platform-specific UI over a shared KMP core?
 - Which minimum iOS, Android SDK, and Xcode versions match the intended users?
+- Which Kotlin/KSP/Ktorfit, Koin Compiler Plugin, Montage, Compose, Gradle, and AGP tuple passes Android and iOS CI for the required app stack?
 - For the first Spring auth template, should Weft host Spring Authorization Server or document an external PKCE-capable OIDC issuer as the default?
 - Should client/server contracts come from shared KMP source, generated OpenAPI, or a separate contract module?
 - Which Supabase authentication and data-access capabilities should `weft-login` cover first without adding a direct Supabase SDK dependency to apps?
 
 ## Bridge library
 
-- Can the `run.thespot` namespace be verified and managed in Central Portal before the first release?
+- Who owns ongoing Central Portal access, signing-key rotation, and release credential maintenance?
 - Which iOS Swift SDK and Android SDK should the first pilot connect?
 - Should compatibility with an Android API preserve behavior only, or also naming and call shape?
 - Which Android minSdk and iOS deployment target should the first released artifacts support?

@@ -5,7 +5,19 @@
   "description": "Share most Android and iOS UI with Compose Multiplatform and use Supabase Auth and managed backend services.",
   "uiSharing": "compose",
   "backend": "supabase",
+  "standardModules": {
+    "network": "shared/core",
+    "presentation": "composeApp",
+    "compositionRoot": "composeApp",
+    "buildLogic": "build-logic"
+  },
   "modules": [
+    {
+      "path": "build-logic",
+      "kind": "gradle-build-logic",
+      "responsibility": "Included Gradle build for versioned app convention plugins, Ktorfit/KSP, Koin Compiler Plugin, and shared build checks.",
+      "sourceSets": ["main/kotlin"]
+    },
     {
       "path": "androidApp",
       "kind": "android-application",

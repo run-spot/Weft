@@ -24,7 +24,7 @@ Choose a profile matching the backend:
 
 The UI-sharing choice is independent from the backend choice. App screens and lifecycle behavior stay in Kotlin in every profile.
 
-Apply the dependency policy as a hard allowlist. App modules may directly use Weft artifacts, Montage KMP UI, Ktor/Ktorfit, and the listed Kotlin/Compose/platform foundations only. Do not recommend an unlisted library as a convenience or waive the policy for a project. In particular, do not add the Supabase Kotlin SDK directly to an app module; use the Weft login abstraction and approved networking. If a capability is missing, record a policy blocker and propose adding it to Weft or Montage through an explicit policy change.
+Apply the dependency policy as a required stack plus hard allowlist. Every app uses Ktor Client, Kotlin Serialization JSON, and Ktorfit in `shared/core`; Koin Annotations and the Koin Compiler Plugin at the composition root; Montage in the Compose UI module; a Gradle multi-project build; and an included `build-logic` build with `weft.*` convention plugins. Use the profile's standard module mapping and never present these choices as optional. App modules may also directly use approved Weft artifacts and listed Kotlin/Compose/platform foundations. Do not recommend an unlisted library as a convenience or waive the policy for a project. In particular, do not add the Supabase Kotlin SDK directly to an app module; use the Weft login abstraction and approved networking. If a capability is missing, record a policy blocker and propose adding it to Weft or Montage through an explicit policy change.
 
 Kotlin owns app startup and `UIApplicationDelegate`-level product behavior. Implement app UI, state, and business behavior in Kotlin. Keep Swift app code to Xcode bootstrap, except for Xcode widgets/extensions and the Objective-C-visible SwiftPM SDK façade defined by the Apple bridge policy.
 
@@ -37,7 +37,8 @@ Produce a concise architecture decision with:
 5. Server, Supabase, and Apple integration decisions when applicable.
 6. Toolchain status and unanswered compatibility questions.
 7. Alternatives considered and observable signals for revisiting the decision.
-8. The approved direct libraries for each application module and any capability blocked by the allowlist.
-9. Kotlin/Swift ownership boundaries and the permitted Swift target files or exceptions.
+8. The required Ktor/Ktorfit, Montage, and Koin Annotations dependencies in their profile-owned modules, plus any capability blocked by the allowlist.
+9. The multi-project Gradle map, included `build-logic` build, convention plugins, and central version catalog.
+10. Kotlin/Swift ownership boundaries and the permitted Swift target files or exceptions.
 
 Do not treat any previous project's domain, libraries, backend, or module count as the default. Label evidence as observed, validated, or hypothetical. Ask the required backend question if the choice is missing; do not silently select `none`.
