@@ -1,8 +1,10 @@
 package run.thespot.weft.core.map
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
 class MapModelsTest {
@@ -55,11 +57,80 @@ class MapModelsTest {
     }
 
     @Test
+    fun markerIconCopiesEncodedBytesAndUsesContentEquality() {
+        val input = byteArrayOf(1, 2, 3)
+        val icon = MapMarkerIcon(input)
+        input[0] = 9
+
+        assertContentEquals(byteArrayOf(1, 2, 3), icon.encodedBytes)
+        val exportedBytes = icon.encodedBytes
+        exportedBytes[1] = 9
+        assertContentEquals(byteArrayOf(1, 2, 3), icon.encodedBytes)
+        assertEquals(MapMarkerIcon(byteArrayOf(1, 2, 3)), icon)
+        assertFailsWith<IllegalArgumentException> { MapMarkerIcon(byteArrayOf()) }
+    }
+
+    @Test
+    fun markerPresentationValidatesAnchorsAndAngles() {
+        assertEquals(MapMarkerAnchor.BottomCenter, MapMarkerAnchor())
+        assertFailsWith<IllegalArgumentException> { MapMarkerAnchor(x = 1.1f) }
+        assertFailsWith<IllegalArgumentException> { MapMarkerAnchor(y = Float.NaN) }
+        assertFailsWith<IllegalArgumentException> {
+            MapMarker(id = "bad-rotation", position = LatLng(0.0, 0.0), rotationDegrees = Float.NaN)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MapMarker(id = "bad-rank", position = LatLng(0.0, 0.0), zIndex = Float.POSITIVE_INFINITY)
+        }
+    }
+
+    @Test
     fun mapStateExposesAnImmutableCameraPosition() {
         val camera = CameraPosition(LatLng(0.0, 0.0))
         val state = WeftMapState(cameraPosition = camera)
 
         assertEquals(camera, state.cameraPosition)
+        assertEquals(camera, state.initialCameraPosition)
+    }
+
+    @Test
+    fun mapStatePublishesMoveAndFitBoundsCommands() {
+        val state = WeftMapState(CameraPosition(LatLng(0.0, 0.0)))
+        val destination = CameraPosition(LatLng(1.0, 2.0), zoom = 8f, bearing = 45f, tilt = 20f)
+
+        state.moveCamera(destination)
+        val move = assertIs<MapCameraCommand.Move>(state.cameraCommand)
+        assertEquals(destination, move.position)
+        assertEquals(false, move.animated)
+
+        state.animateCamera(destination, durationMillis = 250)
+        val animatedMove = assertIs<MapCameraCommand.Move>(state.cameraCommand)
+        assertEquals(true, animatedMove.animated)
+        assertEquals(250, animatedMove.durationMillis)
+
+        val bounds = LatLngBounds(LatLng(-1.0, -2.0), LatLng(3.0, 4.0))
+        state.fitBounds(bounds, paddingDp = 12f, animated = false)
+        val fit = assertIs<MapCameraCommand.FitBounds>(state.cameraCommand)
+        assertEquals(bounds, fit.bounds)
+        assertEquals(12f, fit.paddingDp)
+        assertEquals(false, fit.animated)
+    }
+
+    @Test
+    fun mapStateZoomCommandsPreserveOtherCameraFields() {
+        val camera = CameraPosition(LatLng(1.0, 2.0), zoom = 8f, bearing = 45f, tilt = 20f)
+        val state = WeftMapState(camera)
+
+        state.zoomBy(2f, animated = false)
+
+        val move = assertIs<MapCameraCommand.Move>(state.cameraCommand)
+        assertEquals(camera.copy(zoom = 10f), move.position)
+        assertEquals(false, move.animated)
+
+        assertFailsWith<IllegalArgumentException> { state.zoomTo(Float.NaN) }
+        assertFailsWith<IllegalArgumentException> { state.animateCamera(camera, durationMillis = -1) }
+        assertFailsWith<IllegalArgumentException> {
+            state.fitBounds(LatLngBounds(LatLng(0.0, 0.0), LatLng(1.0, 1.0)), paddingDp = -1f)
+        }
     }
 
     @Test
@@ -146,7 +217,7 @@ class MapModelsTest {
     @Test
     fun mapPluginExposesTheProviderNeutralRendererSignature() {
         val plugin: MapPlugin = object : MapPlugin {
-            override val renderer: MapContentRenderer = { _, _, _, _ -> }
+            override val renderer: MapContentRenderer = { _, _, _, _, _ -> }
         }
         assertNotNull(plugin.renderer)
     }

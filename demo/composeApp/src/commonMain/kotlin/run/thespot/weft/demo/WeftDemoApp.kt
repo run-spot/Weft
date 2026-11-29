@@ -47,7 +47,7 @@ import run.thespot.weft.core.map.Marker
 import run.thespot.weft.core.map.Polygon
 import run.thespot.weft.core.map.Polyline
 import run.thespot.weft.core.map.WeftMap
-import run.thespot.weft.core.map.WeftMapState
+import run.thespot.weft.core.map.rememberWeftMapState
 import run.thespot.weft.map.kakaomap.KakaoMap
 
 private val Ink = Color(0xFF172033)
@@ -345,14 +345,12 @@ private fun MapPage(
                 }
             }
 
-            val mapState = remember {
-                WeftMapState(
-                    CameraPosition(
-                        target = LatLng(37.5665, 126.9780),
-                        zoom = 15f,
-                    ),
-                )
-            }
+            val mapState = rememberWeftMapState(
+                CameraPosition(
+                    target = LatLng(37.5665, 126.9780),
+                    zoom = 15f,
+                ),
+            )
 
             Box(
                 modifier = Modifier

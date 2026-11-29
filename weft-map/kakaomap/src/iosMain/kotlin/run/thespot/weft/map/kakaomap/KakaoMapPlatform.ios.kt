@@ -10,6 +10,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.WeftMapState
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.KMViewContainer
 
@@ -19,6 +20,7 @@ internal actual fun KakaoMapPlatformSurface(
     state: WeftMapState,
     content: MapContent,
     modifier: Modifier,
+    callbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
 ) {
     key(nativeAppKey) {
@@ -27,6 +29,7 @@ internal actual fun KakaoMapPlatformSurface(
                 appKey = nativeAppKey,
                 initialState = state,
                 initialContent = content,
+                initialCallbacks = callbacks,
                 initialOnError = onError,
             )
         }
@@ -37,7 +40,7 @@ internal actual fun KakaoMapPlatformSurface(
         UIKitView(
             factory = { surface },
             modifier = modifier,
-            update = { view -> view.update(state, content, onError) },
+            update = { view -> view.update(state, content, callbacks, onError) },
             onRelease = { view -> view.dispose() },
         )
     }
@@ -48,6 +51,7 @@ private class KakaoMapIosSurface(
     private val appKey: String,
     initialState: WeftMapState,
     initialContent: MapContent,
+    initialCallbacks: WeftMapCallbacks,
     initialOnError: ((Throwable) -> Unit)?,
 ) : KMViewContainer(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     private val host = KakaoMapIosMapViewHost(this)
@@ -56,6 +60,7 @@ private class KakaoMapIosSurface(
         appKey = appKey,
         initialState = initialState,
         initialContent = initialContent,
+        initialCallbacks = initialCallbacks,
         onError = initialOnError,
     )
 
@@ -77,8 +82,13 @@ private class KakaoMapIosSurface(
         host.onLayout()
     }
 
-    fun update(state: WeftMapState, content: MapContent, onError: ((Throwable) -> Unit)?) {
-        coordinator.update(state, content, onError)
+    fun update(
+        state: WeftMapState,
+        content: MapContent,
+        callbacks: WeftMapCallbacks,
+        onError: ((Throwable) -> Unit)?,
+    ) {
+        coordinator.update(state, content, callbacks, onError)
     }
 
     fun dispose() {

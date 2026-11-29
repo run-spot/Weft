@@ -1,6 +1,8 @@
 package run.thespot.weft.core.map
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
 
 /**
  * A geographic coordinate in decimal degrees.
@@ -41,6 +43,62 @@ public data class CameraPosition(
     }
 }
 
+/** The southwest and northeast corners of a geographic rectangle. */
+public data class LatLngBounds(
+    public val southwest: LatLng,
+    public val northeast: LatLng,
+) {
+    init {
+        require(southwest.latitude <= northeast.latitude) {
+            "southwest latitude must not exceed northeast latitude"
+        }
+    }
+}
+
+/** How a marker image should respond when the map camera rotates. */
+public enum class MapMarkerOrientation {
+    /** Keep the marker upright on screen as the camera rotates. */
+    ScreenAligned,
+
+    /** Rotate the marker with the map. */
+    MapAligned,
+}
+
+/** Normalized image anchor point; (0, 0) is the top-left and (1, 1) the bottom-right. */
+public data class MapMarkerAnchor(
+    public val x: Float = 0.5f,
+    public val y: Float = 1f,
+) {
+    init {
+        require(x.isFinite() && x in 0f..1f) { "marker anchor x must be between 0 and 1" }
+        require(y.isFinite() && y in 0f..1f) { "marker anchor y must be between 0 and 1" }
+    }
+
+    public companion object {
+        public val Center: MapMarkerAnchor = MapMarkerAnchor(0.5f, 0.5f)
+        public val BottomCenter: MapMarkerAnchor = MapMarkerAnchor(0.5f, 1f)
+    }
+}
+
+/** Encoded PNG or JPEG bytes for a provider-neutral marker icon. */
+public class MapMarkerIcon(encodedBytes: ByteArray) {
+    private val bytes: ByteArray = encodedBytes.copyOf()
+
+    /** Returns a copy so callers cannot mutate an image after it is part of a map snapshot. */
+    public val encodedBytes: ByteArray
+        get() = bytes.copyOf()
+
+    init {
+        require(bytes.isNotEmpty()) { "marker icon bytes must not be empty" }
+    }
+
+    override fun equals(other: Any?): Boolean = other is MapMarkerIcon && bytes.contentEquals(other.bytes)
+
+    override fun hashCode(): Int = bytes.contentHashCode()
+
+    override fun toString(): String = "MapMarkerIcon(byteCount=${bytes.size})"
+}
+
 /**
  * A marker in a provider-neutral map content snapshot.
  */
@@ -49,11 +107,22 @@ public data class MapMarker(
     public val position: LatLng,
     public val title: String? = null,
     public val snippet: String? = null,
+    public val icon: MapMarkerIcon? = null,
+    public val anchor: MapMarkerAnchor = MapMarkerAnchor.BottomCenter,
+    public val rotationDegrees: Float = 0f,
+    public val orientation: MapMarkerOrientation = MapMarkerOrientation.ScreenAligned,
+    public val zIndex: Float = 0f,
+    public val visible: Boolean = true,
+    public val selected: Boolean = false,
+    public val labelText: String? = null,
+    public val badgeText: String? = null,
 ) {
     init {
         require(id.isNotBlank()) {
             "marker id must not be blank"
         }
+        require(rotationDegrees.isFinite()) { "marker rotationDegrees must be finite" }
+        require(zIndex.isFinite()) { "marker zIndex must be finite" }
     }
 }
 
@@ -191,12 +260,151 @@ public class MapCircle(
             "strokeColor=$strokeColor, strokeWidthDp=$strokeWidthDp, zIndex=$zIndex, visible=$visible)"
 }
 
-/**
- * Immutable map state supplied to a map provider.
- */
-public data class WeftMapState(
-    public val cameraPosition: CameraPosition,
+/** The origin of a camera state notification. */
+public enum class MapCameraChangeSource {
+    Gesture,
+    Programmatic,
+}
+
+/** A provider-neutral camera snapshot emitted while the camera moves and when it settles. */
+public data class MapCameraSnapshot(
+    public val position: CameraPosition,
+    public val visibleBounds: LatLngBounds?,
+    public val isMoving: Boolean,
+    public val source: MapCameraChangeSource,
 )
+
+/** A single camera request issued by an app through [WeftMapState]. */
+public sealed interface MapCameraCommand {
+    public val id: Long
+    public val animated: Boolean
+    public val durationMillis: Int
+
+    public data class Move(
+        override val id: Long,
+        public val position: CameraPosition,
+        override val animated: Boolean,
+        override val durationMillis: Int,
+    ) : MapCameraCommand
+
+    public data class FitBounds(
+        override val id: Long,
+        public val bounds: LatLngBounds,
+        public val paddingDp: Float,
+        override val animated: Boolean,
+        override val durationMillis: Int,
+    ) : MapCameraCommand
+}
+
+/**
+ * Remember this state for the lifetime of a map. It stores the latest native camera snapshot and
+ * provides commands that move the camera without putting follow/location policy in a provider.
+ */
+@Stable
+public class WeftMapState(
+    cameraPosition: CameraPosition,
+) {
+    /** Camera position used when a provider surface is first created. */
+    public val initialCameraPosition: CameraPosition = cameraPosition
+
+    private val positionState = mutableStateOf(cameraPosition)
+    private val boundsState = mutableStateOf<LatLngBounds?>(null)
+    private val movingState = mutableStateOf(false)
+    private val sourceState = mutableStateOf(MapCameraChangeSource.Programmatic)
+    private val commandState = mutableStateOf<MapCameraCommand?>(null)
+    private var nextCommandId = 0L
+
+    /** Latest camera target, zoom, bearing, and tilt reported by the provider. */
+    public val cameraPosition: CameraPosition
+        get() = positionState.value
+
+    /** Latest visible geographic bounds reported by the provider, when available. */
+    public val visibleBounds: LatLngBounds?
+        get() = boundsState.value
+
+    /** Whether a native camera gesture or animation is currently in progress. */
+    public val isCameraMoving: Boolean
+        get() = movingState.value
+
+    /** Whether the latest camera event came from a user gesture or an app command. */
+    public val cameraChangeSource: MapCameraChangeSource
+        get() = sourceState.value
+
+    /** Latest camera command, consumed by the installed provider. */
+    public val cameraCommand: MapCameraCommand?
+        get() = commandState.value
+
+    /** Move the camera immediately to [position]. */
+    public fun moveCamera(position: CameraPosition): Unit = issueMove(position, animated = false, durationMillis = 0)
+
+    /** Animate the camera to [position]. */
+    public fun animateCamera(position: CameraPosition, durationMillis: Int = DEFAULT_CAMERA_ANIMATION_MILLIS): Unit {
+        require(durationMillis >= 0) { "durationMillis must be non-negative" }
+        issueMove(position, animated = true, durationMillis = durationMillis)
+    }
+
+    /** Fit [bounds] into the map viewport with optional edge padding. */
+    public fun fitBounds(
+        bounds: LatLngBounds,
+        paddingDp: Float = DEFAULT_CAMERA_PADDING_DP,
+        animated: Boolean = true,
+        durationMillis: Int = DEFAULT_CAMERA_ANIMATION_MILLIS,
+    ): Unit {
+        require(paddingDp.isFinite() && paddingDp >= 0f) { "paddingDp must be finite and non-negative" }
+        require(durationMillis >= 0) { "durationMillis must be non-negative" }
+        commandState.value = MapCameraCommand.FitBounds(
+            id = nextId(),
+            bounds = bounds,
+            paddingDp = paddingDp,
+            animated = animated,
+            durationMillis = durationMillis,
+        )
+    }
+
+    /** Set the zoom while preserving the latest target, bearing, and tilt. */
+    public fun zoomTo(zoom: Float, animated: Boolean = true): Unit {
+        require(zoom.isFinite() && zoom >= 0f) { "zoom must be finite and non-negative" }
+        issueMove(cameraPosition.copy(zoom = zoom), animated, if (animated) DEFAULT_CAMERA_ANIMATION_MILLIS else 0)
+    }
+
+    /** Change zoom while preserving the latest target, bearing, and tilt. */
+    public fun zoomBy(delta: Float, animated: Boolean = true): Unit {
+        require(delta.isFinite()) { "zoom delta must be finite" }
+        zoomTo((cameraPosition.zoom + delta).coerceAtLeast(0f), animated)
+    }
+
+    /** Zoom in by one provider level. */
+    public fun zoomIn(animated: Boolean = true): Unit = zoomBy(1f, animated)
+
+    /** Zoom out by one provider level. */
+    public fun zoomOut(animated: Boolean = true): Unit = zoomBy(-1f, animated)
+
+    internal fun updateFromProvider(snapshot: MapCameraSnapshot) {
+        positionState.value = snapshot.position
+        boundsState.value = snapshot.visibleBounds
+        movingState.value = snapshot.isMoving
+        sourceState.value = snapshot.source
+    }
+
+    private fun issueMove(position: CameraPosition, animated: Boolean, durationMillis: Int) {
+        commandState.value = MapCameraCommand.Move(
+            id = nextId(),
+            position = position,
+            animated = animated,
+            durationMillis = durationMillis,
+        )
+    }
+
+    private fun nextId(): Long {
+        nextCommandId += 1L
+        return nextCommandId
+    }
+
+    private companion object {
+        const val DEFAULT_CAMERA_ANIMATION_MILLIS = 500
+        const val DEFAULT_CAMERA_PADDING_DP = 32f
+    }
+}
 
 /**
  * Immutable marker content materialized from a map child composition.

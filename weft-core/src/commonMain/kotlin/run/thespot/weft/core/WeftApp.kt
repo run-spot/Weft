@@ -13,7 +13,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
  *
  * ```kotlin
  * WeftApp(weft) {
- *     WeftMap(WeftMapState(CameraPosition(LatLng(37.5665, 126.9780)))) {
+ *     val mapState = rememberWeftMapState(CameraPosition(LatLng(37.5665, 126.9780)))
+ *     WeftMap(state = mapState) {
  *         Marker(MapMarker(id = "office", position = LatLng(37.5665, 126.9780)))
  *     }
  * }

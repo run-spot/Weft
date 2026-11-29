@@ -4,7 +4,11 @@ import android.os.Handler
 import android.os.Looper
 import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.MapCameraChangeSource
+import run.thespot.weft.core.map.MapCameraCommand
+import run.thespot.weft.core.map.MapCameraSnapshot
 import run.thespot.weft.core.map.MapMarker
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.WeftMapState
 import kotlin.math.roundToInt
 
@@ -22,12 +26,14 @@ internal interface KakaoMapAndroidHost {
         appKey: String,
         initialCamera: CameraPosition,
         onReady: (KakaoMapZoomBounds) -> Unit,
+        onEvent: (KakaoMapNativeEvent) -> Unit,
         onError: (Throwable) -> Unit,
     )
 
     /** A null camera means update children without resetting the native camera. */
     fun render(
         camera: CameraPosition?,
+        command: MapCameraCommand?,
         content: MapContent,
         onCameraUpdateAttempted: () -> Unit,
     )
@@ -53,6 +59,7 @@ internal class KakaoMapAndroidCoordinator(
     private val appKey: String,
     initialState: WeftMapState,
     initialContent: MapContent,
+    initialCallbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
     private val dispatchToMain: ((() -> Unit) -> Unit) = ::dispatchToMainThread,
 ) {
@@ -70,11 +77,14 @@ internal class KakaoMapAndroidCoordinator(
     private var zoomBounds: KakaoMapZoomBounds? = null
     private var nativeStateMayBeOutOfSync = false
     private var cameraMayBeOutOfSync = false
+    private var currentMapState: WeftMapState = initialState
+    private var callbacks: WeftMapCallbacks = initialCallbacks
     private var camera: CameraPosition = initialState.cameraPosition
     private var content: MapContent = initialContent
     @Volatile
     private var currentOnError: ((Throwable) -> Unit)? = onError
     private var lastRenderedCamera: CameraPosition? = null
+    private var lastHandledCommand: MapCameraCommand? = null
     private var lastRenderedMarkers: List<MapMarker>? = null
     private var lastRenderedPolylines = emptyList<run.thespot.weft.core.map.MapPolyline>()
     private var lastRenderedPolygons = emptyList<run.thespot.weft.core.map.MapPolygon>()
@@ -124,9 +134,23 @@ internal class KakaoMapAndroidCoordinator(
         state: WeftMapState,
         content: MapContent,
         onError: ((Throwable) -> Unit)?,
+    ) = update(state, content, callbacks, onError)
+
+    fun update(
+        state: WeftMapState,
+        content: MapContent,
+        callbacks: WeftMapCallbacks,
+        onError: ((Throwable) -> Unit)?,
     ) {
         if (finished) return
-        camera = state.cameraPosition
+        if (state !== currentMapState) {
+            if (state.initialCameraPosition != currentMapState.initialCameraPosition) {
+                camera = state.initialCameraPosition
+                cameraMayBeOutOfSync = true
+            }
+            currentMapState = state
+        }
+        this.callbacks = callbacks
         this.content = content
         currentOnError = onError
         renderIfReady(force = false, callbackGeneration = generation)
@@ -157,6 +181,9 @@ internal class KakaoMapAndroidCoordinator(
                     initialCamera = camera,
                     onReady = { bounds ->
                         dispatchToMain { onReady(callbackGeneration, bounds) }
+                    },
+                    onEvent = { event ->
+                        dispatchToMain { onNativeEvent(callbackGeneration, event) }
                     },
                     onError = { throwable -> reportError(throwable, callbackGeneration) },
                 )
@@ -195,13 +222,16 @@ internal class KakaoMapAndroidCoordinator(
             KakaoMapAndroidCoordinatorState.Ready
         }
         renderIfReady(force = true, callbackGeneration = callbackGeneration)
+        callbacks.onReady?.invoke()
     }
 
     private fun renderIfReady(force: Boolean, callbackGeneration: Long) {
         if (finished || !ready || callbackGeneration != generation) return
         if (hostPaused) return
         val bounds = zoomBounds ?: return
-        val normalizedCamera = camera.normalizeFor(bounds)
+        val command = currentMapState.cameraCommand?.takeIf { it !== lastHandledCommand }
+        val requestedPosition = (command as? MapCameraCommand.Move)?.position ?: camera
+        val normalizedCamera = requestedPosition.normalizeFor(bounds)
         val markers = content.markers
         val polylines = content.polylines
         val polygons = content.polygons
@@ -209,7 +239,7 @@ internal class KakaoMapAndroidCoordinator(
         if (
             !force &&
             !nativeStateMayBeOutOfSync &&
-            normalizedCamera == lastRenderedCamera &&
+            command == null && normalizedCamera == lastRenderedCamera &&
             markers == lastRenderedMarkers &&
             polylines == lastRenderedPolylines &&
             polygons == lastRenderedPolygons &&
@@ -218,12 +248,15 @@ internal class KakaoMapAndroidCoordinator(
             return
         }
 
-        val cameraToApply = normalizedCamera.takeIf {
-            it != lastRenderedCamera || cameraMayBeOutOfSync
+        val cameraToApply = when {
+            command is MapCameraCommand.Move -> normalizedCamera
+            command is MapCameraCommand.FitBounds -> null
+            command == null -> normalizedCamera.takeIf { it != lastRenderedCamera || cameraMayBeOutOfSync }
+            else -> null
         }
         var cameraUpdateAttempted = false
         try {
-            host.render(cameraToApply, content) {
+            host.render(cameraToApply, command, content) {
                 cameraUpdateAttempted = true
             }
             if (cameraToApply != null) {
@@ -234,11 +267,42 @@ internal class KakaoMapAndroidCoordinator(
             lastRenderedPolylines = polylines
             lastRenderedPolygons = polygons
             lastRenderedCircles = circles
+            if (command != null) lastHandledCommand = command
             nativeStateMayBeOutOfSync = false
         } catch (throwable: Throwable) {
             nativeStateMayBeOutOfSync = true
             if (cameraUpdateAttempted) cameraMayBeOutOfSync = true
             reportError(throwable, callbackGeneration)
+        }
+    }
+
+    private fun onNativeEvent(callbackGeneration: Long, event: KakaoMapNativeEvent) {
+        if (finished || callbackGeneration != generation) return
+        when (event) {
+            is KakaoMapNativeEvent.CameraMoving -> {
+                val snapshot = MapCameraSnapshot(
+                    position = event.position,
+                    visibleBounds = event.visibleBounds,
+                    isMoving = true,
+                    source = event.source,
+                )
+                callbacks.onCameraChanged?.invoke(snapshot)
+            }
+            is KakaoMapNativeEvent.CameraSettled -> {
+                camera = event.position
+                lastRenderedCamera = event.position
+                cameraMayBeOutOfSync = false
+                val snapshot = MapCameraSnapshot(
+                    position = event.position,
+                    visibleBounds = event.visibleBounds,
+                    isMoving = false,
+                    source = event.source,
+                )
+                callbacks.onCameraChanged?.invoke(snapshot)
+            }
+            is KakaoMapNativeEvent.MapTapped -> callbacks.onMapTap?.invoke(event.position)
+            is KakaoMapNativeEvent.MapLongPressed -> callbacks.onMapLongPress?.invoke(event.position)
+            is KakaoMapNativeEvent.MarkerTapped -> callbacks.onMarkerTap?.invoke(event.event)
         }
     }
 

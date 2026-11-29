@@ -8,8 +8,24 @@ public typealias MapContentRenderer = @Composable (
     state: WeftMapState,
     modifier: Modifier,
     content: @Composable MapScope.() -> Unit,
+    callbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
 ) -> Unit
+
+/** Provider-neutral callbacks for map lifecycle, camera, and pointer interactions. */
+public data class WeftMapCallbacks(
+    public val onReady: (() -> Unit)? = null,
+    public val onCameraChanged: ((MapCameraSnapshot) -> Unit)? = null,
+    public val onMapTap: ((LatLng) -> Unit)? = null,
+    public val onMapLongPress: ((LatLng) -> Unit)? = null,
+    public val onMarkerTap: ((MapMarkerEvent) -> Unit)? = null,
+)
+
+/** A marker tap reports the stable common marker ID and the current native marker position. */
+public data class MapMarkerEvent(
+    public val markerId: String,
+    public val position: LatLng,
+)
 
 /**
  * Provider-neutral map capability exposed through the Weft plugin registry.

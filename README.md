@@ -117,7 +117,8 @@ Reading `LocalWeft` outside `WeftApp` fails during composition with a message th
 
 ~~~kotlin
 WeftApp(weft) {
-    WeftMap(WeftMapState(CameraPosition(LatLng(37.5665, 126.9780)))) {
+    val mapState = rememberWeftMapState(CameraPosition(LatLng(37.5665, 126.9780)))
+    WeftMap(state = mapState) {
         Marker(MapMarker(id = "seoul-city-hall", position = LatLng(37.5665, 126.9780)))
         Polyline(id = "route", points = listOf(LatLng(37.5665, 126.9780), LatLng(37.5700, 126.9820)))
         Polygon(
@@ -128,6 +129,36 @@ WeftApp(weft) {
     }
 }
 ~~~
+
+`WeftMapState` stores the latest camera snapshot and provides `moveCamera`, `animateCamera`,
+`fitBounds`, `zoomTo`, `zoomBy`, `zoomIn`, and `zoomOut`. Markers accept an optional PNG/JPEG
+`MapMarkerIcon`, normalized anchor, rotation, orientation, z-index, visibility, selection, label, and
+badge text. `WeftMap` reports readiness, camera movement, map taps, long presses, and marker taps
+through callbacks; camera snapshots include visible bounds when the provider can calculate them.
+
+An app can follow a location stream without putting location policy in the map provider:
+
+~~~kotlin
+val mapState = rememberWeftMapState(initialCamera)
+LaunchedEffect(locationFlow) {
+    locationFlow.collect { location ->
+        mapState.animateCamera(
+            mapState.cameraPosition.copy(target = location, zoom = 16f),
+        )
+    }
+}
+WeftMap(
+    state = mapState,
+    onCameraChanged = { snapshot ->
+        // Use snapshot.isMoving and snapshot.source to update app-owned follow controls.
+    },
+)
+~~~
+
+Kakao Maps implements these camera commands and pointer events on Android and iOS. The provider
+remains a regular `MapPlugin`, so an app can install another provider that implements the same
+renderer contract. The new camera commands, callbacks, and marker styling fields currently have
+Kakao support; Naver retains its existing camera and marker behavior.
 
 ## Verify plugin wiring
 

@@ -13,6 +13,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kakao.vectormap.MapView
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.WeftMapState
 
 @Composable
@@ -21,6 +22,7 @@ internal actual fun KakaoMapPlatformSurface(
     state: WeftMapState,
     content: MapContent,
     modifier: Modifier,
+    callbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -31,6 +33,7 @@ internal actual fun KakaoMapPlatformSurface(
                 appKey = nativeAppKey,
                 initialState = state,
                 initialContent = content,
+                initialCallbacks = callbacks,
                 initialOnError = onError,
             )
         }
@@ -49,7 +52,7 @@ internal actual fun KakaoMapPlatformSurface(
         AndroidView(
             factory = surface::createView,
             modifier = modifier,
-            update = { surface.update(state, content, onError) },
+            update = { surface.update(state, content, callbacks, onError) },
             onRelease = { surface.finish() },
         )
     }
@@ -59,10 +62,12 @@ private class KakaoMapAndroidSurface(
     private val appKey: String,
     initialState: WeftMapState,
     initialContent: MapContent,
+    initialCallbacks: WeftMapCallbacks,
     initialOnError: ((Throwable) -> Unit)?,
 ) {
     private var currentState = initialState
     private var currentContent = initialContent
+    private var currentCallbacks = initialCallbacks
     private var currentOnError = initialOnError
     private var lifecycleResumed = false
     private var view: MapView? = null
@@ -78,6 +83,7 @@ private class KakaoMapAndroidSurface(
             appKey = appKey,
             initialState = currentState,
             initialContent = currentContent,
+            initialCallbacks = currentCallbacks,
             onError = currentOnError,
         )
         view = mapView
@@ -104,12 +110,14 @@ private class KakaoMapAndroidSurface(
     fun update(
         state: WeftMapState,
         content: MapContent,
+        callbacks: WeftMapCallbacks,
         onError: ((Throwable) -> Unit)?,
     ) {
         currentState = state
         currentContent = content
+        currentCallbacks = callbacks
         currentOnError = onError
-        coordinator?.update(state, content, onError)
+        coordinator?.update(state, content, callbacks, onError)
     }
 
     fun syncLifecycle(state: Lifecycle.State) {

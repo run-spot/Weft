@@ -14,16 +14,22 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.LatLng
+import run.thespot.weft.core.map.LatLngBounds
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.MapCameraChangeSource
+import run.thespot.weft.core.map.MapCameraCommand
+import run.thespot.weft.core.map.MapCameraSnapshot
 import run.thespot.weft.core.map.MapCircle
 import run.thespot.weft.core.map.MapPolygon
 import run.thespot.weft.core.map.MapPolyline
 import run.thespot.weft.core.map.MapMarker
+import run.thespot.weft.core.map.MapMarkerEvent
 import run.thespot.weft.core.map.Marker
 import run.thespot.weft.core.map.Polyline
 import run.thespot.weft.core.map.Polygon
 import run.thespot.weft.core.map.Circle
 import run.thespot.weft.core.map.WeftMapState
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.rememberMapContent
 import kotlin.math.PI
 import kotlin.test.AfterTest
@@ -188,6 +194,51 @@ class KakaoMapIosCoordinatorTest {
         assertEquals(4, lowerBound.zoomLevel)
         assertEquals(0.0, lowerBound.rotationRadians, 0.00001)
         assertEquals(PI / 2.0, lowerBound.tiltRadians, 0.00001)
+    }
+
+    @Test
+    fun cameraCommandsAndNativeMapEventsUseTheSharedCallbacks() {
+        val host = FakeKakaoMapIosHost()
+        val readyEvents = mutableListOf<String>()
+        val cameraEvents = mutableListOf<MapCameraSnapshot>()
+        val mapTaps = mutableListOf<LatLng>()
+        val longPresses = mutableListOf<LatLng>()
+        val markerTaps = mutableListOf<MapMarkerEvent>()
+        val callbacks = WeftMapCallbacks(
+            onReady = { readyEvents += "ready" },
+            onCameraChanged = { cameraEvents += it },
+            onMapTap = { mapTaps += it },
+            onMapLongPress = { longPresses += it },
+            onMarkerTap = { markerTaps += it },
+        )
+        val mapState = state()
+        val coordinator = coordinator(host, initialState = mapState, callbacks = callbacks)
+        coordinator.onWindowAttached(width = 320.0, height = 640.0)
+        host.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f, bearing = 20f, tilt = 30f)
+        mapState.animateCamera(destination, durationMillis = 300)
+        coordinator.update(mapState, emptyContent(), callbacks, null)
+
+        val move = assertIs<MapCameraCommand.Move>(host.renders.last().command)
+        assertEquals(destination, move.position)
+        assertEquals(true, move.animated)
+        assertEquals(300, move.durationMillis)
+
+        val tappedPoint = LatLng(37.0, 126.0)
+        val visibleBounds = LatLngBounds(LatLng(36.0, 125.0), LatLng(38.0, 127.0))
+        host.emit(KakaoMapNativeEvent.CameraMoving(destination, visibleBounds, MapCameraChangeSource.Gesture))
+        host.emit(KakaoMapNativeEvent.CameraSettled(destination, visibleBounds, MapCameraChangeSource.Gesture))
+        host.emit(KakaoMapNativeEvent.MapTapped(tappedPoint))
+        host.emit(KakaoMapNativeEvent.MapLongPressed(tappedPoint))
+        host.emit(KakaoMapNativeEvent.MarkerTapped(MapMarkerEvent("stable-id", tappedPoint)))
+
+        assertEquals(listOf("ready"), readyEvents)
+        assertEquals(listOf(true, false), cameraEvents.map(MapCameraSnapshot::isMoving))
+        assertEquals(listOf(MapCameraChangeSource.Gesture, MapCameraChangeSource.Gesture), cameraEvents.map(MapCameraSnapshot::source))
+        assertEquals(listOf(tappedPoint), mapTaps)
+        assertEquals(listOf(tappedPoint), longPresses)
+        assertEquals(listOf(MapMarkerEvent("stable-id", tappedPoint)), markerTaps)
     }
 
     @Test
@@ -419,6 +470,7 @@ class KakaoMapIosCoordinatorTest {
         appKey: String = "test-ios-key",
         initialState: WeftMapState = state(),
         initialContent: MapContent = emptyContent(),
+        callbacks: WeftMapCallbacks = WeftMapCallbacks(),
         onError: ((Throwable) -> Unit)? = null,
         dispatchToMain: ((() -> Unit) -> Unit) = { it() },
     ): KakaoMapIosCoordinator = KakaoMapIosCoordinator(
@@ -426,6 +478,7 @@ class KakaoMapIosCoordinatorTest {
         appKey = appKey,
         initialState = initialState,
         initialContent = initialContent,
+        initialCallbacks = callbacks,
         onError = onError,
         dispatchToMain = dispatchToMain,
     )
@@ -465,6 +518,7 @@ class KakaoMapIosCoordinatorTest {
 private data class KakaoMapIosRender(
     val camera: CameraPosition?,
     val content: MapContent,
+    val command: MapCameraCommand?,
 )
 
 private class FakeKakaoMapIosHost : KakaoMapIosHost {
@@ -480,17 +534,20 @@ private class FakeKakaoMapIosHost : KakaoMapIosHost {
     var failNextCameraMutationAfterApply: Boolean = false
     var failNextRender: Throwable? = null
     private var onReady: ((KakaoMapIosZoomBounds) -> Unit)? = null
+    private var onEvent: ((KakaoMapNativeEvent) -> Unit)? = null
     private var onError: ((Throwable) -> Unit)? = null
 
     override fun prepare(
         appKey: String,
         initialCamera: CameraPosition,
         onReady: (KakaoMapIosZoomBounds) -> Unit,
+        onEvent: (KakaoMapNativeEvent) -> Unit,
         onError: (Throwable) -> Unit,
     ) {
         calls += "prepare"
         startedAppKeys += appKey
         this.onReady = onReady
+        this.onEvent = onEvent
         this.onError = onError
         try {
             KakaoMapIosSdkInitializer.initialize(appKey) { sdkInitializations++ }
@@ -503,8 +560,8 @@ private class FakeKakaoMapIosHost : KakaoMapIosHost {
         calls += "activate"
     }
 
-    override fun render(camera: CameraPosition?, content: MapContent) {
-        val render = KakaoMapIosRender(camera, content)
+    override fun render(camera: CameraPosition?, command: MapCameraCommand?, content: MapContent) {
+        val render = KakaoMapIosRender(camera, content, command)
         renderAttempts += render
         val previousShapes = shapeReconciler.snapshot
         try {
@@ -545,6 +602,10 @@ private class FakeKakaoMapIosHost : KakaoMapIosHost {
 
     fun fail(throwable: Throwable) {
         onError?.invoke(throwable)
+    }
+
+    fun emit(event: KakaoMapNativeEvent) {
+        onEvent?.invoke(event)
     }
 }
 

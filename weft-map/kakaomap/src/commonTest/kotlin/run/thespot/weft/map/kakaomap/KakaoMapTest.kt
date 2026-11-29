@@ -74,7 +74,7 @@ private object OtherMapProvider : WeftPlugin<OtherMapConfig, MapPlugin> {
     override val pluginName: String = "OtherMapProvider"
 
     override fun prepare(block: OtherMapConfig.() -> Unit): MapPlugin = object : MapPlugin {
-        override val renderer: MapContentRenderer = { _, _, _, _ -> }
+        override val renderer: MapContentRenderer = { _, _, _, _, _ -> }
     }
 
     override fun install(plugin: MapPlugin, scope: Weft) = Unit
