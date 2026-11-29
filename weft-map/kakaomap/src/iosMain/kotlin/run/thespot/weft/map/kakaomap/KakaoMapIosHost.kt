@@ -186,9 +186,12 @@ internal class KakaoMapIosMapViewHost(
                     previousMargins?.let(map::setMargins)
                 }
             }
+            markers.releaseUnusedStyles(content.markers)
         } catch (failure: Throwable) {
+            var markersRestored = false
             try {
                 markers.restore(previousMarkers)
+                markersRestored = true
             } catch (rollbackFailure: Throwable) {
                 if (failure !== rollbackFailure) failure.addSuppressed(rollbackFailure)
             }
@@ -196,6 +199,13 @@ internal class KakaoMapIosMapViewHost(
                 shapes.restore(previousShapes)
             } catch (rollbackFailure: Throwable) {
                 if (failure !== rollbackFailure) failure.addSuppressed(rollbackFailure)
+            }
+            if (markersRestored) {
+                try {
+                    markers.releaseUnusedStyles(previousMarkers)
+                } catch (cleanupFailure: Throwable) {
+                    if (failure !== cleanupFailure) failure.addSuppressed(cleanupFailure)
+                }
             }
             throw failure
         }
@@ -438,7 +448,6 @@ internal class KakaoMapIosMapViewHost(
         val manager: LabelManager = checkNotNull(map.getLabelManager()) {
             "Kakao Maps iOS did not provide a label manager."
         }
-        val styleIds = mutableMapOf<IosMarkerStyleKey, String>()
         var nextStyleId = 0
         val poiTextStyle = PoiTextStyle(
             transition = cValue<PoiTransition> {
@@ -465,45 +474,60 @@ internal class KakaoMapIosMapViewHost(
             ),
         ) { "Kakao Maps iOS could not create its marker layer." }
         markerLayer = layer
+        val styles = KakaoMapRetainedResourceRegistry<IosMarkerStyleKey, String>(
+            create = { key ->
+                val styleId = "weft_marker_style_${nextStyleId++}"
+                val image = key.icon?.decodeIosImage()?.let { icon ->
+                    if (key.selected) icon.scaled(SELECTED_MARKER_SCALE) else icon
+                }
+                val iconStyle = PoiIconStyle(
+                    symbol = image,
+                    anchorPoint = CGPointMake(key.anchor.x.toDouble(), key.anchor.y.toDouble()),
+                    transition = cValue<PoiTransition> {
+                        entrance = TransitionTypeNone
+                        exit = TransitionTypeNone
+                    },
+                    enableEntranceTransition = false,
+                    enableExitTransition = false,
+                    badges = null,
+                )
+                manager.addPoiStyle(
+                    PoiStyle(
+                        styleID = styleId,
+                        styles = listOf(
+                            PerLevelPoiStyle(
+                                iconStyle = iconStyle,
+                                textStyle = poiTextStyle,
+                                padding = 0f,
+                                level = 0L,
+                            ),
+                        ),
+                    ),
+                )
+                styleId
+            },
+            release = { styleId -> manager.removePoiStyle(styleId) },
+        )
         return KakaoMapIosMarkerReconciler(
             object : KakaoMapIosMarkerLayer {
                 private val pois = mutableMapOf<String, Poi>()
+                private val styleKeysByMarkerId = mutableMapOf<String, IosMarkerStyleKey>()
+                private val pendingRemovalStyleReferences = mutableMapOf<IosMarkerStyleKey, Int>()
+                private var committedStyleKeys = emptySet<IosMarkerStyleKey>()
                 override val styleId: String = KAKAO_MAP_IOS_STYLE_ID
                 override val layerId: String = KAKAO_MAP_IOS_LAYER_ID
 
                 private fun styleId(marker: MapMarker): String {
-                    val key = IosMarkerStyleKey(marker.icon, marker.anchor, marker.selected)
-                    return styleIds.getOrPut(key) {
-                        val styleId = "weft_marker_style_${nextStyleId++}"
-                        val image = marker.icon?.decodeIosImage()?.let { icon ->
-                            if (marker.selected) icon.scaled(SELECTED_MARKER_SCALE) else icon
-                        }
-                        val iconStyle = PoiIconStyle(
-                            symbol = image,
-                            anchorPoint = CGPointMake(marker.anchor.x.toDouble(), marker.anchor.y.toDouble()),
-                            transition = cValue<PoiTransition> {
-                                entrance = TransitionTypeNone
-                                exit = TransitionTypeNone
-                            },
-                            enableEntranceTransition = false,
-                            enableExitTransition = false,
-                            badges = null,
-                        )
-                        manager.addPoiStyle(
-                            PoiStyle(
-                                styleID = styleId,
-                                styles = listOf(
-                                    PerLevelPoiStyle(
-                                        iconStyle = iconStyle,
-                                        textStyle = poiTextStyle,
-                                        padding = 0f,
-                                        level = 0L,
-                                    ),
-                                ),
-                            ),
-                        )
-                        styleId
-                    }
+                    return styles.getOrCreate(marker.toStyleKey())
+                }
+
+                private fun pruneUnusedStyles() {
+                    styles.retainOnly(committedStyleKeys + pendingRemovalStyleReferences.keys)
+                }
+
+                override fun releaseUnusedStyles(markers: List<MapMarker>) {
+                    committedStyleKeys = markers.mapTo(mutableSetOf()) { it.toStyleKey() }
+                    pruneUnusedStyles()
                 }
 
                 private fun MapMarker.toTexts(): List<PoiText> = listOfNotNull(
@@ -536,6 +560,7 @@ internal class KakaoMapIosMapViewHost(
                         styleID = styleId(marker),
                         enableTransition = false,
                     )
+                    styleKeysByMarkerId[marker.id] = marker.toStyleKey()
                     if (marker.visible) poi.show() else poi.hide()
                 }
 
@@ -552,6 +577,7 @@ internal class KakaoMapIosMapViewHost(
                     }
                     pois[marker.id] = poi
                     markerIdByNativeId[nativeId] = marker.id
+                    styleKeysByMarkerId[marker.id] = marker.toStyleKey()
                     applyMarker(marker, poi)
                 }
 
@@ -564,7 +590,35 @@ internal class KakaoMapIosMapViewHost(
 
                 override fun remove(markerId: String) {
                     val nativeId = kakaoMapNativeElementId(KakaoMapNativeElementKind.Marker, markerId)
-                    layer.removePoiWithPoiID(poiID = nativeId, callback = null)
+                    val removedStyleKey = styleKeysByMarkerId.remove(markerId)
+                    if (removedStyleKey != null) {
+                        pendingRemovalStyleReferences[removedStyleKey] =
+                            (pendingRemovalStyleReferences[removedStyleKey] ?: 0) + 1
+                    }
+                    var removalReferenceReleased = removedStyleKey == null
+                    fun releasePendingStyleReference() {
+                        if (removedStyleKey != null && !removalReferenceReleased) {
+                            val remainingReferences = pendingRemovalStyleReferences[removedStyleKey] ?: 0
+                            if (remainingReferences <= 1) {
+                                pendingRemovalStyleReferences.remove(removedStyleKey)
+                            } else {
+                                pendingRemovalStyleReferences[removedStyleKey] = remainingReferences - 1
+                            }
+                            removalReferenceReleased = true
+                        }
+                        pruneUnusedStyles()
+                    }
+                    try {
+                        layer.removePoiWithPoiID(
+                            poiID = nativeId,
+                            callback = {
+                                dispatchToMainThread(::releasePendingStyleReference)
+                            },
+                        )
+                    } catch (failure: Throwable) {
+                        dispatchToMainThread(::releasePendingStyleReference)
+                        throw failure
+                    }
                     pois.remove(markerId)
                     markerIdByNativeId.remove(nativeId)
                 }
@@ -572,6 +626,7 @@ internal class KakaoMapIosMapViewHost(
                 override fun restore(markers: List<MapMarker>) {
                     layer.clearAllItems()
                     pois.clear()
+                    styleKeysByMarkerId.clear()
                     markerIdByNativeId.clear()
                     markers.forEach(::add)
                 }
@@ -732,6 +787,8 @@ private data class IosMarkerStyleKey(
     val anchor: MapMarkerAnchor,
     val selected: Boolean,
 )
+
+private fun MapMarker.toStyleKey(): IosMarkerStyleKey = IosMarkerStyleKey(icon, anchor, selected)
 
 private fun MapMarkerIcon.decodeIosImage(): UIImage {
     val imageBytes = encodedBytes

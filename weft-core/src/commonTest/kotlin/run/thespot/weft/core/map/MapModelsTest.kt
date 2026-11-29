@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class MapModelsTest {
     @Test
@@ -113,6 +114,37 @@ class MapModelsTest {
         assertEquals(bounds, fit.bounds)
         assertEquals(12f, fit.paddingDp)
         assertEquals(false, fit.animated)
+    }
+
+    @Test
+    fun mapStateAcknowledgesOnlyTheCurrentCameraCommand() {
+        val state = WeftMapState(CameraPosition(LatLng(0.0, 0.0)))
+        state.moveCamera(CameraPosition(LatLng(1.0, 2.0)))
+        val firstCommand = checkNotNull(state.cameraCommand)
+
+        state.acknowledgeCameraCommand(firstCommand.id)
+
+        assertNull(state.cameraCommand)
+
+        val userCamera = CameraPosition(LatLng(3.0, 4.0), zoom = 9f)
+        state.updateFromProvider(
+            MapCameraSnapshot(
+                position = userCamera,
+                visibleBounds = null,
+                isMoving = false,
+                source = MapCameraChangeSource.Gesture,
+            ),
+        )
+        assertEquals(userCamera, state.cameraPosition)
+
+        state.animateCamera(CameraPosition(LatLng(5.0, 6.0)))
+        val newerCommand = checkNotNull(state.cameraCommand)
+
+        state.acknowledgeCameraCommand(firstCommand.id)
+
+        assertEquals(newerCommand, state.cameraCommand)
+        state.acknowledgeCameraCommand(newerCommand.id)
+        assertNull(state.cameraCommand)
     }
 
     @Test

@@ -334,6 +334,15 @@ public class WeftMapState(
     public val cameraCommand: MapCameraCommand?
         get() = commandState.value
 
+    /**
+     * Acknowledge [commandId] after a provider successfully applies that camera command.
+     *
+     * The acknowledgement is ignored when a newer command has replaced it.
+     */
+    public fun acknowledgeCameraCommand(commandId: Long): Unit {
+        if (commandState.value?.id == commandId) commandState.value = null
+    }
+
     /** Move the camera immediately to [position]. */
     public fun moveCamera(position: CameraPosition): Unit = issueMove(position, animated = false, durationMillis = 0)
 

@@ -258,7 +258,10 @@ internal class KakaoMapIosCoordinator(
             lastRenderedPolylines = polylines
             lastRenderedPolygons = polygons
             lastRenderedCircles = circles
-            if (command != null) lastHandledCommand = command
+            if (command != null) {
+                currentMapState.acknowledgeCameraCommand(command.id)
+                lastHandledCommand = command
+            }
             nativeStateMayBeOutOfSync = false
         } catch (throwable: Throwable) {
             nativeStateMayBeOutOfSync = true
@@ -351,6 +354,9 @@ internal interface KakaoMapIosMarkerLayer {
     fun remove(markerId: String)
 
     fun restore(markers: List<MapMarker>)
+
+    /** Release native styles not referenced by the committed marker snapshot. */
+    fun releaseUnusedStyles(markers: List<MapMarker>) = Unit
 }
 
 internal class KakaoMapIosMarkerReconciler(
@@ -401,6 +407,10 @@ internal class KakaoMapIosMarkerReconciler(
         }
         renderedMarkers = restoredMarkers
         layerSynchronized = true
+    }
+
+    fun releaseUnusedStyles(markers: List<MapMarker>) {
+        layer.releaseUnusedStyles(markers)
     }
 
     internal fun clear() {

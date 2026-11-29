@@ -44,7 +44,6 @@ import run.thespot.weft.core.map.MapContent
 import run.thespot.weft.core.map.MapMarker
 import run.thespot.weft.core.map.MapCameraChangeSource
 import run.thespot.weft.core.map.MapCameraCommand
-import run.thespot.weft.core.map.MapMarkerAnchor
 import run.thespot.weft.core.map.MapMarkerIcon
 import run.thespot.weft.core.map.MapMarkerOrientation
 import run.thespot.weft.core.map.LatLngBounds
@@ -310,22 +309,14 @@ internal class KakaoMapAndroidMapViewHost(
         }
         markerLayer = layer
         val labels = mutableMapOf<String, Label>()
-        val styles = mutableMapOf<AndroidMarkerStyleKey, LabelStyles>()
-        var styleIndex = 0
 
         fun stylesFor(marker: MapMarker): LabelStyles {
-            val key = AndroidMarkerStyleKey(marker.icon, marker.anchor)
-            return styles.getOrPut(key) {
-                val styleId = "weft_marker_${styleIndex++}"
-                val iconBitmap = marker.icon?.decodeAndroidBitmap()
-                val style = (iconBitmap?.let { bitmap -> LabelStyle.from(bitmap) }
-                    ?: LabelStyle.from(android.R.drawable.ic_menu_mylocation))
-                    .setAnchorPoint(marker.anchor.x, marker.anchor.y)
-                    .setTextStyles(LabelTextStyle.from(14, Color.BLACK))
-                checkNotNull(manager.addLabelStyles(LabelStyles.from(styleId, style))) {
-                    "Kakao Maps rejected marker style '$styleId'."
-                }
-            }
+            val iconBitmap = marker.icon?.decodeAndroidBitmap()
+            val style = (iconBitmap?.let { bitmap -> LabelStyle.from(bitmap) }
+                ?: LabelStyle.from(android.R.drawable.ic_menu_mylocation))
+                .setAnchorPoint(marker.anchor.x, marker.anchor.y)
+                .setTextStyles(LabelTextStyle.from(14, Color.BLACK))
+            return LabelStyles.from(style)
         }
 
         fun applyMarker(marker: MapMarker, label: Label) {
@@ -513,11 +504,6 @@ internal class KakaoMapAndroidMapViewHost(
         const val SELECTED_MARKER_SCALE = 1.15f
     }
 }
-
-private data class AndroidMarkerStyleKey(
-    val icon: MapMarkerIcon?,
-    val anchor: MapMarkerAnchor,
-)
 
 private fun MapMarkerIcon.decodeAndroidBitmap(): Bitmap {
     val imageBytes = encodedBytes

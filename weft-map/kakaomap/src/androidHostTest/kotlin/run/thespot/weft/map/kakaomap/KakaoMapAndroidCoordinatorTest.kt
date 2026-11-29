@@ -236,6 +236,33 @@ class KakaoMapAndroidCoordinatorTest {
     }
 
     @Test
+    fun appliedCameraCommandIsNotReplayedAfterSurfaceRecreation() {
+        val mapState = state()
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f)
+        mapState.moveCamera(destination)
+        val firstHost = FakeKakaoMapAndroidHost()
+        val firstCoordinator = coordinator(firstHost, initialState = mapState)
+        firstHost.failNextRender = true
+        firstCoordinator.onAttach()
+        firstCoordinator.onResume()
+        firstHost.ready(KakaoMapZoomBounds(min = 3, max = 20))
+
+        assertNotNull(mapState.cameraCommand)
+        firstCoordinator.update(mapState, emptyContent(), onError = null)
+        assertEquals(destination, assertIs<MapCameraCommand.Move>(firstHost.renders.single().command).position)
+        assertNull(mapState.cameraCommand)
+
+        firstCoordinator.onFinish()
+        val replacementHost = FakeKakaoMapAndroidHost()
+        val replacementCoordinator = coordinator(replacementHost, initialState = mapState)
+        replacementCoordinator.onAttach()
+        replacementCoordinator.onResume()
+        replacementHost.ready(KakaoMapZoomBounds(min = 3, max = 20))
+
+        assertNull(replacementHost.renders.single().command)
+    }
+
+    @Test
     fun markerOnlyUpdateDoesNotResetNativeUserPan() {
         val host = FakeKakaoMapAndroidHost()
         val commonState = state(zoom = 12f, bearing = 20f)

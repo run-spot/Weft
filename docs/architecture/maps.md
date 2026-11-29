@@ -32,6 +32,12 @@ WeftMap(
 came from a user gesture or an app command. Visible bounds are nullable when a provider cannot
 calculate them.
 
+Camera commands are one-shot requests. A provider must call
+`state.acknowledgeCameraCommand(command.id)` after successfully applying a command; the state holder
+clears it only if that ID is still current. A failed render leaves the command available for retry,
+and acknowledging an older command cannot clear a newer request. This also prevents an applied
+command from running again when a native map surface is recreated.
+
 The state holder is suitable for app-owned location-follow behavior. Collect a location flow in an
 effect and issue camera commands there; the map provider does not request location permission or
 choose when to follow:
@@ -73,6 +79,13 @@ and POIs. The SDK references used for these adapters are [Android camera control
 [iOS POIs](https://apis.map.kakao.com/ios_v2/references/Classes/Poi.html), and
 [iOS POI icon styles](https://apis.map.kakao.com/ios_v2/references/Classes/PoiIconStyle.html)
 (reviewed 2026-11-29).
+
+Android keeps bitmap styles attached to active labels instead of adding every marker style to the
+manager's persistent style registry; its [LabelManager reference](https://apis.map.kakao.com/android_v2/reference/com/kakao/vectormap/label/LabelManager.html)
+does not expose per-style removal. iOS caches `PoiStyle` entries by marker presentation and removes
+them after no committed or pending-removal POI refers to them, using
+[LabelLayer removal callbacks](https://apis.map.kakao.com/ios_v2/references/Classes/LabelLayer.html)
+and [LabelManager.removePoiStyle](https://apis.map.kakao.com/ios_v2/references/Classes/LabelManager.html).
 
 The `MapPlugin` renderer contract is shared, while provider support can vary. Naver keeps its
 existing camera and marker functionality; the new commands, callbacks, and marker styling options

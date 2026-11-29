@@ -242,6 +242,31 @@ class KakaoMapIosCoordinatorTest {
     }
 
     @Test
+    fun appliedCameraCommandIsNotReplayedAfterSurfaceRecreation() {
+        val mapState = state()
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f)
+        mapState.moveCamera(destination)
+        val firstHost = FakeKakaoMapIosHost()
+        val firstCoordinator = coordinator(firstHost, initialState = mapState)
+        firstHost.failNextRender = IllegalStateException("camera render failed")
+        firstCoordinator.onWindowAttached(width = 320.0, height = 640.0)
+        firstHost.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        assertNotNull(mapState.cameraCommand)
+        firstCoordinator.update(mapState, emptyContent(), onError = null)
+        assertEquals(destination, assertIs<MapCameraCommand.Move>(firstHost.renders.single().command).position)
+        assertNull(mapState.cameraCommand)
+
+        firstCoordinator.reset()
+        val replacementHost = FakeKakaoMapIosHost()
+        val replacementCoordinator = coordinator(replacementHost, initialState = mapState)
+        replacementCoordinator.onWindowAttached(width = 320.0, height = 640.0)
+        replacementHost.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        assertNull(replacementHost.renders.single().command)
+    }
+
+    @Test
     fun cameraFailureAfterShapeMutationRestoresSnapshotAndRetriesWithOneWrappedError() {
         val initial = MapPolyline("route", listOf(LatLng(37.0, 126.0), LatLng(38.0, 127.0)))
         val next = initial.copy(widthDp = 9f)

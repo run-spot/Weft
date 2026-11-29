@@ -267,7 +267,10 @@ internal class KakaoMapAndroidCoordinator(
             lastRenderedPolylines = polylines
             lastRenderedPolygons = polygons
             lastRenderedCircles = circles
-            if (command != null) lastHandledCommand = command
+            if (command != null) {
+                currentMapState.acknowledgeCameraCommand(command.id)
+                lastHandledCommand = command
+            }
             nativeStateMayBeOutOfSync = false
         } catch (throwable: Throwable) {
             nativeStateMayBeOutOfSync = true
