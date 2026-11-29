@@ -260,6 +260,7 @@ internal class KakaoMapAndroidCoordinator(
                 cameraUpdateAttempted = true
             }
             if (cameraToApply != null) {
+                camera = normalizedCamera
                 lastRenderedCamera = cameraToApply
                 cameraMayBeOutOfSync = false
             }

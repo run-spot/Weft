@@ -251,6 +251,7 @@ internal class KakaoMapIosCoordinator(
         try {
             host.render(cameraToApply, command, content)
             if (cameraToApply != null) {
+                camera = normalizedCamera
                 lastRenderedCamera = normalizedCamera
                 cameraMayBeOutOfSync = false
             }

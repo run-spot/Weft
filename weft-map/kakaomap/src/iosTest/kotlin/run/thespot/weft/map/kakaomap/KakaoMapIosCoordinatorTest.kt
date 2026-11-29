@@ -269,6 +269,31 @@ class KakaoMapIosCoordinatorTest {
     }
 
     @Test
+    fun acknowledgementRecompositionDoesNotRestoreCameraDuringAnimation() {
+        val mapState = state()
+        val initialCamera = mapState.cameraPosition
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f)
+        val host = FakeKakaoMapIosHost()
+        val coordinator = coordinator(host, initialState = mapState)
+        coordinator.onWindowAttached(width = 320.0, height = 640.0)
+        host.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        mapState.animateCamera(destination, durationMillis = 300)
+        coordinator.update(mapState, emptyContent(), onError = null)
+
+        assertNull(mapState.cameraCommand)
+        assertEquals(destination, host.renders.last().camera)
+
+        // WeftMap recomposes when acknowledgeCameraCommand clears cameraCommand. The native
+        // animation has not emitted its settled event yet, so this update must keep its target.
+        coordinator.update(mapState, emptyContent(), onError = null)
+
+        assertEquals(2, host.cameraApplications)
+        assertEquals(2, host.renders.size)
+        assertEquals(destination, host.renders.last().camera)
+    }
+
+    @Test
     fun cameraFailureAfterShapeMutationRestoresSnapshotAndRetriesWithOneWrappedError() {
         val initial = MapPolyline("route", listOf(LatLng(37.0, 126.0), LatLng(38.0, 127.0)))
         val next = initial.copy(widthDp = 9f)

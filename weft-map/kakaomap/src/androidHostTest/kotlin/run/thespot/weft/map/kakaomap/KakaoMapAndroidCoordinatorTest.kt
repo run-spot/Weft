@@ -263,6 +263,32 @@ class KakaoMapAndroidCoordinatorTest {
     }
 
     @Test
+    fun acknowledgementRecompositionDoesNotRestoreCameraDuringAnimation() {
+        val mapState = state()
+        val initialCamera = mapState.cameraPosition
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f)
+        val host = FakeKakaoMapAndroidHost()
+        val coordinator = coordinator(host, initialState = mapState)
+        coordinator.onAttach()
+        coordinator.onResume()
+        host.ready(KakaoMapZoomBounds(min = 3, max = 20))
+
+        mapState.animateCamera(destination, durationMillis = 300)
+        coordinator.update(mapState, emptyContent(), onError = null)
+
+        assertNull(mapState.cameraCommand)
+        assertEquals(destination, host.cameraUpdates.last())
+
+        // WeftMap recomposes when acknowledgeCameraCommand clears cameraCommand. The native
+        // animation has not emitted its settled event yet, so this update must keep its target.
+        coordinator.update(mapState, emptyContent(), onError = null)
+
+        assertEquals(listOf(initialCamera, destination), host.cameraUpdates)
+        assertEquals(2, host.renders.size)
+        assertEquals(destination, host.renders.last().camera)
+    }
+
+    @Test
     fun markerOnlyUpdateDoesNotResetNativeUserPan() {
         val host = FakeKakaoMapAndroidHost()
         val commonState = state(zoom = 12f, bearing = 20f)
