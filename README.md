@@ -43,6 +43,18 @@ python3 scripts/weft.py verify
 
 The scaffold records the required app stack and profile decisions, then creates the planned module tree including `build-logic`. Every profile selects Spring Boot or Supabase and records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. Ktorfit/KSP, Koin Compiler Plugin, Montage, and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The current scaffold records these requirements but does not generate build files or pin versions, so its output is not build-ready.
 
+## Use the Codex plugin
+
+This repository packages the skills-only `weft-app-builder` plugin under `plugins/` and lists it in the repo-local marketplace at `.agents/plugins/marketplace.json`. It has no MCP server or account connection. From the Weft checkout, add the marketplace and install the plugin:
+
+```bash
+codex plugin marketplace add .
+codex plugin list --marketplace weft-local
+codex plugin add weft-app-builder@weft-local
+```
+
+Then invoke `$weft-app-builder` to plan, scaffold, implement, or review an app. Start a new Codex conversation after installation so the packaged skill is available there. The plugin package is at [`plugins/weft-app-builder`](plugins/weft-app-builder).
+
 ## Build the bridge libraries
 
 The Gradle workspace includes Kotlin Multiplatform libraries for the plugin core, map, login, push notifications, and a gated live-activity candidate, plus a Java Platform BOM that aligns their versions. Their initial artifact coordinates are:

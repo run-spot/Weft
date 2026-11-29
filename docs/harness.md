@@ -11,6 +11,10 @@ The Weft harness converts a selected architecture profile into a reviewable proj
 
 The scaffold records the selected backend, `auth_flow: oauth2-authorization-code-pkce`, `app_stack: weft-standard`, `dependency_policy: required-stack-and-strict-allowlist`, `gradle_structure: multi-project-with-build-logic`, and `ios_implementation: kotlin-first` in WEFT.md. Every profile requires Ktor Client, Ktorfit, Kotlin Serialization, Koin Annotations, Montage, a multi-project layout, and an included `build-logic` build. Every Gradle project applies a `weft.*` convention plugin. Every profile must select Spring Boot or Supabase; a no-backend profile is not supported. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks the required module ownership, convention build, stack coordinates, direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. Unsupported dependency notation fails closed. Skills are also checked for backend-choice, PKCE, the required stack, and Kotlin-first Apple-platform rules. This version still does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
 
+## Codex plugin
+
+The repo-local plugin package is `plugins/weft-app-builder`. It bundles one skills-only app-builder skill and is exposed through `.agents/plugins/marketplace.json`; it does not define an MCP server, hooks, or external authentication. After installing the repo marketplace with `codex plugin marketplace add .`, install it as `weft-app-builder@weft-local`. The plugin can use the tools available to the current Codex session and keeps Weft's mandatory app stack in its bundled reference. When working in the Weft repository, the plugin tells Codex to read the repository's current architecture docs as the source of truth.
+
 ## Profiles
 
 - kmp-core-supabase: share Kotlin core behavior, keep app UI in Kotlin, and use Supabase Auth and managed backend services.

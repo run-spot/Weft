@@ -35,6 +35,11 @@ PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,62}$")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)]+)\)")
 HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
 DEPENDENCY_POLICY_PATH = ROOT / "harness" / "dependency-policy.json"
+CODEX_PLUGIN_ROOT = ROOT / "plugins" / "weft-app-builder"
+CODEX_PLUGIN_MANIFEST_PATH = CODEX_PLUGIN_ROOT / "plugin.json"
+CODEX_PLUGIN_COMPAT_MANIFEST_PATH = CODEX_PLUGIN_ROOT / ".codex-plugin" / "plugin.json"
+CODEX_PLUGIN_SKILL_PATH = CODEX_PLUGIN_ROOT / "skills" / "weft-app-builder" / "SKILL.md"
+CODEX_MARKETPLACE_PATH = ROOT / ".agents" / "plugins" / "marketplace.json"
 GROOVY_DEPENDENCY_RE = re.compile(
     r"\b(?:api|implementation|compileOnly|runtimeOnly|[A-Za-z0-9_]*(?:Api|Implementation|CompileOnly|RuntimeOnly))\s+(['\"])([^'\"]+)\1"
 )
@@ -351,6 +356,92 @@ def verify_skills() -> list[str]:
     return errors
 
 
+def verify_codex_plugin() -> list[str]:
+    errors: list[str] = []
+    for path in (
+        CODEX_PLUGIN_MANIFEST_PATH,
+        CODEX_PLUGIN_COMPAT_MANIFEST_PATH,
+        CODEX_PLUGIN_SKILL_PATH,
+        CODEX_MARKETPLACE_PATH,
+    ):
+        if not path.is_file():
+            errors.append(f"missing Codex plugin file: {path.relative_to(ROOT)}")
+    if errors:
+        return errors
+
+    try:
+        manifest = json.loads(CODEX_PLUGIN_MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"cannot read Codex plugin manifest: {error}"]
+    if manifest.get("name") != "weft-app-builder":
+        errors.append("Codex plugin manifest name must be weft-app-builder")
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", str(manifest.get("version", ""))):
+        errors.append("Codex plugin manifest must declare a semantic version")
+    extensions = manifest.get("extensions")
+    openai_extension = extensions.get("com.openai", {}) if isinstance(extensions, dict) else {}
+    plugin_interface = openai_extension.get("interface") if isinstance(openai_extension, dict) else None
+    if not isinstance(plugin_interface, dict):
+        errors.append("Codex plugin manifest must declare the OpenAI plugin interface")
+    else:
+        if plugin_interface.get("displayName") != "Weft App Builder":
+            errors.append("Codex plugin display name must be Weft App Builder")
+        default_prompts = plugin_interface.get("defaultPrompt")
+        if not isinstance(default_prompts, list) or not any(
+            isinstance(prompt, str) and "$weft-app-builder" in prompt
+            for prompt in default_prompts
+        ):
+            errors.append("Codex plugin default prompt must reference $weft-app-builder")
+    try:
+        compatibility_manifest = json.loads(
+            CODEX_PLUGIN_COMPAT_MANIFEST_PATH.read_text(encoding="utf-8")
+        )
+    except (OSError, json.JSONDecodeError) as error:
+        return [*errors, f"cannot read Codex compatibility manifest: {error}"]
+    if compatibility_manifest.get("name") != manifest.get("name"):
+        errors.append("Codex compatibility manifest name must match the portable manifest")
+    if compatibility_manifest.get("version") != manifest.get("version"):
+        errors.append("Codex compatibility manifest version must match the portable manifest")
+    if compatibility_manifest.get("skills") != "./skills/":
+        errors.append("Codex compatibility manifest must declare the packaged skills directory")
+
+    plugin_skill = CODEX_PLUGIN_SKILL_PATH.read_text(encoding="utf-8")
+    skill_frontmatter = re.match(r"^---\s*\n(.*?)\n---\s*\n", plugin_skill, re.DOTALL)
+    if not skill_frontmatter:
+        errors.append("Codex plugin skill must have YAML frontmatter")
+    elif not re.search(r"^name:\s*weft-app-builder\s*$", skill_frontmatter.group(1), re.MULTILINE):
+        errors.append("Codex plugin skill frontmatter must name weft-app-builder")
+    else:
+        if not re.search(r"^description:\s*\S.{19,}$", skill_frontmatter.group(1), re.MULTILINE):
+            errors.append("Codex plugin skill must declare a descriptive frontmatter entry")
+
+    try:
+        marketplace = json.loads(CODEX_MARKETPLACE_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [*errors, f"cannot read Codex plugin marketplace: {error}"]
+    if marketplace.get("name") != "weft-local":
+        errors.append("Codex plugin marketplace name must be weft-local")
+    entries = [
+        entry for entry in marketplace.get("plugins", [])
+        if isinstance(entry, dict) and entry.get("name") == "weft-app-builder"
+    ]
+    if len(entries) != 1:
+        errors.append("Codex plugin marketplace must contain exactly one weft-app-builder entry")
+        return errors
+    entry = entries[0]
+    source = entry.get("source")
+    source_path = source.get("path") if isinstance(source, dict) and source.get("source") == "local" else None
+    if not isinstance(source_path, str) or not source_path.startswith("./") or ".." in Path(source_path).parts:
+        errors.append("Codex plugin marketplace must use a local path inside the repository")
+    elif (ROOT / source_path.removeprefix("./")).resolve() != CODEX_PLUGIN_ROOT.resolve():
+        errors.append("Codex plugin marketplace source path must point to plugins/weft-app-builder")
+    entry_policy = entry.get("policy")
+    if not isinstance(entry_policy, dict) or not {"installation", "authentication"} <= entry_policy.keys():
+        errors.append("Codex plugin marketplace entry must declare installation and authentication policy")
+    if not isinstance(entry.get("category"), str) or not entry["category"].strip():
+        errors.append("Codex plugin marketplace entry must declare a category")
+    return errors
+
+
 def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     for path in REQUIRED_DOCS:
@@ -379,6 +470,7 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
             } <= required_stack.keys():
                 errors.append("requiredApplicationStack must define dependencies, plugins, and Gradle structure")
     errors.extend(verify_skills())
+    errors.extend(verify_codex_plugin())
     errors.extend(verify_relative_markdown_links())
     errors.extend(verify_repository_language())
     required_profiles = {

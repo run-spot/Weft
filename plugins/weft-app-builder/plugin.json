@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "weft-app-builder",
+  "version": "0.1.0",
+  "description": "Design, build, and review Kotlin Multiplatform apps using the Weft app architecture.",
+  "author": {
+    "name": "Weft",
+    "url": "https://github.com/run-spot/Weft"
+  },
+  "repository": "https://github.com/run-spot/Weft",
+  "license": "Apache-2.0",
+  "keywords": [
+    "kotlin-multiplatform",
+    "compose-multiplatform",
+    "android",
+    "ios",
+    "ktorfit",
+    "koin",
+    "montage"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Weft App Builder",
+        "shortDescription": "Build KMP/CMP apps with Weft's standard stack.",
+        "longDescription": "Plan, scaffold, implement, and review Kotlin Multiplatform apps with Weft's Ktorfit, Koin Annotations, Montage, and multi-module defaults.",
+        "developerName": "Weft",
+        "category": "Productivity",
+        "defaultPrompt": [
+          "Use $weft-app-builder to plan or build a Kotlin Multiplatform app with Weft's required stack."
+        ]
+      }
+    }
+  }
+}

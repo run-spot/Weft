@@ -1,0 +1,38 @@
+---
+name: weft-app-builder
+description: "Design, scaffold, implement, or review KMP/CMP apps using Weft's required architecture. Use for Weft app work; do not use for unrelated Kotlin tasks."
+---
+
+# Weft App Builder
+
+Help create and maintain Kotlin Multiplatform and Compose Multiplatform apps using Weft's shared quality baseline. This skill covers product architecture, structural scaffolding, complete app implementation, and review.
+
+## Route the request
+
+- For architecture-only work, return the chosen profile, module ownership, dependencies, unresolved product decisions, and compatibility questions without changing files.
+- For scaffold-only work, use the Weft CLI when it is available and state clearly that its current output is structural.
+- When asked to build a working app, continue beyond a structural scaffold: implement the Gradle and Xcode setup, app flows, and required libraries, then validate the requested Android and iOS behavior.
+- For review, inspect the project against the required stack and the nearest `AGENTS.md` before reporting gaps.
+
+## Make the architecture decision
+
+Identify target platforms, UI-sharing needs, native SDK requirements, and backend ownership. Weft app profiles require either Spring Boot or Supabase. Ask whether the team will operate a separate server when that is unknown: choose Spring Boot if yes and Supabase if no. Use OAuth 2.0 Authorization Code with PKCE for native sign-in; explain that PKCE itself does not require a self-operated server.
+
+Use the module ownership and library baseline in [the required stack reference](references/required-stack.md). If working in the Weft repository, read its current `AGENTS.md`, `docs/architecture/project-shapes.md`, `docs/architecture/module-layout.md`, `docs/architecture/dependency-policy.md`, and `docs/architecture/toolchain-policy.md`; those repository documents are authoritative when they have evolved beyond this packaged summary.
+
+## Implement the required baseline
+
+- Keep Ktor Client, Ktorfit, Kotlin Serialization, and platform engines in the network module.
+- Use Koin Annotations and its Compiler Plugin at the app composition root. Keep `:weft-core` independent of Koin and aggregate `WeftContribution` values in the app.
+- Use Montage for Compose app UI, including its theme, tokens, and components.
+- Use a Gradle multi-project build, a central `gradle/libs.versions.toml`, an included `build-logic`, and a `weft.*` convention plugin for every Gradle project module.
+- Keep product dependencies declared in the module that uses them. App conventions enable the Weft dependency verifier by default. Do not add an unapproved one-off dependency or silently replace a required library.
+- Keep Android framework types out of `commonMain`. Keep app startup, UI, and business behavior in Kotlin; use Swift only for a thin Xcode bootstrap, widgets/extensions, or an approved SDK façade.
+
+Select versions as one compatibility tuple from current official Kotlin, Gradle, AGP, Compose Multiplatform, KSP, Ktorfit, Koin, Montage, and Xcode documentation. Record the source and review date. Treat a tuple as supported only after Android and iOS CI verifies it; when an incompatibility blocks progress, report it and choose a compatible tuple instead of swapping libraries without agreement.
+
+## Validate the claim
+
+Follow the repository's validation instructions. For a complete app request, verify the Android and iOS builds, Ktorfit generation, Koin graph compilation, and visible Montage UI before calling the app build-ready. A structural scaffold, plan, or successful single-platform build is not evidence that the full app is ready. Separate verified behavior from unresolved external services, credentials, devices, and store-release steps.
+
+Do not publish artifacts, create remote repositories, change account settings, or provision production credentials unless the user explicitly requests that operation.
