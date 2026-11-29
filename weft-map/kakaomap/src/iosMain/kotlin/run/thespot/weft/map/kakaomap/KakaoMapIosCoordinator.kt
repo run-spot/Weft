@@ -5,7 +5,11 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.MapCameraChangeSource
+import run.thespot.weft.core.map.MapCameraCommand
+import run.thespot.weft.core.map.MapCameraSnapshot
 import run.thespot.weft.core.map.MapMarker
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.WeftMapState
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -24,13 +28,14 @@ internal interface KakaoMapIosHost {
         appKey: String,
         initialCamera: CameraPosition,
         onReady: (KakaoMapIosZoomBounds) -> Unit,
+        onEvent: (KakaoMapNativeEvent) -> Unit,
         onError: (Throwable) -> Unit,
     )
 
     fun activate()
 
     /** A null camera updates children only and must preserve gestures on the native map. */
-    fun render(camera: CameraPosition?, content: MapContent)
+    fun render(camera: CameraPosition?, command: MapCameraCommand?, content: MapContent)
 
     fun pause()
 
@@ -72,6 +77,7 @@ internal class KakaoMapIosCoordinator(
     private val appKey: String,
     initialState: WeftMapState,
     initialContent: MapContent,
+    initialCallbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
     private val dispatchToMain: ((() -> Unit) -> Unit) = ::dispatchToMainThread,
 ) {
@@ -86,9 +92,12 @@ internal class KakaoMapIosCoordinator(
     private var zoomBounds: KakaoMapIosZoomBounds? = null
     private var nativeStateMayBeOutOfSync = false
     private var cameraMayBeOutOfSync = false
+    private var currentMapState: WeftMapState = initialState
+    private var callbacks: WeftMapCallbacks = initialCallbacks
     private var camera: CameraPosition = initialState.cameraPosition
     private var content: MapContent = initialContent
     private var lastRenderedCamera: CameraPosition? = null
+    private var lastHandledCommand: MapCameraCommand? = null
     private var lastRenderedMarkers: List<MapMarker>? = null
     private var lastRenderedPolylines = emptyList<run.thespot.weft.core.map.MapPolyline>()
     private var lastRenderedPolygons = emptyList<run.thespot.weft.core.map.MapPolygon>()
@@ -126,9 +135,23 @@ internal class KakaoMapIosCoordinator(
         state: WeftMapState,
         content: MapContent,
         onError: ((Throwable) -> Unit)?,
+    ) = update(state, content, callbacks, onError)
+
+    fun update(
+        state: WeftMapState,
+        content: MapContent,
+        callbacks: WeftMapCallbacks,
+        onError: ((Throwable) -> Unit)?,
     ) {
         if (this.state == KakaoMapIosCoordinatorState.Reset) return
-        camera = state.cameraPosition
+        if (state !== currentMapState) {
+            if (state.initialCameraPosition != currentMapState.initialCameraPosition) {
+                camera = state.initialCameraPosition
+                cameraMayBeOutOfSync = true
+            }
+            currentMapState = state
+        }
+        this.callbacks = callbacks
         this.content = content
         currentOnError = onError
         renderIfReady(force = false, callbackGeneration = generation)
@@ -171,6 +194,7 @@ internal class KakaoMapIosCoordinator(
                     onReady = { bounds ->
                         dispatchToMain { onReady(callbackGeneration, bounds) }
                     },
+                    onEvent = { event -> dispatchToMain { onNativeEvent(callbackGeneration, event) } },
                     onError = { throwable -> reportError(throwable, callbackGeneration) },
                 )
                 host.activate()
@@ -197,6 +221,7 @@ internal class KakaoMapIosCoordinator(
         ready = true
         state = if (attached && !paused) KakaoMapIosCoordinatorState.Ready else KakaoMapIosCoordinatorState.Paused
         renderIfReady(force = true, callbackGeneration = callbackGeneration)
+        callbacks.onReady?.invoke()
     }
 
     private fun renderIfReady(force: Boolean, callbackGeneration: Long) {
@@ -205,22 +230,28 @@ internal class KakaoMapIosCoordinator(
             !ready || !attached || paused
         ) return
         val bounds = zoomBounds ?: return
-        val normalizedCamera = camera.normalizeFor(bounds)
+        val command = currentMapState.cameraCommand?.takeIf { it !== lastHandledCommand }
+        val requestedPosition = (command as? MapCameraCommand.Move)?.position ?: camera
+        val normalizedCamera = requestedPosition.normalizeFor(bounds)
         val markers = content.markers
         val polylines = content.polylines
         val polygons = content.polygons
         val circles = content.circles
         if (
             !force && !nativeStateMayBeOutOfSync &&
-            normalizedCamera == lastRenderedCamera && markers == lastRenderedMarkers &&
+            command == null && normalizedCamera == lastRenderedCamera && markers == lastRenderedMarkers &&
             polylines == lastRenderedPolylines && polygons == lastRenderedPolygons && circles == lastRenderedCircles
         ) return
-        val cameraToApply = normalizedCamera.takeIf {
-            it != lastRenderedCamera || cameraMayBeOutOfSync
+        val cameraToApply = when {
+            command is MapCameraCommand.Move -> normalizedCamera
+            command is MapCameraCommand.FitBounds -> null
+            command == null -> normalizedCamera.takeIf { it != lastRenderedCamera || cameraMayBeOutOfSync }
+            else -> null
         }
         try {
-            host.render(cameraToApply, content)
+            host.render(cameraToApply, command, content)
             if (cameraToApply != null) {
+                camera = normalizedCamera
                 lastRenderedCamera = normalizedCamera
                 cameraMayBeOutOfSync = false
             }
@@ -228,11 +259,37 @@ internal class KakaoMapIosCoordinator(
             lastRenderedPolylines = polylines
             lastRenderedPolygons = polygons
             lastRenderedCircles = circles
+            if (command != null) {
+                currentMapState.acknowledgeCameraCommand(command.id)
+                lastHandledCommand = command
+            }
             nativeStateMayBeOutOfSync = false
         } catch (throwable: Throwable) {
             nativeStateMayBeOutOfSync = true
             if (cameraToApply != null) cameraMayBeOutOfSync = true
             reportError(throwable, callbackGeneration)
+        }
+    }
+
+    private fun onNativeEvent(callbackGeneration: Long, event: KakaoMapNativeEvent) {
+        if (state == KakaoMapIosCoordinatorState.Reset || callbackGeneration != generation) return
+        when (event) {
+            is KakaoMapNativeEvent.CameraMoving -> {
+                callbacks.onCameraChanged?.invoke(
+                    MapCameraSnapshot(event.position, event.visibleBounds, true, event.source),
+                )
+            }
+            is KakaoMapNativeEvent.CameraSettled -> {
+                camera = event.position
+                lastRenderedCamera = event.position
+                cameraMayBeOutOfSync = false
+                callbacks.onCameraChanged?.invoke(
+                    MapCameraSnapshot(event.position, event.visibleBounds, false, event.source),
+                )
+            }
+            is KakaoMapNativeEvent.MapTapped -> callbacks.onMapTap?.invoke(event.position)
+            is KakaoMapNativeEvent.MapLongPressed -> callbacks.onMapLongPress?.invoke(event.position)
+            is KakaoMapNativeEvent.MarkerTapped -> callbacks.onMarkerTap?.invoke(event.event)
         }
     }
 
@@ -298,6 +355,9 @@ internal interface KakaoMapIosMarkerLayer {
     fun remove(markerId: String)
 
     fun restore(markers: List<MapMarker>)
+
+    /** Release native styles not referenced by the committed marker snapshot. */
+    fun releaseUnusedStyles(markers: List<MapMarker>) = Unit
 }
 
 internal class KakaoMapIosMarkerReconciler(
@@ -348,6 +408,10 @@ internal class KakaoMapIosMarkerReconciler(
         }
         renderedMarkers = restoredMarkers
         layerSynchronized = true
+    }
+
+    fun releaseUnusedStyles(markers: List<MapMarker>) {
+        layer.releaseUnusedStyles(markers)
     }
 
     internal fun clear() {

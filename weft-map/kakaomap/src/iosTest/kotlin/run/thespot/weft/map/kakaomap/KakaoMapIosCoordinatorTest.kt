@@ -2,10 +2,11 @@ package run.thespot.weft.map.kakaomap
 
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,16 +15,23 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.LatLng
+import run.thespot.weft.core.map.LatLngBounds
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.MapCameraChangeSource
+import run.thespot.weft.core.map.MapCameraCommand
+import run.thespot.weft.core.map.MapCameraSnapshot
 import run.thespot.weft.core.map.MapCircle
 import run.thespot.weft.core.map.MapPolygon
 import run.thespot.weft.core.map.MapPolyline
 import run.thespot.weft.core.map.MapMarker
+import run.thespot.weft.core.map.MapScope
+import run.thespot.weft.core.map.MapMarkerEvent
 import run.thespot.weft.core.map.Marker
 import run.thespot.weft.core.map.Polyline
 import run.thespot.weft.core.map.Polygon
 import run.thespot.weft.core.map.Circle
 import run.thespot.weft.core.map.WeftMapState
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.rememberMapContent
 import kotlin.math.PI
 import kotlin.test.AfterTest
@@ -191,6 +199,101 @@ class KakaoMapIosCoordinatorTest {
     }
 
     @Test
+    fun cameraCommandsAndNativeMapEventsUseTheSharedCallbacks() {
+        val host = FakeKakaoMapIosHost()
+        val readyEvents = mutableListOf<String>()
+        val cameraEvents = mutableListOf<MapCameraSnapshot>()
+        val mapTaps = mutableListOf<LatLng>()
+        val longPresses = mutableListOf<LatLng>()
+        val markerTaps = mutableListOf<MapMarkerEvent>()
+        val callbacks = WeftMapCallbacks(
+            onReady = { readyEvents += "ready" },
+            onCameraChanged = { cameraEvents += it },
+            onMapTap = { mapTaps += it },
+            onMapLongPress = { longPresses += it },
+            onMarkerTap = { markerTaps += it },
+        )
+        val mapState = state()
+        val coordinator = coordinator(host, initialState = mapState, callbacks = callbacks)
+        coordinator.onWindowAttached(width = 320.0, height = 640.0)
+        host.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f, bearing = 20f, tilt = 30f)
+        mapState.animateCamera(destination, durationMillis = 300)
+        coordinator.update(mapState, emptyContent(), callbacks, null)
+
+        val move = assertIs<MapCameraCommand.Move>(host.renders.last().command)
+        assertEquals(destination, move.position)
+        assertEquals(true, move.animated)
+        assertEquals(300, move.durationMillis)
+
+        val tappedPoint = LatLng(37.0, 126.0)
+        val visibleBounds = LatLngBounds(LatLng(36.0, 125.0), LatLng(38.0, 127.0))
+        host.emit(KakaoMapNativeEvent.CameraMoving(destination, visibleBounds, MapCameraChangeSource.Gesture))
+        host.emit(KakaoMapNativeEvent.CameraSettled(destination, visibleBounds, MapCameraChangeSource.Gesture))
+        host.emit(KakaoMapNativeEvent.MapTapped(tappedPoint))
+        host.emit(KakaoMapNativeEvent.MapLongPressed(tappedPoint))
+        host.emit(KakaoMapNativeEvent.MarkerTapped(MapMarkerEvent("stable-id", tappedPoint)))
+
+        assertEquals(listOf("ready"), readyEvents)
+        assertEquals(listOf(true, false), cameraEvents.map(MapCameraSnapshot::isMoving))
+        assertEquals(listOf(MapCameraChangeSource.Gesture, MapCameraChangeSource.Gesture), cameraEvents.map(MapCameraSnapshot::source))
+        assertEquals(listOf(tappedPoint), mapTaps)
+        assertEquals(listOf(tappedPoint), longPresses)
+        assertEquals(listOf(MapMarkerEvent("stable-id", tappedPoint)), markerTaps)
+    }
+
+    @Test
+    fun appliedCameraCommandIsNotReplayedAfterSurfaceRecreation() {
+        val mapState = state()
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f)
+        mapState.moveCamera(destination)
+        val firstHost = FakeKakaoMapIosHost()
+        val firstCoordinator = coordinator(firstHost, initialState = mapState)
+        firstHost.failNextRender = IllegalStateException("camera render failed")
+        firstCoordinator.onWindowAttached(width = 320.0, height = 640.0)
+        firstHost.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        assertNotNull(mapState.cameraCommand)
+        firstCoordinator.update(mapState, emptyContent(), onError = null)
+        assertEquals(destination, assertIs<MapCameraCommand.Move>(firstHost.renders.single().command).position)
+        assertNull(mapState.cameraCommand)
+
+        firstCoordinator.reset()
+        val replacementHost = FakeKakaoMapIosHost()
+        val replacementCoordinator = coordinator(replacementHost, initialState = mapState)
+        replacementCoordinator.onWindowAttached(width = 320.0, height = 640.0)
+        replacementHost.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        assertNull(replacementHost.renders.single().command)
+    }
+
+    @Test
+    fun acknowledgementRecompositionDoesNotRestoreCameraDuringAnimation() {
+        val mapState = state()
+        val initialCamera = mapState.cameraPosition
+        val destination = CameraPosition(LatLng(38.0, 127.0), zoom = 12f)
+        val host = FakeKakaoMapIosHost()
+        val coordinator = coordinator(host, initialState = mapState)
+        coordinator.onWindowAttached(width = 320.0, height = 640.0)
+        host.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+
+        mapState.animateCamera(destination, durationMillis = 300)
+        coordinator.update(mapState, emptyContent(), onError = null)
+
+        assertNull(mapState.cameraCommand)
+        assertEquals(destination, host.renders.last().camera)
+
+        // WeftMap recomposes when acknowledgeCameraCommand clears cameraCommand. The native
+        // animation has not emitted its settled event yet, so this update must keep its target.
+        coordinator.update(mapState, emptyContent(), onError = null)
+
+        assertEquals(2, host.cameraApplications)
+        assertEquals(2, host.renders.size)
+        assertEquals(destination, host.renders.last().camera)
+    }
+
+    @Test
     fun cameraFailureAfterShapeMutationRestoresSnapshotAndRetriesWithOneWrappedError() {
         val initial = MapPolyline("route", listOf(LatLng(37.0, 126.0), LatLng(38.0, 127.0)))
         val next = initial.copy(widthDp = 9f)
@@ -251,10 +354,10 @@ class KakaoMapIosCoordinatorTest {
 
         val rgba = translucent.toKakaoMapIosOverlayColor()
 
-        assertEquals(1.0, rgba.red)
-        assertEquals(0.5, rgba.green)
-        assertEquals(0.25, rgba.blue)
-        assertTrue(kotlin.math.abs(rgba.alpha - 0.4) < 0.000001)
+        assertEquals(translucent.red.toDouble(), rgba.red)
+        assertEquals(translucent.green.toDouble(), rgba.green)
+        assertEquals(translucent.blue.toDouble(), rgba.blue)
+        assertEquals(translucent.alpha.toDouble(), rgba.alpha)
         assertEquals(3uL, 2.6f.toKakaoMapIosStrokeWidth())
         assertEquals(3, 2.6f.toKakaoMapIosZOrder())
     }
@@ -419,6 +522,7 @@ class KakaoMapIosCoordinatorTest {
         appKey: String = "test-ios-key",
         initialState: WeftMapState = state(),
         initialContent: MapContent = emptyContent(),
+        callbacks: WeftMapCallbacks = WeftMapCallbacks(),
         onError: ((Throwable) -> Unit)? = null,
         dispatchToMain: ((() -> Unit) -> Unit) = { it() },
     ): KakaoMapIosCoordinator = KakaoMapIosCoordinator(
@@ -426,6 +530,7 @@ class KakaoMapIosCoordinatorTest {
         appKey = appKey,
         initialState = initialState,
         initialContent = initialContent,
+        initialCallbacks = callbacks,
         onError = onError,
         dispatchToMain = dispatchToMain,
     )
@@ -465,6 +570,7 @@ class KakaoMapIosCoordinatorTest {
 private data class KakaoMapIosRender(
     val camera: CameraPosition?,
     val content: MapContent,
+    val command: MapCameraCommand?,
 )
 
 private class FakeKakaoMapIosHost : KakaoMapIosHost {
@@ -480,17 +586,20 @@ private class FakeKakaoMapIosHost : KakaoMapIosHost {
     var failNextCameraMutationAfterApply: Boolean = false
     var failNextRender: Throwable? = null
     private var onReady: ((KakaoMapIosZoomBounds) -> Unit)? = null
+    private var onEvent: ((KakaoMapNativeEvent) -> Unit)? = null
     private var onError: ((Throwable) -> Unit)? = null
 
     override fun prepare(
         appKey: String,
         initialCamera: CameraPosition,
         onReady: (KakaoMapIosZoomBounds) -> Unit,
+        onEvent: (KakaoMapNativeEvent) -> Unit,
         onError: (Throwable) -> Unit,
     ) {
         calls += "prepare"
         startedAppKeys += appKey
         this.onReady = onReady
+        this.onEvent = onEvent
         this.onError = onError
         try {
             KakaoMapIosSdkInitializer.initialize(appKey) { sdkInitializations++ }
@@ -503,8 +612,8 @@ private class FakeKakaoMapIosHost : KakaoMapIosHost {
         calls += "activate"
     }
 
-    override fun render(camera: CameraPosition?, content: MapContent) {
-        val render = KakaoMapIosRender(camera, content)
+    override fun render(camera: CameraPosition?, command: MapCameraCommand?, content: MapContent) {
+        val render = KakaoMapIosRender(camera, content, command)
         renderAttempts += render
         val previousShapes = shapeReconciler.snapshot
         try {
@@ -545,6 +654,10 @@ private class FakeKakaoMapIosHost : KakaoMapIosHost {
 
     fun fail(throwable: Throwable) {
         onError?.invoke(throwable)
+    }
+
+    fun emit(event: KakaoMapNativeEvent) {
+        onEvent?.invoke(event)
     }
 }
 
@@ -588,30 +701,24 @@ private class MapContentFactory : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + context)
     private val recomposerJob = scope.launch { recomposer.runRecomposeAndApplyChanges() }
     private val composition = Composition(NoOpApplier, recomposer)
-    private val markers = mutableStateOf(emptyList<MapMarker>())
-    private val polylines = mutableStateOf(emptyList<MapPolyline>())
-    private val polygons = mutableStateOf(emptyList<MapPolygon>())
-    private val circles = mutableStateOf(emptyList<MapCircle>())
-    private val content = mutableStateOf<MapContent?>(null)
+    private val currentContent = mutableStateOf<@Composable MapScope.() -> Unit>(
+        emptyContentLambda,
+        policy = neverEqualPolicy(),
+    )
+    private val snapshots = mutableListOf<MapContent>()
     private var frameTimeNanos = 0L
 
     init {
         composition.setContent {
-            val snapshot = rememberMapContent {
-                markers.value.forEach { Marker(it) }
-                polylines.value.forEach { Polyline(it) }
-                polygons.value.forEach { Polygon(it) }
-                circles.value.forEach { Circle(it) }
-            }
-            SideEffect { content.value = snapshot }
+            snapshots += rememberMapContent(currentContent.value)
         }
         recompose()
     }
 
     fun content(markers: List<MapMarker>): MapContent {
-        this.markers.value = markers
+        currentContent.value = { markers.forEach { Marker(it) } }
         recompose()
-        return checkNotNull(content.value) { "Map content was not published by composition." }
+        return snapshots.last()
     }
 
     fun contentWithPolyline(polyline: MapPolyline): MapContent =
@@ -622,12 +729,13 @@ private class MapContentFactory : AutoCloseable {
         polygons: List<MapPolygon> = emptyList(),
         circles: List<MapCircle> = emptyList(),
     ): MapContent {
-        markers.value = emptyList()
-        this.polylines.value = polylines
-        this.polygons.value = polygons
-        this.circles.value = circles
+        currentContent.value = {
+            polylines.forEach { Polyline(it) }
+            polygons.forEach { Polygon(it) }
+            circles.forEach { Circle(it) }
+        }
         recompose()
-        return checkNotNull(content.value) { "Map content was not published by composition." }
+        return snapshots.last()
     }
 
     private fun recompose() {
@@ -645,6 +753,8 @@ private class MapContentFactory : AutoCloseable {
         scope.cancel()
     }
 }
+
+private val emptyContentLambda: @Composable MapScope.() -> Unit = {}
 
 private object NoOpApplier : AbstractApplier<Unit>(Unit) {
     override fun insertTopDown(index: Int, instance: Unit) = Unit

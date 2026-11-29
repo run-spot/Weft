@@ -12,6 +12,7 @@
 - [Apple SDK bridges and distribution](architecture/apple-interop.md)
 - [KMP bridge library contract](architecture/bridge-library.md)
 - [Bridge library modules](architecture/library-modules.md)
+- [Map APIs and provider support](architecture/maps.md)
 - [Push notifications](architecture/push-notifications.md)
 - [Sensor capabilities](architecture/sensors.md)
 - [Maven Central publishing](architecture/maven-central-publishing.md)

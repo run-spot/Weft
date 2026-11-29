@@ -4,6 +4,7 @@ import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftHealthCheck
 import run.thespot.weft.core.WeftPlugin
 import run.thespot.weft.core.map.MapContentRenderer
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.MapPlugin
 import run.thespot.weft.core.map.rememberMapContent
 import kotlin.reflect.KClass
@@ -36,12 +37,13 @@ public object KakaoMap : WeftPlugin<KakaoMapConfig, MapPlugin> {
 private class KakaoMapPlugin(
     private val nativeAppKey: String,
 ) : MapPlugin {
-    override val renderer: MapContentRenderer = { state, modifier, content, onError ->
+    override val renderer: MapContentRenderer = { state, modifier, content, callbacks, onError ->
         KakaoMapPlatformSurface(
             nativeAppKey = nativeAppKey,
             state = state,
             content = rememberMapContent(content),
             modifier = modifier,
+            callbacks = callbacks,
             onError = onError,
         )
     }

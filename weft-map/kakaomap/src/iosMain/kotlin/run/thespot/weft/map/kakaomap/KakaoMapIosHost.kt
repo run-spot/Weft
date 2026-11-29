@@ -1,12 +1,25 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+
 package run.thespot.weft.map.kakaomap
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.cValue
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGPointMake
+import platform.CoreGraphics.CGSizeMake
+import platform.UIKit.UIEdgeInsetsMake
+import platform.Foundation.NSData
+import platform.Foundation.create
 import platform.darwin.NSObject
 import platform.UIKit.UIColor
+import platform.UIKit.UIImage
+import platform.UIKit.UIGraphicsBeginImageContextWithOptions
+import platform.UIKit.UIGraphicsEndImageContext
+import platform.UIKit.UIGraphicsGetImageFromCurrentImageContext
 import androidx.compose.ui.graphics.Color as ComposeColor
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.MapPolygon
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.MapPolygonShape
@@ -24,9 +37,17 @@ import swiftPMImport.run.thespot.weft.weft.map.kakaomap.ShapeLayer
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.ShapeLayerPassTypeOverlay
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.ShapeManager
 import run.thespot.weft.core.map.CameraPosition
+import run.thespot.weft.core.map.LatLngBounds
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.MapCameraChangeSource
+import run.thespot.weft.core.map.MapCameraCommand
 import run.thespot.weft.core.map.MapMarker
+import run.thespot.weft.core.map.MapMarkerIcon
+import run.thespot.weft.core.map.MapMarkerAnchor
+import run.thespot.weft.core.map.MapMarkerOrientation
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.CameraUpdate
+import swiftPMImport.run.thespot.weft.weft.map.kakaomap.AreaRect
+import swiftPMImport.run.thespot.weft.weft.map.kakaomap.CameraAnimationOptions
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.CompetitionTypeAll
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.CompetitionUnitPoi
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.KAPhaseReal
@@ -37,21 +58,27 @@ import swiftPMImport.run.thespot.weft.weft.map.kakaomap.LabelLayer
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.LabelLayerOptions
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.LabelManager
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.MapControllerDelegateProtocol
+import swiftPMImport.run.thespot.weft.weft.map.kakaomap.KakaoMapEventDelegateProtocol
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.MapPoint
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.MapviewInfo
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.OrderingTypeRank
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PerLevelPoiStyle
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.Poi
+import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiIconStyle
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiOptions
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiStyle
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiText
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiTextLineStyle
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiTextStyle
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiTransition
+import swiftPMImport.run.thespot.weft.weft.map.kakaomap.PoiTransformType
+import swiftPMImport.run.thespot.weft.weft.map.kakaomap.MoveBy
+import swiftPMImport.run.thespot.weft.weft.map.kakaomap.MoveByNotUserAction
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.SDKInitializer
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.TextStyle
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.TransitionTypeNone
 import swiftPMImport.run.thespot.weft.weft.map.kakaomap.create
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class KakaoMapIosMapViewHost(
@@ -59,14 +86,17 @@ internal class KakaoMapIosMapViewHost(
 ) : KakaoMapIosHost {
     private var controller: KMController? = null
     private var delegate: MapControllerDelegateProtocol? = null
+    private var eventDelegate: KakaoMapEventDelegateProtocol? = null
     private var kakaoMap: KakaoMap? = null
     private var pendingMapInfo: MapviewInfo? = null
     private var didRequestMapView = false
     private var readyCallback: ((KakaoMapIosZoomBounds) -> Unit)? = null
     private var errorCallback: ((Throwable) -> Unit)? = null
+    private var eventCallback: ((KakaoMapNativeEvent) -> Unit)? = null
     private var initialCamera: CameraPosition? = null
     private var markerLayer: LabelLayer? = null
     private var markerReconciler: KakaoMapIosMarkerReconciler? = null
+    private val markerIdByNativeId = mutableMapOf<String, String>()
     private var shapeLayer: ShapeLayer? = null
     private var shapeReconciler: KakaoMapIosShapeReconciler? = null
     private var authenticated = false
@@ -77,6 +107,7 @@ internal class KakaoMapIosMapViewHost(
         appKey: String,
         initialCamera: CameraPosition,
         onReady: (KakaoMapIosZoomBounds) -> Unit,
+        onEvent: (KakaoMapNativeEvent) -> Unit,
         onError: (Throwable) -> Unit,
     ) {
         check(controller == null) { "Kakao Maps iOS engine was prepared more than once." }
@@ -84,6 +115,7 @@ internal class KakaoMapIosMapViewHost(
         activationRequested = false
         engineActive = false
         readyCallback = onReady
+        eventCallback = onEvent
         errorCallback = onError
         this.initialCamera = initialCamera
         try {
@@ -120,7 +152,7 @@ internal class KakaoMapIosMapViewHost(
         engineActive = true
     }
 
-    override fun render(camera: CameraPosition?, content: MapContent) {
+    override fun render(camera: CameraPosition?, command: MapCameraCommand?, content: MapContent) {
         val map = checkNotNull(kakaoMap) { "Kakao Maps iOS view is not ready." }
         val markers = markerReconciler ?: createMarkerReconciler(map).also { markerReconciler = it }
         val shapes = shapeReconciler ?: createShapeReconciler(map).also { shapeReconciler = it }
@@ -129,17 +161,37 @@ internal class KakaoMapIosMapViewHost(
         try {
             markers.render(content)
             shapes.render(content)
-            if (camera != null) {
-                map.moveCamera(
-                    camera.toKakaoMapIosCameraUpdate(
-                        KakaoMapIosZoomBounds(map.minLevel.toInt(), map.maxLevel.toInt()),
-                    ).toNative(map),
-                    callback = null,
-                )
+            if (camera != null || command is MapCameraCommand.FitBounds) {
+                val previousMargins = if (command is MapCameraCommand.FitBounds) map.margins else null
+                try {
+                    if (command is MapCameraCommand.FitBounds) {
+                        val padding = command.paddingDp.toDouble()
+                        map.setMargins(UIEdgeInsetsMake(padding, padding, padding, padding))
+                    }
+                    val cameraUpdate = command.toIosCameraUpdate(camera, map)
+                    if (command?.animated == true) {
+                        map.animateCameraWithCameraUpdate(
+                            cameraUpdate = cameraUpdate,
+                            options = cValue<CameraAnimationOptions> {
+                                autoElevation = false
+                                consecutive = false
+                                durationInMillis = command.durationMillis.toULong()
+                            },
+                            callback = null,
+                        )
+                    } else {
+                        map.moveCamera(cameraUpdate, callback = null)
+                    }
+                } finally {
+                    previousMargins?.let(map::setMargins)
+                }
             }
+            markers.releaseUnusedStyles(content.markers)
         } catch (failure: Throwable) {
+            var markersRestored = false
             try {
                 markers.restore(previousMarkers)
+                markersRestored = true
             } catch (rollbackFailure: Throwable) {
                 if (failure !== rollbackFailure) failure.addSuppressed(rollbackFailure)
             }
@@ -147,6 +199,13 @@ internal class KakaoMapIosMapViewHost(
                 shapes.restore(previousShapes)
             } catch (rollbackFailure: Throwable) {
                 if (failure !== rollbackFailure) failure.addSuppressed(rollbackFailure)
+            }
+            if (markersRestored) {
+                try {
+                    markers.releaseUnusedStyles(previousMarkers)
+                } catch (cleanupFailure: Throwable) {
+                    if (failure !== cleanupFailure) failure.addSuppressed(cleanupFailure)
+                }
             }
             throw failure
         }
@@ -166,11 +225,13 @@ internal class KakaoMapIosMapViewHost(
             cleanupShapes = { shapeLayer?.clearAllShapes() },
             finishEngine = {
                 activeController.delegate = null
+                kakaoMap?.eventDelegate = null
                 activeController.resetEngine()
             },
             clearReferences = {
                 controller = null
                 delegate = null
+                eventDelegate = null
                 kakaoMap = null
                 authenticated = false
                 activationRequested = false
@@ -178,8 +239,10 @@ internal class KakaoMapIosMapViewHost(
                 pendingMapInfo = null
                 readyCallback = null
                 errorCallback = null
+                eventCallback = null
                 markerLayer = null
                 markerReconciler = null
+                markerIdByNativeId.clear()
                 shapeLayer = null
                 shapeReconciler = null
             },
@@ -385,9 +448,7 @@ internal class KakaoMapIosMapViewHost(
         val manager: LabelManager = checkNotNull(map.getLabelManager()) {
             "Kakao Maps iOS did not provide a label manager."
         }
-        val textLineStyle = PoiTextLineStyle().apply {
-            textStyle = TextStyle(fontSize = 14u, fontColor = UIColor.blackColor)
-        }
+        var nextStyleId = 0
         val poiTextStyle = PoiTextStyle(
             transition = cValue<PoiTransition> {
                 entrance = TransitionTypeNone
@@ -395,19 +456,12 @@ internal class KakaoMapIosMapViewHost(
             },
             enableEntranceTransition = false,
             enableExitTransition = false,
-            textLineStyles = listOf(textLineStyle),
+            textLineStyles = List(4) {
+                PoiTextLineStyle().apply {
+                    textStyle = TextStyle(fontSize = 14u, fontColor = UIColor.blackColor)
+                }
+            },
         )
-        val poiStyle = PoiStyle(
-            styleID = KAKAO_MAP_IOS_STYLE_ID,
-            styles = listOf(
-                PerLevelPoiStyle(
-                    textStyle = poiTextStyle,
-                    padding = 0f,
-                    level = 0L,
-                ),
-            ),
-        )
-        manager.addPoiStyle(poiStyle)
         val layer = checkNotNull(
             manager.addLabelLayerWithOption(
                 LabelLayerOptions(
@@ -420,18 +474,101 @@ internal class KakaoMapIosMapViewHost(
             ),
         ) { "Kakao Maps iOS could not create its marker layer." }
         markerLayer = layer
+        val styles = KakaoMapRetainedResourceRegistry<IosMarkerStyleKey, String>(
+            create = { key ->
+                val styleId = "weft_marker_style_${nextStyleId++}"
+                val image = key.icon?.decodeIosImage()?.let { icon ->
+                    if (key.selected) icon.scaled(SELECTED_MARKER_SCALE) else icon
+                }
+                val iconStyle = PoiIconStyle(
+                    symbol = image,
+                    anchorPoint = CGPointMake(key.anchor.x.toDouble(), key.anchor.y.toDouble()),
+                    transition = cValue<PoiTransition> {
+                        entrance = TransitionTypeNone
+                        exit = TransitionTypeNone
+                    },
+                    enableEntranceTransition = false,
+                    enableExitTransition = false,
+                    badges = null,
+                )
+                manager.addPoiStyle(
+                    PoiStyle(
+                        styleID = styleId,
+                        styles = listOf(
+                            PerLevelPoiStyle(
+                                iconStyle = iconStyle,
+                                textStyle = poiTextStyle,
+                                padding = 0f,
+                                level = 0L,
+                            ),
+                        ),
+                    ),
+                )
+                styleId
+            },
+            release = { styleId -> manager.removePoiStyle(styleId) },
+        )
         return KakaoMapIosMarkerReconciler(
             object : KakaoMapIosMarkerLayer {
                 private val pois = mutableMapOf<String, Poi>()
+                private val styleKeysByMarkerId = mutableMapOf<String, IosMarkerStyleKey>()
+                private val pendingRemovalStyleReferences = mutableMapOf<IosMarkerStyleKey, Int>()
+                private var committedStyleKeys = emptySet<IosMarkerStyleKey>()
                 override val styleId: String = KAKAO_MAP_IOS_STYLE_ID
                 override val layerId: String = KAKAO_MAP_IOS_LAYER_ID
 
+                private fun styleId(marker: MapMarker): String {
+                    return styles.getOrCreate(marker.toStyleKey())
+                }
+
+                private fun pruneUnusedStyles() {
+                    styles.retainOnly(committedStyleKeys + pendingRemovalStyleReferences.keys)
+                }
+
+                override fun releaseUnusedStyles(markers: List<MapMarker>) {
+                    committedStyleKeys = markers.mapTo(mutableSetOf()) { it.toStyleKey() }
+                    pruneUnusedStyles()
+                }
+
+                private fun MapMarker.toTexts(): List<PoiText> = listOfNotNull(
+                    title,
+                    snippet,
+                    labelText,
+                    badgeText,
+                ).mapIndexed { index, text -> PoiText(text = text, styleIndex = index.toULong()) }
+
+                private fun MapMarker.toOptions(): PoiOptions {
+                    val nativeId = kakaoMapNativeElementId(KakaoMapNativeElementKind.Marker, id)
+                    return PoiOptions(styleID = styleId(this), poiID = nativeId).apply {
+                        transformType = when (orientation) {
+                            MapMarkerOrientation.ScreenAligned -> PoiTransformType.PoiTransformTypeDefault
+                            MapMarkerOrientation.MapAligned -> PoiTransformType.PoiTransformTypeAbsoluteRotation
+                        }
+                        rank = zIndex.toKakaoMapIosZOrder().toLong()
+                        clickable = true
+                        toTexts().forEach(::addText)
+                    }
+                }
+
+                private fun applyMarker(marker: MapMarker, poi: Poi) {
+                    poi.position = marker.position.toKakaoMapPoint()
+                    poi.orientation = marker.rotationDegrees.toRadians()
+                    poi.rank = marker.zIndex.toKakaoMapIosZOrder().toLong()
+                    poi.clickable = true
+                    poi.changeTextAndStyleWithTexts(
+                        texts = marker.toTexts(),
+                        styleID = styleId(marker),
+                        enableTransition = false,
+                    )
+                    styleKeysByMarkerId[marker.id] = marker.toStyleKey()
+                    if (marker.visible) poi.show() else poi.hide()
+                }
+
                 override fun add(marker: MapMarker) {
-                    val options = PoiOptions(styleID = styleId, poiID = kakaoMapNativeElementId(KakaoMapNativeElementKind.Marker, marker.id))
-                    marker.title?.let { options.addText(PoiText(text = it, styleIndex = 0u)) }
+                    val nativeId = kakaoMapNativeElementId(KakaoMapNativeElementKind.Marker, marker.id)
                     val poi = checkNotNull(
                         layer.addPoiWithOption(
-                            option = options,
+                            option = marker.toOptions(),
                             at = marker.position.toKakaoMapPoint(),
                             callback = null,
                         ),
@@ -439,28 +576,58 @@ internal class KakaoMapIosMapViewHost(
                         "Kakao Maps iOS could not add marker '${marker.id}'."
                     }
                     pois[marker.id] = poi
+                    markerIdByNativeId[nativeId] = marker.id
+                    styleKeysByMarkerId[marker.id] = marker.toStyleKey()
+                    applyMarker(marker, poi)
                 }
 
                 override fun update(marker: MapMarker) {
                     val poi = checkNotNull(pois[marker.id]) {
                         "Kakao Maps iOS marker '${marker.id}' is not present."
                     }
-                    poi.position = marker.position.toKakaoMapPoint()
-                    poi.changeTextAndStyleWithTexts(
-                        texts = marker.title?.let { listOf(PoiText(text = it, styleIndex = 0u)) }.orEmpty(),
-                        styleID = styleId,
-                        enableTransition = false,
-                    )
+                    applyMarker(marker, poi)
                 }
 
                 override fun remove(markerId: String) {
-                    layer.removePoiWithPoiID(poiID = kakaoMapNativeElementId(KakaoMapNativeElementKind.Marker, markerId), callback = null)
+                    val nativeId = kakaoMapNativeElementId(KakaoMapNativeElementKind.Marker, markerId)
+                    val removedStyleKey = styleKeysByMarkerId.remove(markerId)
+                    if (removedStyleKey != null) {
+                        pendingRemovalStyleReferences[removedStyleKey] =
+                            (pendingRemovalStyleReferences[removedStyleKey] ?: 0) + 1
+                    }
+                    var removalReferenceReleased = removedStyleKey == null
+                    fun releasePendingStyleReference() {
+                        if (removedStyleKey != null && !removalReferenceReleased) {
+                            val remainingReferences = pendingRemovalStyleReferences[removedStyleKey] ?: 0
+                            if (remainingReferences <= 1) {
+                                pendingRemovalStyleReferences.remove(removedStyleKey)
+                            } else {
+                                pendingRemovalStyleReferences[removedStyleKey] = remainingReferences - 1
+                            }
+                            removalReferenceReleased = true
+                        }
+                        pruneUnusedStyles()
+                    }
+                    try {
+                        layer.removePoiWithPoiID(
+                            poiID = nativeId,
+                            callback = {
+                                dispatchToMainThread(::releasePendingStyleReference)
+                            },
+                        )
+                    } catch (failure: Throwable) {
+                        dispatchToMainThread(::releasePendingStyleReference)
+                        throw failure
+                    }
                     pois.remove(markerId)
+                    markerIdByNativeId.remove(nativeId)
                 }
 
                 override fun restore(markers: List<MapMarker>) {
                     layer.clearAllItems()
                     pois.clear()
+                    styleKeysByMarkerId.clear()
+                    markerIdByNativeId.clear()
                     markers.forEach(::add)
                 }
             },
@@ -487,6 +654,9 @@ internal class KakaoMapIosMapViewHost(
                 return
             }
             kakaoMap = map
+            val mapEvents = MapEventDelegate()
+            eventDelegate = mapEvents
+            map.eventDelegate = mapEvents
             updateMapViewRect()
             pendingMapInfo = null
             dispatchToMainThread {
@@ -511,10 +681,39 @@ internal class KakaoMapIosMapViewHost(
         }
     }
 
+    private inner class MapEventDelegate : NSObject(), KakaoMapEventDelegateProtocol {
+        override fun cameraWillMoveWithKakaoMap(kakaoMap: KakaoMap, by: MoveBy) {
+            kakaoMap.toCameraEvent(by, moving = true)?.let { eventCallback?.invoke(it) }
+        }
+
+        override fun cameraDidStoppedWithKakaoMap(kakaoMap: KakaoMap, by: MoveBy) {
+            kakaoMap.toCameraEvent(by, moving = false)?.let { eventCallback?.invoke(it) }
+        }
+
+        override fun terrainDidTappedWithKakaoMap(kakaoMap: KakaoMap, position: MapPoint) {
+            eventCallback?.invoke(KakaoMapNativeEvent.MapTapped(position.toWeftLatLng()))
+        }
+
+        override fun terrainDidLongPressedWithKakaoMap(kakaoMap: KakaoMap, position: MapPoint) {
+            eventCallback?.invoke(KakaoMapNativeEvent.MapLongPressed(position.toWeftLatLng()))
+        }
+
+        override fun poiDidTappedWithKakaoMap(kakaoMap: KakaoMap, layerID: String, poiID: String, position: MapPoint) {
+            if (layerID != KAKAO_MAP_IOS_LAYER_ID) return
+            val markerId = markerIdByNativeId[poiID] ?: return
+            eventCallback?.invoke(
+                KakaoMapNativeEvent.MarkerTapped(
+                    run.thespot.weft.core.map.MapMarkerEvent(markerId, position.toWeftLatLng()),
+                ),
+            )
+        }
+    }
+
     private companion object {
         const val VIEW_NAME = "weft_kakao_map"
         const val KAKAO_MAP_IOS_SHAPE_LAYER_ID = "weft_overlays"
         const val KAKAO_MAP_IOS_SHAPE_LAYER_Z_ORDER = 1L
+        const val SELECTED_MARKER_SCALE = 1.15
     }
 }
 
@@ -540,11 +739,106 @@ private fun redactKakaoMapSdkText(message: String, appKey: String): String {
 private fun run.thespot.weft.core.map.LatLng.toKakaoMapPoint(): MapPoint =
     MapPoint(longitude = longitude, latitude = latitude)
 
+private fun MapPoint.toWeftLatLng(): run.thespot.weft.core.map.LatLng {
+    val coordinate = wgsCoord
+    val (latitude, longitude) = coordinate.useContents { latitude to longitude }
+    return run.thespot.weft.core.map.LatLng(latitude = latitude, longitude = longitude)
+}
+
+private fun KakaoMap.toCameraEvent(by: MoveBy, moving: Boolean): KakaoMapNativeEvent? = runCatching {
+    val (width, height) = viewRect.useContents { size.width to size.height }
+    if (width <= 0.0 || height <= 0.0) return null
+    val position = CameraPosition(
+        target = getPosition(CGPointMake(width / 2.0, height / 2.0)).toWeftLatLng(),
+        zoom = zoomLevel.toFloat(),
+        bearing = (rotationAngle * 180.0 / kotlin.math.PI).toFloat(),
+        tilt = (tiltAngle * 180.0 / kotlin.math.PI).toFloat().coerceIn(0f, 90f),
+    )
+    val corners = listOf(
+        getPosition(CGPointMake(0.0, 0.0)),
+        getPosition(CGPointMake(width, 0.0)),
+        getPosition(CGPointMake(0.0, height)),
+        getPosition(CGPointMake(width, height)),
+    ).map { it.toWeftLatLng() }
+    val visibleBounds = LatLngBounds(
+        southwest = run.thespot.weft.core.map.LatLng(
+            latitude = corners.minOf { it.latitude },
+            longitude = corners.minOf { it.longitude },
+        ),
+        northeast = run.thespot.weft.core.map.LatLng(
+            latitude = corners.maxOf { it.latitude },
+            longitude = corners.maxOf { it.longitude },
+        ),
+    )
+    val source = if (by == MoveByNotUserAction) {
+        MapCameraChangeSource.Programmatic
+    } else {
+        MapCameraChangeSource.Gesture
+    }
+    if (moving) {
+        KakaoMapNativeEvent.CameraMoving(position, visibleBounds, source)
+    } else {
+        KakaoMapNativeEvent.CameraSettled(position, visibleBounds, source)
+    }
+}.getOrNull()
+
+private data class IosMarkerStyleKey(
+    val icon: MapMarkerIcon?,
+    val anchor: MapMarkerAnchor,
+    val selected: Boolean,
+)
+
+private fun MapMarker.toStyleKey(): IosMarkerStyleKey = IosMarkerStyleKey(icon, anchor, selected)
+
+private fun MapMarkerIcon.decodeIosImage(): UIImage {
+    val imageBytes = encodedBytes
+    val data = imageBytes.usePinned { bytes ->
+        NSData.create(bytes = bytes.addressOf(0), length = imageBytes.size.toULong())
+    }
+    return checkNotNull(UIImage(data = data)) {
+        "Kakao Maps could not decode a marker image. Provide PNG or JPEG bytes."
+    }
+}
+
+private fun UIImage.scaled(scale: Double): UIImage {
+    val (width, height) = size.useContents { width * scale to height * scale }
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(width, height), false, 0.0)
+    return try {
+        drawInRect(CGRectMake(0.0, 0.0, width, height))
+        checkNotNull(UIGraphicsGetImageFromCurrentImageContext()) {
+            "Kakao Maps could not resize a selected marker image."
+        }
+    } finally {
+        UIGraphicsEndImageContext()
+    }
+}
+
+private fun Float.toRadians(): Double = this.toDouble() * kotlin.math.PI / 180.0
+
 @OptIn(ExperimentalForeignApi::class)
-private fun KakaoMapIosCameraUpdate.toNative(map: KakaoMap): CameraUpdate = CameraUpdate.makeWithTarget(
-    target = MapPoint(longitude = longitude, latitude = latitude),
-    zoomLevel = zoomLevel.toLong(),
-    rotation = rotationRadians,
-    tilt = tiltRadians,
+private fun CameraPosition.toIosCameraUpdate(map: KakaoMap): CameraUpdate = CameraUpdate.makeWithTarget(
+    target = MapPoint(longitude = target.longitude, latitude = target.latitude),
+    zoomLevel = zoom.roundToInt().toLong(),
+    rotation = (((bearing % 360f) + 360f) % 360f).toRadians(),
+    tilt = tilt.coerceIn(0f, 90f).toRadians(),
     mapView = map,
 )
+
+private fun MapCameraCommand?.toIosCameraUpdate(camera: CameraPosition?, map: KakaoMap): CameraUpdate = when (this) {
+    is MapCameraCommand.FitBounds -> {
+        CameraUpdate.makeWithArea(
+            area = AreaRect(
+                southWest = MapPoint(
+                    longitude = bounds.southwest.longitude,
+                    latitude = bounds.southwest.latitude,
+                ),
+                northEast = MapPoint(
+                    longitude = bounds.northeast.longitude,
+                    latitude = bounds.northeast.latitude,
+                ),
+            ),
+            levelLimit = -1,
+        )
+    }
+    else -> checkNotNull(camera) { "A camera position is required for this update." }.toIosCameraUpdate(map)
+}

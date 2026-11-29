@@ -36,7 +36,7 @@ public object NaverMap : WeftPlugin<NaverMapConfig, MapPlugin> {
 private class NaverMapPlugin(
     private val ncpKeyId: String,
 ) : MapPlugin {
-    override val renderer: MapContentRenderer = { state, modifier, content, onError ->
+    override val renderer: MapContentRenderer = { state, modifier, content, _, onError ->
         NaverMapPlatformSurface(
             ncpKeyId = ncpKeyId,
             state = state,

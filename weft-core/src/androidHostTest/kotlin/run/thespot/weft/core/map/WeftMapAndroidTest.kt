@@ -25,6 +25,7 @@ import run.thespot.weft.core.WeftPlugin
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 
 class WeftMapAndroidTest {
@@ -37,6 +38,8 @@ class WeftMapAndroidTest {
         val content: @Composable MapScope.() -> Unit = { Marker(MapMarker("id", LatLng(3.0, 4.0))) }
         val expectedError = IllegalStateException("expected")
         val onError: (Throwable) -> Unit = { assertSame(expectedError, it) }
+        var observedCameraSnapshot: MapCameraSnapshot? = null
+        val onCameraChanged: (MapCameraSnapshot) -> Unit = { observedCameraSnapshot = it }
 
         composeOnHost {
             WeftApp(weft) {
@@ -44,6 +47,7 @@ class WeftMapAndroidTest {
                     state = state,
                     modifier = callerModifier,
                     content = content,
+                    onCameraChanged = onCameraChanged,
                     onError = onError,
                 )
             }
@@ -52,7 +56,22 @@ class WeftMapAndroidTest {
         assertSame(state, fakePlugin.state)
         assertEquals(Modifier.fillMaxSize(), fakePlugin.modifier)
         assertSame(content, fakePlugin.content)
+        assertNotNull(fakePlugin.callbacks?.onCameraChanged)
         assertSame(onError, fakePlugin.onError)
+
+        val snapshot = MapCameraSnapshot(
+            position = CameraPosition(LatLng(5.0, 6.0), zoom = 10f),
+            visibleBounds = LatLngBounds(LatLng(4.0, 5.0), LatLng(6.0, 7.0)),
+            isMoving = false,
+            source = MapCameraChangeSource.Gesture,
+        )
+        fakePlugin.callbacks?.onCameraChanged?.invoke(snapshot)
+
+        assertSame(snapshot, observedCameraSnapshot)
+        assertEquals(snapshot.position, state.cameraPosition)
+        assertEquals(snapshot.visibleBounds, state.visibleBounds)
+        assertEquals(snapshot.isMoving, state.isCameraMoving)
+        assertEquals(snapshot.source, state.cameraChangeSource)
     }
 }
 
@@ -62,12 +81,15 @@ private class RecordingMapPlugin : MapPlugin {
     var content: (@Composable MapScope.() -> Unit)? = null
     var onError: ((Throwable) -> Unit)? = null
 
-    override val renderer: MapContentRenderer = { state, modifier, content, onError ->
+    override val renderer: MapContentRenderer = { state, modifier, content, callbacks, onError ->
         this.state = state
         this.modifier = modifier
         this.content = content
+        this.callbacks = callbacks
         this.onError = onError
     }
+
+    var callbacks: WeftMapCallbacks? = null
 }
 
 private class FakeMapConfig

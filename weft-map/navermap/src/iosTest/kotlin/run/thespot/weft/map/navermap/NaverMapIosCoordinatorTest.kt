@@ -2,10 +2,11 @@ package run.thespot.weft.map.navermap
 
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,7 @@ import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.LatLng
 import run.thespot.weft.core.map.MapContent
 import run.thespot.weft.core.map.MapMarker
+import run.thespot.weft.core.map.MapScope
 import run.thespot.weft.core.map.Marker
 import run.thespot.weft.core.map.WeftMapState
 import run.thespot.weft.core.map.rememberMapContent
@@ -185,20 +187,24 @@ class NaverMapIosCoordinatorTest {
         private val scope = CoroutineScope(SupervisorJob() + context)
         private val job = scope.launch { recomposer.runRecomposeAndApplyChanges() }
         private val composition = Composition(NoOpApplier, recomposer)
-        private val markerIds = mutableStateOf(emptyList<String>())
-        private val snapshot = mutableStateOf<MapContent?>(null)
+        private val currentContent = mutableStateOf<@Composable MapScope.() -> Unit>(
+            emptyContentLambda,
+            policy = neverEqualPolicy(),
+        )
+        private val snapshots = mutableListOf<MapContent>()
         private var frame = 0L
         init {
             composition.setContent {
-                val content = rememberMapContent { markerIds.value.forEach { Marker(MapMarker(it, LatLng(37.5, 127.0))) } }
-                SideEffect { snapshot.value = content }
+                snapshots += rememberMapContent(currentContent.value)
             }
             recompose()
         }
         fun content(vararg ids: String): MapContent {
-            markerIds.value = ids.toList()
+            currentContent.value = {
+                ids.forEach { Marker(MapMarker(it, LatLng(37.5, 127.0))) }
+            }
             recompose()
-            return checkNotNull(snapshot.value)
+            return snapshots.last()
         }
         private fun recompose() {
             Snapshot.sendApplyNotifications()
@@ -215,3 +221,5 @@ class NaverMapIosCoordinatorTest {
         override fun onClear() = Unit
     }
 }
+
+private val emptyContentLambda: @Composable MapScope.() -> Unit = {}
