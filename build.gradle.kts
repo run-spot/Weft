@@ -10,6 +10,7 @@ val weftLibraryProjects = listOf(
     ":weft-sensor:gps",
     ":weft-login",
     ":weft-push",
+    ":weft-bluetooth",
 )
 val weftLiveReleaseEnabled = providers.gradleProperty("weftLiveReleaseEnabled")
     .map(String::toBoolean)
@@ -24,6 +25,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-sensor:gps:publishToMavenCentral",
             ":weft-login:publishToMavenCentral",
             ":weft-push:publishToMavenCentral",
+            ":weft-bluetooth:publishToMavenCentral",
             ":weft-bom:publishToMavenCentral",
         ),
     )
@@ -184,7 +186,7 @@ tasks.register("verifyWeftBomPublication") {
             ).joinToString(":")
         }
         val expectedArtifacts = buildList {
-            addAll(listOf("weft-core", "weft-kakaomap", "weft-navermap", "weft-gps", "weft-login", "weft-push"))
+            addAll(listOf("weft-core", "weft-kakaomap", "weft-navermap", "weft-gps", "weft-login", "weft-push", "weft-bluetooth"))
             if (weftLiveReleaseEnabled.get()) add("weft-live")
         }
         val expected = expectedArtifacts
@@ -214,6 +216,9 @@ gradle.taskGraph.whenReady {
         check(":weft-sensor:gps:check" in taskPaths) {
             "Root verification must check the :weft-sensor:gps leaf."
         }
+        check(":weft-bluetooth:check" in taskPaths) {
+            "Root verification must check the :weft-bluetooth leaf."
+        }
     }
     if (":publishWeftReleaseToMavenCentral" in taskPaths) {
         check(":weft-map:publishToMavenCentral" !in taskPaths) {
@@ -227,6 +232,9 @@ gradle.taskGraph.whenReady {
         }
         check(":weft-sensor:gps:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-sensor:gps leaf."
+        }
+        check(":weft-bluetooth:publishToMavenCentral" in taskPaths) {
+            "Release publication must publish the :weft-bluetooth leaf."
         }
         check((":weft-live:publishToMavenCentral" in taskPaths) == weftLiveReleaseEnabled.get()) {
             "Coordinated live publication must match weftLiveReleaseEnabled."

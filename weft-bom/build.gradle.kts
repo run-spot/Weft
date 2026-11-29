@@ -15,6 +15,7 @@ dependencies {
         api(project(":weft-sensor:gps"))
         api(project(":weft-login"))
         api(project(":weft-push"))
+        api(project(":weft-bluetooth"))
         if (weftLiveReleaseEnabled.get()) {
             api(project(":weft-live"))
         }

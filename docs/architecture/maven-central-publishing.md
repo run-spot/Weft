@@ -1,13 +1,13 @@
 # Maven Central Publishing
 
-This repository prepares six default Kotlin Multiplatform Maven Central publications, one verified live-activity candidate, and one Java Platform BOM. The Gradle build is configured for publication, and version `0.1.0` is published on Maven Central; the tag-driven workflow below publishes every later release.
+This repository prepares a seven-library Kotlin Multiplatform Maven Central release set, one verified live-activity candidate, and one Java Platform BOM. The six original libraries and BOM were published in earlier releases; `weft-bluetooth` is newly added and has not yet been published. The tag-driven workflow below publishes later coordinated releases after module gates pass.
 
 ## Build configuration
 
 - `build-logic` applies one KMP convention to each library and shared Maven publication metadata to all artifacts.
 - `GROUP` is `run.thespot.weft`; `VERSION_NAME` defaults to `0.1.0-SNAPSHOT`.
-- The default KMP leaves publish `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, and `weft-push`, with Android and iOS target publications. `:weft-map` and `:weft-sensor` are namespace parents; `:weft-map:kakaomap`, `:weft-map:navermap`, and `:weft-sensor:gps` own their capability artifacts. `:weft-live` is always verified but remains a candidate.
-- `:weft-bom` publishes `weft-bom`, a Maven BOM that constrains the default six KMP artifacts to the same release version. It includes `weft-live` only when `weftLiveReleaseEnabled=true` is explicitly enabled.
+- The default KMP leaves publish `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, and `weft-bluetooth`, with Android and iOS target publications. `:weft-map` and `:weft-sensor` are namespace parents; `:weft-map:kakaomap`, `:weft-map:navermap`, and `:weft-sensor:gps` own their capability artifacts. `:weft-live` is always verified but remains a candidate.
+- `:weft-bom` publishes `weft-bom`, a Maven BOM that constrains the default seven KMP artifacts to the same release version. It includes `weft-live` only when `weftLiveReleaseEnabled=true` is explicitly enabled.
 - The Naver leaf resolves `com.naver.maps:map-sdk:3.24.1` from `https://repository.map.naver.com/archive/maven`; its iOS SwiftPM dependency is `NMapsMap` 3.24.1 and its KMP framework is dynamic.
 - POM metadata includes the Apache-2.0 license, Weft maintainer identity, and GitHub SCM coordinates.
 - `publishToMavenCentral(automaticRelease = true)` releases each validated deployment to Maven Central without a manual Publish step in Central Portal. The release workflow below is the only intended caller of the coordinated publication task.
@@ -30,6 +30,8 @@ The checked-in developer email is a reserved `.invalid` address for local POM va
 ./gradlew :weft-map:navermap:checkPomFileForAndroidPublication
 ./gradlew :weft-sensor:gps:check
 ./gradlew :weft-sensor:gps:checkPomFileForKotlinMultiplatformPublication
+./gradlew :weft-bluetooth:check
+./gradlew :weft-bluetooth:checkPomFileForKotlinMultiplatformPublication
 ./gradlew verifyKakaoMapPublication
 ./gradlew verifyNaverMapPublication
 ./gradlew :weft-map:kakaomap:publishToMavenLocal
@@ -38,7 +40,7 @@ The checked-in developer email is a reserved `.invalid` address for local POM va
 ./gradlew :weft-bom:publishToMavenLocal
 ~~~
 
-Repeat the module-specific KMP POM and Maven Local checks for `:weft-login` and `:weft-push`. The GPS API uses platform location frameworks and has no vendor repository requirement. To run the separate Kakao consumer fixture, publish the required artifacts locally first:
+Repeat the module-specific KMP POM and Maven Local checks for `:weft-login`, `:weft-push`, and `:weft-bluetooth`. The GPS API uses platform location frameworks, and the Bluetooth API uses platform BLE frameworks; neither has a vendor repository requirement. To run the separate Kakao consumer fixture, publish the required artifacts locally first:
 
 ~~~bash
 ./gradlew :weft-core:publishToMavenLocal :weft-map:kakaomap:publishToMavenLocal :weft-bom:publishToMavenLocal
@@ -57,6 +59,7 @@ dependencies {
     implementation("run.thespot.weft:weft-kakaomap")
     implementation("run.thespot.weft:weft-gps")
     implementation("run.thespot.weft:weft-login")
+    implementation("run.thespot.weft:weft-bluetooth")
 }
 ~~~
 
@@ -79,7 +82,7 @@ dependencies {
 
 ## Release workflow
 
-The libraries and BOM share a version and are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.1.1` or `weft-v0.1.1`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-login`, `:weft-push`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
+The libraries and BOM share a version and are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.1.1` or `weft-v0.1.1`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
 
 The release is blocked until all selected libraries have completed their module milestones, the namespace is verified, all coordinates and POMs are reviewed, and a consumer build passes. Maven Central components are immutable after publication, so a version can be published only once and a failed release needs a new tag.
 

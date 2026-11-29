@@ -13,7 +13,7 @@ Weft combines architecture guidance, focused Codex skills, project profiles, and
 
 ## Current status
 
-Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six default artifacts and BOM were published as version 0.1.1; separate consumer and device validation remains open for several capabilities. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-live` remains a candidate outside the default BOM until its remote SwiftPM consumer path is ready. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
+Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; `weft-bluetooth` is newly added to the next coordinated release set and still needs platform and device validation. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` remains a candidate outside the default BOM until its remote SwiftPM consumer path is ready. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
 
 ## Start here
 
@@ -24,6 +24,7 @@ Weft is an early open-source project. Its CLI creates a decision-recorded app la
 - [Bridge library contract](docs/architecture/bridge-library.md)
 - [Bridge library modules](docs/architecture/library-modules.md)
 - [Sensor capabilities](docs/architecture/sensors.md)
+- [Bluetooth capability](docs/architecture/bluetooth.md)
 - [Maven Central publishing](docs/architecture/maven-central-publishing.md)
 - [Backend choices](docs/architecture/backend.md)
 - [Application dependency policy](docs/architecture/dependency-policy.md)
@@ -57,13 +58,14 @@ Then invoke `$weft-app-builder` to plan, scaffold, implement, or review an app. 
 
 ## Build the bridge libraries
 
-The Gradle workspace includes Kotlin Multiplatform libraries for the plugin core, map, login, push notifications, and a gated live-activity candidate, plus a Java Platform BOM that aligns their versions. Their initial artifact coordinates are:
+The Gradle workspace includes Kotlin Multiplatform libraries for the plugin core, map, login, push notifications, Bluetooth, and a gated live-activity candidate, plus a Java Platform BOM that aligns their versions. Their initial artifact coordinates are:
 
 ~~~text
 run.thespot.weft:weft-core:0.1.0-SNAPSHOT
 run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT
 run.thespot.weft:weft-login:0.1.0-SNAPSHOT
 run.thespot.weft:weft-push:0.1.0-SNAPSHOT
+run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT
 run.thespot.weft:weft-live:0.1.0-SNAPSHOT  # candidate; excluded from the default BOM
 run.thespot.weft:weft-bom:0.1.0-SNAPSHOT
 ~~~

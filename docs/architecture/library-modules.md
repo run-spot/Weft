@@ -14,11 +14,12 @@ The bridge-library workspace is a multi-project Gradle build inside the Weft rep
 | `:weft-sensor:gps` | `weft-gps` | Provider-neutral GPS stream and native Android/iOS location adapters | M1/M2: implementation added; compile, permissions, and device validation pending |
 | `:weft-login` | `weft-login` | Supabase OAuth PKCE, Android/iOS session storage, and Android Restore Credentials | M1/M2: implementation compiled; provider and device validation pending |
 | `:weft-push` | `weft-push` | FID-based registration, common message processing, and OS notification presentation backed by Firebase Cloud Messaging | M2: Android presenter and iOS app/extension processor bridge |
+| `:weft-bluetooth` | `weft-bluetooth` | BLE central scanning, GATT connection, and characteristic operations for Android and iOS | M1/M2: implementation and local platform compilation pass; CI, permissions, and device validation pending |
 | `:weft-live` | `weft-live` | Finite live-activity lifecycle with Android notifications and an ActivityKit/WidgetKit façade | M1: candidate implemented; external Apple consumer and remote SwiftPM source pending |
-| `:weft-bom` | `weft-bom` | Maven BOM aligning the default six KMP artifacts; optionally includes `weft-live` | M0: build and publication skeleton |
+| `:weft-bom` | `weft-bom` | Maven BOM aligning the default seven KMP artifacts; optionally includes `weft-live` | M0: build and publication skeleton |
 | `:weft-gradle-plugin` | not published | Gradle plugin with the offline wiring check and the aggregated health check | M1: plugin and health verification |
 
-The workspace uses group `run.thespot.weft` and shared development version `0.1.0-SNAPSHOT`; the default artifact set and BOM are published at version `0.1.1`. The GPS stream's permission flow and Android/iOS device behavior still need validation. Login implements the Supabase path; its project and device validation remain open, and a generic OIDC adapter for Spring-backed profiles is future work. Push has its public API and first Firebase adapters, but CI and a separate Android/iOS consumer must validate both platform paths. The Kakao provider still needs CI and a separate consumer to validate its Android/iOS path. The Naver provider's Android publication and iOS dynamic-framework consumer pass locally; runtime iOS tests require Apple Silicon, and CI plus a separate Maven consumer remain release gates. `:weft-live` is always included in root verification, but its BOM constraint and coordinated publication remain behind `weftLiveReleaseEnabled=false` until the versioned remote SwiftPM and external consumer gates pass.
+The workspace uses group `run.thespot.weft` and shared development version `0.1.0-SNAPSHOT`; the six original default artifacts and BOM were published at version `0.1.1`. Bluetooth is newly added to the next coordinated release set. The GPS stream's permission flow and Android/iOS device behavior still need validation. Bluetooth BLE adapters are implemented, with Android/iOS CI compilation, permission flows, and device testing remaining open. Login implements the Supabase path; its project and device validation remain open, and a generic OIDC adapter for Spring-backed profiles is future work. Push has its public API and first Firebase adapters, but CI and a separate Android/iOS consumer must validate both platform paths. The Kakao provider still needs CI and a separate consumer to validate its Android/iOS path. The Naver provider's Android publication and iOS dynamic-framework consumer pass locally; runtime iOS tests require Apple Silicon, and CI plus a separate Maven consumer remain release gates. `:weft-live` is always included in root verification, but its BOM constraint and coordinated publication remain behind `weftLiveReleaseEnabled=false` until the versioned remote SwiftPM and external consumer gates pass.
 
 ## Login capability roadmap
 
@@ -69,6 +70,10 @@ can continue to build a runtime with `Weft { install(...) }`.
 The `:weft-sensor:gps` contribution installs `Gps` under its own `GpsPlugin` type. GPS and maps can
 therefore be installed in the same runtime; adding another sensor leaf gives that sensor a separate
 plugin type and dependency.
+
+The `:weft-bluetooth` contribution installs `Bluetooth` under its own `BluetoothPlugin` type. It
+exposes BLE scanning and GATT access without requiring Koin; consumers can also install it directly
+with `Weft { install(Bluetooth) }`.
 
 The provider-side contribution stays with its implementation:
 
@@ -163,7 +168,7 @@ Each module uses the standard KMP source-set boundaries:
   src/iosMain/kotlin/         # Kotlin/Native adapter and Apple interop
 ~~~
 
-Only create a source-set implementation when a module milestone needs it. Keep Android and Apple SDK dependencies in their platform source sets. The `:weft-map` and `:weft-sensor` parents are namespaces; `:weft-map:kakaomap`, `:weft-map:navermap`, and `:weft-sensor:gps` are published leaves. The BOM is metadata-only and constrains `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, and `weft-push` to the shared release version; it does not add runtime dependencies. When the explicit release gate is enabled, it also constrains `weft-live`. `:weft-core` owns the provider-neutral map contract; sensor leaf artifacts own their sensor contracts and native adapters.
+Only create a source-set implementation when a module milestone needs it. Keep Android and Apple SDK dependencies in their platform source sets. The `:weft-map` and `:weft-sensor` parents are namespaces; `:weft-map:kakaomap`, `:weft-map:navermap`, and `:weft-sensor:gps` are published leaves. The BOM is metadata-only and constrains `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, and `weft-bluetooth` to the shared release version; it does not add runtime dependencies. When the explicit release gate is enabled, it also constrains `weft-live`. `:weft-core` owns the provider-neutral map contract; sensor leaf artifacts own their sensor contracts and native adapters.
 
 `:weft-push` owns the provider-neutral registration ID, message-processing contract, notification request, presenter API, and permission status. The sending backend constructs the FCM data payload; Android and iOS adapters present common processor results. Its FCM setup and OS lifecycle boundaries are described in [Push notifications](push-notifications.md).
 
