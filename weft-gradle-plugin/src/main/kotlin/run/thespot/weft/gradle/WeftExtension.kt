@@ -15,7 +15,7 @@ import javax.inject.Inject
  *
  * ```kotlin
  * plugins {
- *     id("weft.verify")
+ *     id("run.thespot.weft.verify")
  * }
  *
  * weft {

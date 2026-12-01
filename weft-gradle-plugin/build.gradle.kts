@@ -1,11 +1,12 @@
 plugins {
     id("weft.jvm")
+    id("weft.maven-publish")
 }
 
 gradlePlugin {
     plugins {
         create("weftVerify") {
-            id = "weft.verify"
+            id = "run.thespot.weft.verify"
             implementationClass = "run.thespot.weft.gradle.WeftGradlePlugin"
             displayName = "Weft verification"
             description =

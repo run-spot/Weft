@@ -3,10 +3,10 @@
 ## Role
 
 `weft-live` exposes a provider-neutral, finite live-activity lifecycle for user-visible progress and
-status updates. It is published as `run.thespot.weft:weft-live` only after the local ActivityKit
-façade has a versioned remote SwiftPM source and a separate external consumer has proved the Apple
-linkage path. Until then, the module is always verified but remains outside the default BOM and
-coordinated release.
+status updates. It is published as `run.thespot.weft:weft-live` and is included in the current
+coordinated release and BOM through the enabled `weftLiveReleaseEnabled` gate. The local ActivityKit
+façade still needs a versioned remote SwiftPM source and a separate external consumer to validate
+the Apple linkage path.
 
 ## Platform boundaries
 

@@ -2,12 +2,12 @@
 
 ## Role
 
-`:weft-gradle-plugin` is the Gradle plugin that keeps a Weft app honest about its capability
-wiring. Apply it to an app or shared module:
+`:weft-gradle-plugin` is the published Gradle plugin that keeps a Weft app honest about its
+capability wiring. Apply it to an app or shared module:
 
 ~~~kotlin
 plugins {
-    id("weft.verify")
+    id("run.thespot.weft.verify")
 }
 ~~~
 

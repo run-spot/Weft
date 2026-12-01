@@ -8,7 +8,7 @@ import org.gradle.api.Project
  *
  * ```kotlin
  * plugins {
- *     id("weft.verify")
+ *     id("run.thespot.weft.verify")
  * }
  * ```
  *

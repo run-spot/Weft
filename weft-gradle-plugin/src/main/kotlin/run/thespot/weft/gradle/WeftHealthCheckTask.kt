@@ -12,6 +12,7 @@ import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.UntrackedTask
 import run.thespot.weft.gradle.analysis.HealthCheckReport
 import run.thespot.weft.gradle.analysis.SecretRules
 import run.thespot.weft.gradle.analysis.WeftAnalysisOptions
@@ -27,6 +28,7 @@ import java.io.File
  * The task needs the network, so it is deliberately not part of `check`; call it explicitly, for
  * example from a release job: `./gradlew verifyWeftHealth`.
  */
+@UntrackedTask(because = "Health-check results depend on credentialed network responses and provider state.")
 public abstract class WeftHealthCheckTask : DefaultTask() {
     /** Kotlin sources scanned for literal `WeftHealthCheck(...)` declarations and install blocks. */
     @get:InputFiles

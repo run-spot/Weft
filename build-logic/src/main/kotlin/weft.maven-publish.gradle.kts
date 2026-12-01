@@ -3,7 +3,12 @@ plugins {
 }
 
 val capabilityName = project.name.removePrefix("weft-")
-val componentName = if (project.name == "weft-bom") "BOM" else capabilityName.replaceFirstChar { it.uppercase() }
+val isGradlePlugin = plugins.hasPlugin("java-gradle-plugin")
+val componentName = when {
+    project.name == "weft-bom" -> "BOM"
+    isGradlePlugin -> "Gradle Plugin"
+    else -> capabilityName.replaceFirstChar { it.uppercase() }
+}
 
 mavenPublishing {
     // The release workflow publishes from an immutable version tag, so Central Portal must
@@ -13,10 +18,13 @@ mavenPublishing {
     pom {
         name.set("Weft $componentName")
         description.set(
-            if (project.name == "weft-bom") {
-                "Version platform for the Weft Kotlin Multiplatform libraries."
-            } else {
-                "Kotlin Multiplatform library for the Weft $capabilityName capability."
+            when {
+                project.name == "weft-bom" ->
+                    "Version platform for the Weft Kotlin Multiplatform libraries."
+                isGradlePlugin ->
+                    "Gradle plugin that verifies Weft capability wiring, client secrets, and the dependency allowlist."
+                else ->
+                    "Kotlin Multiplatform library for the Weft $capabilityName capability."
             },
         )
         inceptionYear.set("2026")

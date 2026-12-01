@@ -69,8 +69,8 @@ The live-activity candidate keeps its local SwiftPM package at
 The consuming app must add `NSSupportsLiveActivities`, register the widget in its WidgetBundle,
 route the optional deep link, and link the same package into both the app and widget extension.
 This checked-in package is an integration source, not a versioned remote SwiftPM distribution.
-Consequently `:weft-live` is verified in the repository but remains outside the default BOM and
-coordinated release until a separate external consumer proves the remote package/linkage path.
+`:weft-live` is included in the current BOM and coordinated release through the enabled release
+gate; a separate external consumer still needs to prove the remote package/linkage path.
 The generated `KotlinMultiplatformLinkedPackage` umbrella currently links both the live and Kakao
 map products, so that combined package has an iOS 16.1 deployment floor even for consumers that
 only call the map API. Its generated Kakao SwiftPM wrapper also reports iOS 16.1, while the
@@ -81,7 +81,7 @@ This source-checkout umbrella constraint is not a change to the published Kakao 
 
 ## Maven Central and SwiftPM
 
-Publish the Kotlin bridge library to Maven Central as a Weft KMP artifact for Android and KMP Gradle consumers. This Maven artifact does not embed the Swift package source. The official Kotlin guide says the Gradle plugin supplies native machine code for transitive SwiftPM dependencies, but this integration remains Alpha; verify that behavior with the exact KGP version, remote publication, consumer build, and lock-file setup before release. The Kakao pilot's local Xcode fixture does not substitute for a remote Maven consumer. The live-activity candidate has the additional `weftLiveReleaseEnabled` gate because its local façade has not yet become a versioned remote package.
+Publish the Kotlin bridge library to Maven Central as a Weft KMP artifact for Android and KMP Gradle consumers. This Maven artifact does not embed the Swift package source. The official Kotlin guide says the Gradle plugin supplies native machine code for transitive SwiftPM dependencies, but this integration remains Alpha; verify that behavior with the exact KGP version, remote publication, consumer build, and lock-file setup before release. The Kakao pilot's local Xcode fixture does not substitute for a remote Maven consumer. The `weftLiveReleaseEnabled` gate is enabled for the current coordinated release even though the local live-activity façade still lacks a versioned remote SwiftPM package; validate this distribution path in a separate consumer.
 
 SwiftPM consumers need a separate Swift package distribution. A common binary flow publishes an XCFramework ZIP, a Package.swift binary target, checksum, and version tag. Therefore a future bridge library may use one source repository but still needs separate Maven Central and SwiftPM release artifacts.
 
