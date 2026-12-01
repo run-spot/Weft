@@ -9,7 +9,7 @@ The Weft harness converts a selected architecture profile into a reviewable proj
 - scaffold: create WEFT.md, a project README, module READMEs, and empty module/source-set directories.
 - verify: validate profile JSON, required docs, skill frontmatter, Markdown links, generated module layouts, the strict application dependency policy, and generated BOM coordinates/constraints.
 
-The scaffold records the selected backend, `auth_flow: oauth2-authorization-code-pkce`, `app_stack: weft-standard`, `dependency_policy: required-stack-and-strict-allowlist`, `gradle_structure: multi-project-with-build-logic`, and `ios_implementation: kotlin-first` in WEFT.md. Every profile requires Ktor Client, Ktorfit, Kotlin Serialization, Koin Annotations, Montage, a multi-project layout, and an included `build-logic` build. Every Gradle project applies a `weft.*` convention plugin. Every profile must select Spring Boot or Supabase; a no-backend profile is not supported. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks the required module ownership, convention build, stack coordinates, direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. Unsupported dependency notation fails closed. Skills are also checked for backend-choice, PKCE, the required stack, and Kotlin-first Apple-platform rules. This version still does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
+The scaffold records the selected backend, `module_layout: top-level-core-feature`, `auth_flow: oauth2-authorization-code-pkce`, `app_stack: weft-standard`, `dependency_policy: required-stack-and-strict-allowlist`, `gradle_structure: multi-project-with-build-logic`, and `ios_implementation: kotlin-first` in WEFT.md. A client-only scaffold records `backend: none` and contains no server or Supabase module. Every profile requires Ktor Client, Ktorfit, Kotlin Serialization, Koin Annotations, Montage, a multi-project layout, and an included `build-logic` build. Every Gradle project applies a `weft.*` convention plugin. The supported backend paths are Spring Boot, Supabase, and client-only; client-only means no Weft-operated backend is generated. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks the required module ownership, convention build, stack coordinates, direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. It enforces the top-level `core/<capability>` and `feature/<capability>` namespaces and rejects a `shared/` wrapper directory. Unsupported dependency notation fails closed. Skills are also checked for backend-choice, PKCE, the required stack, and Kotlin-first Apple-platform rules. This version still does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
 
 ## Codex plugin
 
@@ -17,19 +17,22 @@ The repo-local plugin package is `plugins/weft-app-builder`. It bundles one skil
 
 ## Profiles
 
-- kmp-core-supabase: share Kotlin core behavior, keep app UI in Kotlin, and use Supabase Auth and managed backend services.
-- kmp-core-spring-service: share Kotlin core behavior, keep app UI in Kotlin, and operate a separate Spring Boot service.
-- cmp-supabase: share Android/iOS screens with CMP and use Supabase Auth and managed backend services.
-- cmp-spring-service: share Android/iOS screens with CMP and operate a separate Spring Boot service.
+- `kmp-core-supabase`: share Kotlin core behavior, keep app UI in Kotlin, and use Supabase Auth and managed backend services.
+- `kmp-core-spring-service`: share Kotlin core behavior, keep app UI in Kotlin, and operate a separate Spring Boot service.
+- `kmp-core-client-only`: share Kotlin core behavior, keep app UI in Kotlin, and use device-local state without a Weft-operated backend.
+- `cmp-supabase`: share Android/iOS screens with CMP and use Supabase Auth and managed backend services.
+- `cmp-spring-service`: share Android/iOS screens with CMP and operate a separate Spring Boot service.
+- `cmp-client-only`: share Android/iOS screens with CMP and use device-local state without a Weft-operated backend.
 
 Profiles are JSON manifests under harness/profiles. Each profile must provide a unique ID, intended use, module list, and responsibility for each module.
 
 ## Generated project record
 
-The Weft Architect skill asks whether the team will operate a separate server: yes selects the matching Spring Boot profile; no selects the matching Supabase profile. WEFT.md records:
+The Weft Architect skill asks whether the team will operate a separate server: yes selects the matching Spring Boot profile; no selects the matching Supabase profile when the app still needs a backend, and the client-only profile when it needs none. Choose client-only when the app needs no backend: state remains on the device and any remote API belongs to an external service the team already depends on. WEFT.md records:
 
 - Weft profile ID and generator version.
-- UI-sharing and required backend choices.
+- UI-sharing and backend path. Client-only profiles record `backend: none`.
+- The module layout as `module_layout: top-level-core-feature`.
 - OAuth 2.0 Authorization Code with PKCE as the native sign-in flow.
 - Generated modules and responsibilities.
 - The unresolved toolchain tuple and next decisions.
@@ -42,8 +45,9 @@ Update the manifest and module READMEs when changing a generated project, before
 
 ## Required library and convention placement
 
-- `shared/core` declares Ktor Client, its Android/iOS engines, Kotlin Serialization JSON, and Ktorfit.
-- `composeApp` (CMP) or `shared/feature` (KMP-core) declares Montage and Koin Annotations/runtime.
+- `core/network` declares Ktor Client, its Android/iOS engines, Kotlin Serialization JSON, and Ktorfit.
+- `composeApp` (CMP) or `feature/home` (KMP-core) declares Montage and Koin Annotations/runtime.
+- Client modules use the top-level `core/<capability>` and `feature/<capability>` namespaces, mapping to `:core:<capability>` and `:feature:<capability>` projects; no `shared/` wrapper directory is used.
 - `build-logic` applies the Ktorfit/KSP and Koin Compiler Plugins through versioned `weft.*` convention plugins. App project modules apply those conventions; product library coordinates remain declared in their owning modules.
 - `gradle/libs.versions.toml` is the single version catalog for libraries and plugins.
 

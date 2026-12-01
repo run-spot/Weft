@@ -1,8 +1,14 @@
 # Backend choices and PKCE
 
-Every Weft app profile selects one backend path: Spring Boot or Supabase. The architecture skill asks whether the team will operate a separate server. Choose Spring Boot when the team will own and operate that server; choose Supabase when it will not.
+Every Weft app profile selects one of three backend paths: Spring Boot, Supabase, or client-only (`backend: none`). Ask whether the team will operate a separate server. Choose Spring Boot when the team will own and operate that server; when it will not, choose Supabase if the app needs a backend. Choose client-only only when the app needs no backend at all.
 
 This is a Weft product policy, not a PKCE protocol requirement. Native apps are public OAuth clients and cannot keep a client secret confidential. Authorization Code with PKCE lets the client prove possession of a per-login verifier when exchanging the authorization code. The backend choice determines who owns authentication services, application APIs, data, and operations.
+
+## Client-only path
+
+A client-only profile generates no Weft-operated backend, server module, or Supabase project module. Keep app state on the device. If the app calls a remote API, it must belong to an external service the team already depends on. When users sign in to that service, the app may use an external PKCE-capable OIDC issuer and `weft-login`; the issuer and API remain outside the generated project.
+
+Keep provider secrets, OAuth client secrets, privileged API keys, and other confidential credentials out of the client. Public client identifiers and endpoint URLs may be configured in the app when the external service requires them. The strict application dependency allowlist is unchanged: client-only apps still use the required Ktor Client/Ktorfit/Kotlin Serialization, Koin Annotations, and Montage stack. Client capabilities remain organized in top-level `core/<capability>` and `feature/<capability>` projects.
 
 ## Shared native-app authentication rules
 
@@ -48,8 +54,9 @@ For native OAuth sign-in, use `:weft-login` with the Supabase project URL, publi
 
 | Team choice | KMP core with Kotlin platform UI | Shared Compose UI |
 | --- | --- | --- |
-| No separately operated server | `kmp-core-supabase` | `cmp-supabase` |
+| No separate server, backend needed | `kmp-core-supabase` | `cmp-supabase` |
 | Operate a separate server | `kmp-core-spring-service` | `cmp-spring-service` |
+| No backend needed | `kmp-core-client-only` | `cmp-client-only` |
 
 Do not silently combine Spring and Supabase as two authoritative backends. A product that needs both must document why responsibilities cannot live in one selected path and define the authentication/token trust boundary explicitly.
 

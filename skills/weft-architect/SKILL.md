@@ -1,44 +1,52 @@
 ---
 name: weft-architect
-description: "Choose a KMP/CMP project shape, required backend, and module architecture from product requirements. Use before creating or migrating a multiplatform app; do not use for ordinary feature implementation."
+description: "Choose a KMP/CMP project shape, backend path, and module architecture from product requirements. Use before creating or migrating a multiplatform app; do not use for ordinary feature implementation."
 ---
 
 # Weft Architect
 
 Turn product constraints into a reviewable KMP/CMP architecture decision. Start with target platforms, existing apps, UI-sharing goals, native SDK requirements, and backend ownership. If a Weft checkout is available, consult docs/architecture/project-shapes.md, module-layout.md, backend.md, apple-interop.md, dependency-policy.md, and toolchain-policy.md for the full rationale.
 
-## Choose the backend first
+## Choose the backend path
 
-A backend choice is mandatory: Spring Boot or Supabase. Ask the user: “Will the team operate a separate server for this product?” If the team will operate a separate server, choose Spring Boot; otherwise choose Supabase. Record which service owns identity, token issuance, application APIs, data, secrets, and operations. Do not offer a `none` backend profile.
+A backend path is required: Spring Boot, Supabase, or client-only. Ask the user: “Will the team operate a separate server?” If the team will operate a separate server, choose Spring Boot. If no separate server will be operated and the app needs a backend, choose Supabase. Choose client-only only when the app needs no backend at all; `backend: none` means that no Weft-operated backend is generated. In a client-only app, state stays on the device and any remote API belongs to an external service the team already depends on. Record which service owns identity, token issuance, application APIs, data, secrets, and operations.
 
-Use OAuth 2.0 Authorization Code with PKCE for native app sign-in. PKCE itself does not require an application backend; this mandatory backend choice is Weft policy. For Spring Boot, identify the PKCE-capable authorization issuer and distinguish authorization-code exchange from the API's resource-server token validation. For Supabase, use Supabase Auth and record its project, callback URLs, RLS policies, Edge Functions, and secret provisioning.
+Use OAuth 2.0 Authorization Code with PKCE for native app sign-in. PKCE itself does not require an application backend; the backend path is a separate architecture decision. For Spring Boot, identify the PKCE-capable authorization issuer and distinguish authorization-code exchange from the API's resource-server token validation. For Supabase, use Supabase Auth and record its project, callback URLs, RLS policies, Edge Functions, and secret provisioning. For client-only, record any external issuer and API dependencies.
 
 ## Choose the UI-sharing shape
 
-Choose a profile matching the backend:
+Choose the UI shape independently, then select the profile matching its backend path:
 
-- kmp-core-supabase: share Kotlin domain/data behavior, keep platform-specific app UI in Kotlin, and use Supabase.
-- kmp-core-spring-service: share Kotlin domain/data behavior, keep platform-specific app UI in Kotlin, and operate a Spring Boot service.
-- cmp-supabase: share most Android/iOS UI with CMP and keep native app shells separate, using Supabase.
-- cmp-spring-service: share most Android/iOS UI with CMP and keep native app shells separate, operating a Spring Boot service.
+- `kmp-core-supabase`: share Kotlin domain/data behavior, keep platform UI in Kotlin, use Supabase; `feature/home` is the presentation module and composition root.
+- `kmp-core-spring-service`: share Kotlin domain/data behavior, keep platform UI in Kotlin, operate a Spring Boot service; `feature/home` is the presentation module and composition root.
+- `kmp-core-client-only`: share Kotlin domain/data behavior, keep platform UI in Kotlin, use device-local state without a generated backend; `feature/home` is the presentation module and composition root.
+- `cmp-supabase`: share most Android/iOS UI with CMP and use Supabase; `composeApp` is the presentation module and composition root.
+- `cmp-spring-service`: share most Android/iOS UI with CMP and operate a Spring Boot service; `composeApp` is the presentation module and composition root.
+- `cmp-client-only`: share most Android/iOS UI with CMP and use device-local state without a generated backend; `composeApp` is the presentation module and composition root.
 
-The UI-sharing choice is independent from the backend choice. App screens and lifecycle behavior stay in Kotlin in every profile.
+App screens and lifecycle behavior stay in Kotlin in every profile.
 
-Apply the dependency policy as a required stack plus hard allowlist. Every app uses Ktor Client, Kotlin Serialization JSON, and Ktorfit in `shared/core`; Koin Annotations and the Koin Compiler Plugin at the composition root; Montage in the Compose UI module; a Gradle multi-project build; and an included `build-logic` build with `weft.*` convention plugins. Use the profile's standard module mapping and never present these choices as optional. App modules may also directly use approved Weft artifacts and listed Kotlin/Compose/platform foundations. Do not recommend an unlisted library as a convenience or waive the policy for a project. In particular, do not add the Supabase Kotlin SDK directly to an app module; use the Weft login abstraction and approved networking. If a capability is missing, record a policy blocker and propose adding it to Weft or Montage through an explicit policy change.
+## Apply the required app baseline
 
-Kotlin owns app startup and `UIApplicationDelegate`-level product behavior. Implement app UI, state, and business behavior in Kotlin. Keep Swift app code to Xcode bootstrap, except for Xcode widgets/extensions and the Objective-C-visible SwiftPM SDK façade defined by the Apple bridge policy.
+Apply the dependency policy as a required stack plus hard allowlist. Every app uses Ktor Client, Kotlin Serialization JSON, and Ktorfit in `core/network`; Koin Annotations and the Koin Compiler Plugin at the composition root; Montage in the Compose UI module; a Gradle multi-project build; and an included `build-logic` build with `weft.*` convention plugins. Use the profile's standard module mapping and never present these choices as optional. App modules may also directly use approved Weft artifacts and listed Kotlin/Compose/platform foundations. Do not recommend an unlisted library as a convenience or waive the policy for a project. In particular, do not add the Supabase Kotlin SDK directly to an app module; use the Weft login abstraction and approved networking. If a capability is missing, record a policy blocker and propose adding it to Weft or Montage through an explicit policy change.
 
-Produce a concise architecture decision with:
+App client modules live in top-level `core/<capability>` and `feature/<capability>` namespaces, mapped to Gradle projects `:core:<capability>` and `:feature:<capability>`. Use `androidApp/`, `iosApp/`, optional `composeApp/`, and `build-logic/` as the app shells and included conventions. Do not add a `shared/` wrapper directory. CMP profiles put the UI and Koin graph in `composeApp`; KMP-core profiles put Kotlin UI and the graph in `feature/home`.
 
-1. Selected profile and why the team chose Spring Boot or Supabase.
+Kotlin owns app startup and `UIApplicationDelegate`-level product behavior. Keep app UI, state, and business behavior in Kotlin. Keep Swift app code to Xcode bootstrap, except for Xcode widgets/extensions and the Objective-C-visible SwiftPM SDK façade defined by the Apple bridge policy. Preserve clear Kotlin/Swift ownership boundaries.
+
+## Produce the architecture decision
+
+Return a concise decision with:
+
+1. Selected profile and why the team chose its backend path.
 2. Authentication issuer, PKCE callback, verifier/token storage boundary, and API token validation owner.
 3. Shared and platform-specific responsibilities.
 4. Module map with ownership and dependency direction.
-5. Server, Supabase, and Apple integration decisions when applicable.
+5. Server, Supabase, external API, and Apple integration decisions when applicable.
 6. Toolchain status and unanswered compatibility questions.
 7. Alternatives considered and observable signals for revisiting the decision.
 8. The required Ktor/Ktorfit, Montage, and Koin Annotations dependencies in their profile-owned modules, plus any capability blocked by the allowlist.
-9. The multi-project Gradle map, included `build-logic` build, convention plugins, and central version catalog.
+9. The top-level `core/<capability>` and `feature/<capability>` Gradle namespaces, app shells, included `build-logic` build, convention plugins, and central version catalog.
 10. Kotlin/Swift ownership boundaries and the permitted Swift target files or exceptions.
 
-Do not treat any previous project's domain, libraries, backend, or module count as the default. Label evidence as observed, validated, or hypothetical. Ask the required backend question if the choice is missing; do not silently select `none`.
+Do not treat any previous project's domain, libraries, backend, or module count as the default. Label evidence as observed, validated, or hypothetical. Ask the separate-server question when backend ownership is unknown, and ask whether any backend is needed before choosing a profile; do not silently select a path.

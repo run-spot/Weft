@@ -6,7 +6,7 @@ Weft helps a team answer four questions before generating project code:
 
 1. What should this product share across Android and iOS?
 2. How should shared and native code communicate?
-3. Will the team operate a separate server (Spring Boot), or use Supabase?
+3. Which backend path fits: a team-operated Spring Boot service, Supabase, or client-only with no backend?
 4. Which modules should own each responsibility?
 
 Weft combines architecture guidance, focused Codex skills, project profiles, and a scaffold CLI. Every app profile requires the same Ktor Client/Ktorfit/Kotlin Serialization network stack, Koin Annotations composition root, Montage design system, multi-module layout, and included Gradle convention build.
@@ -42,7 +42,7 @@ python3 scripts/weft.py verify --project /tmp/sample-app
 python3 scripts/weft.py verify
 ```
 
-The scaffold records the required app stack and profile decisions, then creates the planned module tree including `build-logic`. Every profile selects Spring Boot or Supabase and records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. Ktorfit/KSP, Koin Compiler Plugin, Montage, and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The current scaffold records these requirements but does not generate build files or pin versions, so its output is not build-ready.
+The scaffold records the required app stack and profile decisions, then creates the planned module tree with top-level `core/<capability>` and `feature/<capability>` modules and `build-logic`. The six profiles cover Kotlin platform UI and Compose Multiplatform with Spring Boot, Supabase, or client-only backends. Choose client-only when no backend is needed; its state stays on the device and external APIs remain services the team already depends on. Every profile records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. A client-only WEFT.md records `backend: none` and `module_layout: top-level-core-feature`; generated manifests use `generator_version: 0.2.0`. Ktorfit/KSP, Koin Compiler Plugin, Montage, and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The current scaffold records these requirements but does not generate build files or pin versions, so its output is not build-ready.
 
 ## Use the Codex plugin
 

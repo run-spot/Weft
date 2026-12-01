@@ -7,19 +7,20 @@ description: "Review a KMP/CMP project's module boundaries, platform interop, to
 
 Review a project against its recorded Weft profile and current architecture guidance. This is a focused architecture review, not a general code-quality audit. If a Weft checkout is available, consult docs/architecture for profile rationale and current status, especially dependency-policy.md and apple-interop.md.
 
-When the Weft CLI is available, run python3 scripts/weft.py verify --project <path> for a generated project. Then inspect relevant build files and platform entry points. If the CLI is unavailable, perform the manual checks below and say that structural CLI validation was not run.
+When the Weft CLI is available, run `python3 scripts/weft.py verify --project <path>` for a generated project. Then inspect relevant build files and platform entry points. If the CLI is unavailable, perform the manual checks below and say that structural CLI validation was not run.
 
 Inventory every Swift source file in app targets and classify it as an Xcode bootstrap, widget/extension, or Objective-C-visible SDK façade. Reject Swift-owned delegate behavior, app screens, app state, or business rules as blocking architecture violations.
 
 Check:
 
-- Every Weft app must choose Spring Boot or Supabase and records the matching backend in WEFT.md.
-- Native app authentication follows OAuth 2.0 Authorization Code with PKCE. Treat that as Weft policy, not as a protocol requirement for a backend; for Spring, identify the PKCE-capable issuer, and for Supabase, verify Supabase Auth and RLS boundaries.
+- Every Weft app must choose Spring Boot, Supabase, or client-only and record the matching backend in WEFT.md. Client-only uses `backend: none` and generates no Weft-operated backend.
+- App client modules are top-level `core/<capability>` and `feature/<capability>` projects mapped to `:core:<capability>` and `:feature:<capability>`; no `shared/` wrapper directory is present.
+- Native app authentication follows OAuth 2.0 Authorization Code with PKCE. Treat that as Weft policy, not as a protocol requirement for a backend; for Spring, identify the PKCE-capable issuer; for Supabase, verify Supabase Auth and RLS boundaries; for client-only sign-in, identify the external issuer.
 - Shared and native responsibilities match the selected profile.
 - Android application setup and KMP Android library setup are separate where required by AGP 9+.
 - commonMain APIs do not expose Android or Apple SDK types.
 - SwiftPM import, framework export, and reverse implementation are described as separate paths.
-- The selected backend module exists: Supabase profiles include a `supabase/` project boundary; Spring Boot remains in a separate JVM application module. Do not accept `backend: none` for a Weft app.
+- Client-only profiles include neither a server nor a Supabase module. Spring Boot profiles include `serverApp/` and a server feature; Supabase profiles include the `supabase/` project boundary.
 - Every direct application dependency is in `harness/dependency-policy.json`; report any unapproved or unparsed dependency as a blocking policy violation.
 - Every app contains the required Ktor Client/Ktorfit/Kotlin Serialization, Koin Annotations/Compiler Plugin, and Montage dependencies in their profile-owned modules.
 - The app is a Gradle multi-project build with an included `build-logic` build, a central version catalog, and a `weft.*` convention plugin applied in every Gradle project module.

@@ -20,7 +20,9 @@
     "gradle": {
       "includedBuild": "build-logic",
       "versionCatalog": "gradle/libs.versions.toml",
-      "conventionPluginPrefix": "weft."
+      "conventionPluginPrefix": "weft.",
+      "moduleNamespaces": { "core": "core", "feature": "feature" },
+      "forbiddenModulePrefixes": ["shared"]
     }
   },
   "allowedCoordinates": [
