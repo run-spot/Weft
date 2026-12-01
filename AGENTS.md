@@ -18,10 +18,11 @@ Write tracked repository content in English, including documentation, skills, CL
 
 ## Architecture invariants
 
-- Choose the UI-sharing boundary from product needs; every Weft app profile must select either a Spring Boot backend or Supabase.
+- Choose the UI-sharing boundary from product needs; every Weft app profile selects Spring Boot, Supabase, or client-only (`backend: none`). Client-only means no Weft-operated backend is generated and no server or Supabase module is included. Ask whether the team will operate a separate server: choose Spring Boot if yes; if no, choose Supabase when the app still needs a backend, or client-only only when it needs none.
 - Use OAuth 2.0 Authorization Code with PKCE for native app sign-in. This is a Weft architecture policy; PKCE itself does not require an application backend.
 - Application modules use the strict direct-dependency allowlist in `harness/dependency-policy.json`; do not add one-off third-party libraries.
 - Every Weft app requires Ktor Client/Ktorfit/Kotlin Serialization for HTTP, Koin Annotations for the app graph, Montage for Compose UI, a multi-project Gradle build, and an included `build-logic` build with `weft.*` convention plugins. Do not offer these as optional alternatives.
+- App client modules live in top-level `core/<capability>` and `feature/<capability>` namespaces, mapped to `:core:<capability>` and `:feature:<capability>` Gradle projects. Do not add a `shared/` wrapper directory.
 - App modules declare standard libraries directly in their owning modules; app convention plugins own shared build configuration and turn on dependency verification by default.
 - Kotlin owns app startup, `UIApplicationDelegate`-level behavior, app UI, and business logic. Swift app code is limited to a thin Xcode bootstrap, widgets/extensions, or the approved Objective-C-visible SDK façade.
 - Keep Android and iOS entry points distinct from shared implementation where the selected profile requires it.
@@ -30,7 +31,7 @@ Write tracked repository content in English, including documentation, skills, CL
 - Hand the runtime to Compose through `WeftApp(weft) { ... }` and read it with `LocalWeft.current`; do not pass a `Weft` parameter through every composable. A composable that reads `LocalWeft` outside `WeftApp` fails during composition, which is the intended signal.
 - Verify plugin wiring with `:weft-gradle-plugin`: `verifyWeftPlugins` runs inside `check` and must stay offline, and it also blocks secrets that must not ship in client code (a Supabase `service_role` JWT, provider tokens such as `sk-`/`ghp_`/`AKIA...`, private key blocks, and privileged properties like `serviceRoleKey` in install or Koin property configuration) while never printing the value; `verifyWeftHealth` performs credentialed network probes and must not be wired into `check`; generic consumers opt into `verifyWeftDependencies`, while Weft app convention plugins enable it by default.
 - Treat SwiftPM import, Kotlin framework export, and Swift implementation of Kotlin contracts as separate interop directions.
-- Treat `backend: spring-boot` and `backend: supabase` as the only supported app profile values. Ask whether the team will operate a separate server: choose Spring Boot for that path and Supabase when it will not.
+- Treat `backend: spring-boot`, `backend: supabase`, and `backend: none` as the only supported app profile values. Ask whether the team will operate a separate server: choose Spring Boot for that path; choose Supabase when a backend is needed without a separately operated server; choose client-only when the app needs no backend at all. OAuth 2.0 Authorization Code with PKCE remains Weft's native sign-in policy, and PKCE itself does not require an application backend.
 - A scaffold is not build-ready unless its Gradle/Xcode files and CI prove that claim. The current CLI only generates a structural scaffold.
 
 ## Toolchain policy

@@ -15,8 +15,10 @@ Do not use the deprecated Koin KSP processor. Ktorfit uses KSP; Koin uses its Co
 
 ## Module ownership
 
-- CMP profiles put the network layer in `shared/core`, and the UI plus Koin composition root in `composeApp`.
-- KMP-core profiles put the network layer in `shared/core`, and Kotlin UI plus the composition root in `shared/feature`.
+- Every app profile puts the network layer in top-level `core/network`, under the `core/<capability>` namespace.
+- CMP profiles put the UI plus Koin composition root in `composeApp`; their feature modules use the top-level `feature/<capability>` namespace.
+- KMP-core profiles put Kotlin UI plus the composition root in `feature/home`, under the top-level `feature/<capability>` namespace.
+- Client modules map directly to `:core:<capability>` and `:feature:<capability>` projects. Do not add a `shared/` wrapper directory.
 - Declare each product dependency in the module that uses it. Convention plugins standardize build configuration and must not hide app dependencies from Weft verification.
 - Every Gradle project module applies a `weft.*` convention plugin. The included `build-logic` owns Ktorfit/KSP, Koin Compiler Plugin, Kotlin/KMP, Compose, test, and Android conventions.
 - Keep Weft capability registration in `:weft-core`'s `WeftConfig`. App Koin definitions aggregate capability `WeftContribution` values; the core library stays Koin-free.
@@ -25,4 +27,4 @@ Do not use the deprecated Koin KSP processor. Ktorfit uses KSP; Koin uses its Co
 
 Each profile is a Gradle multi-project build with a root version catalog at `gradle/libs.versions.toml` and an included `build-logic` build. Preserve the distinct Android and iOS entry points required by the selected profile. Apply the strict direct-dependency allowlist and reject dependencies outside its approved coordinates.
 
-Every Weft app profile selects Spring Boot or Supabase and uses OAuth 2.0 Authorization Code with PKCE for native sign-in. A self-operated server selects Spring Boot; otherwise use Supabase. Keep provider secrets and privileged keys out of client code.
+Every Weft app profile selects Spring Boot, Supabase, or client-only and uses OAuth 2.0 Authorization Code with PKCE for native sign-in. A self-operated server selects Spring Boot; use Supabase when the app needs a backend without a separately operated server. Client-only uses device-local state, generates no server or Supabase module, and may use an external PKCE-capable OIDC issuer when the app signs users in. All three paths use the same required libraries and allowlist. Keep provider secrets and privileged keys out of client code.

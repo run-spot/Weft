@@ -56,7 +56,7 @@ Starting a KMP/CMP project requires teams to decide how much code to share, whet
 
 ## First release acceptance criteria
 
-- Users can choose one of four profiles, answer the separate-server question, and understand the backend and UI-sharing consequences.
+- Users can choose one of the six profiles, answer the separate-server question, and understand the backend-path and UI-sharing consequences, including when a client-only profile fits.
 - The scaffold consistently creates the selected module map and a WEFT.md decision record.
 - Verification catches unknown profiles, missing modules, unfinished skills, missing required docs, and unapproved direct app dependencies.
 - Documentation does not conflate SwiftPM import with Kotlin framework distribution.

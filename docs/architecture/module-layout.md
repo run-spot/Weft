@@ -4,42 +4,45 @@ Split modules by ownership and change boundary, not by platform name alone. Do n
 
 ## Required app build structure
 
-Every Weft app is a multi-project Gradle build with separate platform shells, shared core and feature modules, and an included `build-logic` build. Keep dependency versions in the root `gradle/libs.versions.toml`. Add each KMP/Compose/backend project through `settings.gradle.kts`, and apply a `weft.*` convention plugin in every Gradle project module. Do not place app modules in one monolithic Gradle project or repeat toolchain configuration across modules.
+Every Weft app is a multi-project Gradle build with `androidApp/`, `iosApp/`, optional `composeApp/`, top-level `core/<capability>/` and `feature/<capability>/` modules, and an included `build-logic/` build. The client module paths map directly to Gradle projects `:core:<capability>` and `:feature:<capability>`. A `shared/` wrapper directory is not part of the Weft app layout.
 
-The shared core module owns Ktor Client and Ktorfit APIs. CMP apps place their runtime composition root and Montage UI in `composeApp`; KMP-core apps place Kotlin UI and the composition root in `shared/feature`. Both profiles use annotated Koin definitions and assemble them at the app entry point. The platform shells depend on the shared application modules and keep only platform startup, manifest, signing, and Xcode bootstrap concerns.
+Only backend profiles add a backend boundary: Spring Boot profiles use `serverApp/` and `server/feature/<capability>/`; Supabase profiles use `supabase/`. Client-only profiles add neither. Keep dependency versions in the root `gradle/libs.versions.toml`. Add each Gradle project through `settings.gradle.kts`, and apply a `weft.*` convention plugin in every Gradle project module. Do not place app modules in one monolithic Gradle project or repeat toolchain configuration across modules.
 
-Convention plugins standardize Kotlin/KMP and Compose compiler setup, Ktorfit and KSP integration, Koin Compiler Plugin setup, test defaults, and Android configuration. Declare Montage, Ktorfit, Ktor, and Koin libraries in their owning modules' dependency blocks; the convention build must not hide product dependencies.
-
-## KMP core with Kotlin platform UI
+The common client structure is:
 
 ~~~text
 androidApp/                 # Android application, entry Activity, manifest, variants, signing
 iosApp/                     # Xcode project and thin Swift bootstrap into Kotlin
-shared/
-  core/<capability>/        # network, persistence, settings, logging adapters
-  feature/<capability>/     # common contracts/use cases, Kotlin UI, and platform implementations
+composeApp/                 # CMP shared Compose root and iOS framework target; optional
+core/
+  network/                  # Ktor/Ktorfit contracts and platform HTTP adapters
+feature/
+  home/                     # first capability feature and profile-owned UI/composition root for KMP-core
+build-logic/                # included build providing versioned app conventions
+serverApp/                  # Spring Boot application; Spring profiles only
+server/feature/catalog/     # server capability; Spring profiles only
+supabase/                   # Supabase project boundary; Supabase profiles only
 ~~~
 
-commonMain uses Kotlin standard APIs and allowlisted multiplatform libraries. Android SDK implementations belong in androidMain; Apple SDK integrations belong in iosMain or an explicitly declared SwiftPM bridge. Product UI and app lifecycle behavior stay in Kotlin; a profile without shared UI still keeps its platform-specific UI in Kotlin.
+The client modules are top-level `:core:<capability>` and `:feature:<capability>` projects. A `shared/` wrapper directory is not part of the Weft layout.
 
-## CMP shared UI
+## KMP core with Kotlin platform UI
 
-~~~text
-androidApp/                 # Android app shell
-iosApp/                     # Xcode host and minimal Swift bootstrap
-composeApp/                 # KMP Android library, shared Compose root, iOS framework target
-shared/
-  core/<capability>/
-  feature/<capability>/
-~~~
+KMP-core profiles omit `composeApp/`. They use `core/network/` for Ktor Client/Ktorfit contracts and adapters and `feature/home/` for the first capability, Kotlin UI, and Koin composition root. Android and iOS product UI, startup policy, and lifecycle behavior remain Kotlin-owned in their respective app implementations; Swift is a thin Xcode bootstrap except for approved widgets/extensions or an Objective-C-visible SDK façade.
 
-- androidApp owns the com.android.application configuration, entry Activity, manifest, variants, and signing.
-- composeApp owns the Android KMP library target, shared Compose entry point, client composition, and iOS framework target.
-- shared/core owns shared client contracts and adapters for networking, storage, and platform services.
-- shared/feature owns contracts and behavior organized by capability.
-- iosApp owns Xcode settings and a minimal Swift bootstrap/forwarder. Product UI, startup policy, and app lifecycle behavior belong in Kotlin.
+`commonMain` uses Kotlin standard APIs and allowlisted multiplatform libraries. Android SDK implementations belong in `androidMain`; Apple SDK integrations belong in `iosMain` or an explicitly declared SwiftPM bridge. Keep Android framework types out of common contracts.
 
-For AGP 9+, do not apply the Android application plugin and KMP Android library configuration to the same module. Use com.android.kotlin.multiplatform.library for a KMP Android target such as composeApp, and keep androidApp as a separate com.android.application module. The default Weft profile places the app entry Activity and manifest in the Android shell. If an existing project places them in the KMP library's Android source set, validate manifest merging and install/build behavior in CI and record the decision.
+## Compose Multiplatform shared UI
+
+CMP profiles add `composeApp/` and place the shared Compose root, client composition, Montage UI, and iOS framework target there. The KMP feature modules remain top-level `feature/<capability>/` projects, alongside `core/<capability>/` modules.
+
+- `androidApp/` owns the `com.android.application` configuration, entry Activity, manifest, variants, and signing.
+- `composeApp/` owns the Android KMP library target, shared Compose entry point, client composition, and iOS framework target.
+- `core/<capability>/` owns shared client contracts and adapters for networking, storage, and platform services.
+- `feature/<capability>/` owns contracts and behavior organized by capability.
+- `iosApp/` owns Xcode settings and a minimal Swift bootstrap/forwarder. Product UI, startup policy, and app lifecycle behavior belong in Kotlin.
+
+For AGP 9+, do not apply the Android application plugin and KMP Android library configuration to the same module. Use `com.android.kotlin.multiplatform.library` for a KMP Android target such as `composeApp`, and keep `androidApp` as a separate `com.android.application` module. The default Weft profile places the app entry Activity and manifest in the Android shell. If an existing project places them in the KMP library's Android source set, validate manifest merging and install/build behavior in CI and record the decision.
 
 ## Weft bridge-library workspace example
 
@@ -73,7 +76,7 @@ The namespace parents keep provider-specific dependencies and release boundaries
 
 ## Supabase backend boundary
 
-Both UI-sharing profiles can use Supabase. Keep its deployment configuration outside Gradle application modules:
+Supabase profiles keep deployment configuration outside Gradle application modules:
 
 ~~~text
 supabase/
@@ -86,24 +89,22 @@ Database policies and migrations are reviewed and deployed with the Supabase CLI
 
 ## Spring Boot backend
 
-For a CMP app, use the layout below. For a KMP-core app, omit `composeApp/`; keep the platform UI in the Kotlin-owned Android and iOS app implementations while retaining `shared/core/`, `shared/feature/`, `serverApp/`, and `server/feature/`.
+Spring profiles use the following server boundary with either UI-sharing shape:
 
 ~~~text
 androidApp/
 iosApp/
-composeApp/
-shared/
-  core/<capability>/
-  feature/<capability>/     # common client models/contracts when useful
-serverApp/                  # Spring Boot application, configuration, and wiring
-server/
-  feature/<capability>/     # server use cases, persistence, and HTTP adapters
+composeApp/                  # CMP profiles only
+core/<capability>/
+feature/<capability>/        # common client contracts and features
+serverApp/                   # Spring Boot application, configuration, and wiring
+server/feature/<capability>/ # server use cases, persistence, and HTTP adapters
 ~~~
 
 The Spring profile owns the backend path. It may use Spring Authorization Server with PKCE or validate tokens from a separately operated PKCE-capable OIDC issuer; record which system issues and validates tokens.
 
-- Add a JVM target to shared contracts only when the server benefits from consuming them.
-- Apply Spring Boot entry-point and plugin configuration in the non-KMP serverApp module.
+- Add a JVM target to client contracts only when the server benefits from consuming them.
+- Apply Spring Boot entry-point and plugin configuration in the non-KMP `serverApp` module.
 - Keep API models separate from database entities. API, persistence, and UI models need not be one-to-one.
 - Keep Spring annotations, R2DBC, and server configuration within the JVM boundary.
 
@@ -112,8 +113,8 @@ The Spring profile owns the backend path. It may use Spring Authorization Server
 ~~~text
 androidApp ─┐
 iosApp ─────┼─> composeApp (CMP profile only)
-            └─> shared feature/core contracts
-serverApp ─────> shared JVM-compatible contracts (when selected)
+            └─> :feature:<capability> ─> :core:<capability>
+serverApp ─────> JVM-compatible client contracts (when selected)
 ~~~
 
 UI modules consume feature and client contracts instead of calling platform SDKs directly. Platform implementations sit behind public common contracts. App targets use only the [approved dependency allowlist](dependency-policy.md).
@@ -127,4 +128,4 @@ Create a module when at least one of these is true:
 - It can be tested, released, or reused independently.
 - It has a measurable build-parallelism or team-ownership benefit.
 
-Start with app, core, feature, and the selected backend boundary. A Weft app profile always selects Spring Boot or Supabase. Do not optimize for module count.
+Start with the app shells, `core/<capability>`, and `feature/<capability>`, then add the selected backend boundary when the profile has one. Do not optimize for module count.

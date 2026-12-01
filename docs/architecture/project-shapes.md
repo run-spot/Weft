@@ -2,16 +2,18 @@
 
 KMP lets a team choose how much non-UI Kotlin code to share. CMP lets a team share Compose UI across platforms. Treat these as separate decisions.
 
-## Four starting profiles
+## Six starting profiles
 
 | Profile | Android UI | iOS UI | Shared code | Backend |
 | --- | --- | --- | --- | --- |
-| kmp-core-supabase | Kotlin UI, usually Compose Multiplatform | Kotlin UI hosted by a thin Swift bootstrap | Domain, data, and selected presentation logic | Supabase |
-| kmp-core-spring-service | Kotlin UI, usually Compose Multiplatform | Kotlin UI hosted by a thin Swift bootstrap | Domain, data, and selected presentation logic | Spring Boot |
-| cmp-supabase | Compose Multiplatform | Compose Multiplatform with a thin Swift wrapper | UI and client logic | Supabase |
-| cmp-spring-service | Compose Multiplatform | Compose Multiplatform with a thin Swift wrapper | Client and selected contracts | Spring Boot |
+| `kmp-core-supabase` | Kotlin UI, usually Compose Multiplatform | Kotlin UI hosted by a thin Swift bootstrap | Domain, data, and selected presentation logic | Supabase |
+| `kmp-core-spring-service` | Kotlin UI, usually Compose Multiplatform | Kotlin UI hosted by a thin Swift bootstrap | Domain, data, and selected presentation logic | Spring Boot |
+| `kmp-core-client-only` | Kotlin UI, usually Compose Multiplatform | Kotlin UI hosted by a thin Swift bootstrap | Domain, data, and selected presentation logic | Client-only |
+| `cmp-supabase` | Compose Multiplatform | Compose Multiplatform with a thin Swift bootstrap | UI and client logic | Supabase |
+| `cmp-spring-service` | Compose Multiplatform | Compose Multiplatform with a thin Swift bootstrap | Client and selected contracts | Spring Boot |
+| `cmp-client-only` | Compose Multiplatform | Compose Multiplatform with a thin Swift bootstrap | UI and client logic | Client-only |
 
-App screens and app lifecycle behavior stay in Kotlin in every profile. The UI-sharing choice and backend choice are independent: each UI shape has a Spring Boot and a Supabase profile. Weft requires one of those backend paths and OAuth 2.0 Authorization Code with PKCE for native sign-in; PKCE itself does not require an application backend.
+App screens and app lifecycle behavior stay in Kotlin in every profile. The UI-sharing choice and backend path are independent: each UI shape has Spring Boot, Supabase, and client-only profiles. Weft requires OAuth 2.0 Authorization Code with PKCE as its native sign-in policy; PKCE itself does not require an application backend.
 
 ## Decision flow
 
@@ -31,8 +33,8 @@ App screens and app lifecycle behavior stay in Kotlin in every profile. The UI-s
 
 - Ask: “Will this team operate a separate server for this product?”
 - Yes: choose the Spring Boot profile matching the selected UI shape. Record server ownership, deployment, observability, incident response, data retention, and the PKCE-capable issuer.
-- No: choose the Supabase profile matching the selected UI shape. Record the project, Auth configuration, RLS policies, Edge Functions, and secret provisioning.
-- Do not choose `none`; selecting a backend is a Weft app policy. This policy must not be described as a requirement of the PKCE protocol.
+- No, and the product needs a backend: choose the Supabase profile matching the selected UI shape. Record the project, Auth configuration, RLS policies, Edge Functions, and secret provisioning.
+- Choose client-only only when the app needs no backend at all. Keep state on the device; any remote API must belong to an external service the team already depends on.
 
 ## Record these decisions
 
@@ -47,4 +49,4 @@ A profile is a starting structure. Do not force product features into modules th
 
 ## Required quality baseline
 
-All four profiles share one implementation baseline regardless of UI-sharing mode or backend: Ktor Client plus Ktorfit and Kotlin Serialization for app HTTP APIs, Koin Annotations for the app graph, Montage for Compose UI, a multi-project Gradle layout, and an included `build-logic` build that supplies `weft.*` convention plugins. The modules that own each dependency vary by profile; the libraries and build conventions do not.
+All six profiles share one implementation baseline regardless of UI-sharing mode or backend: Ktor Client plus Ktorfit and Kotlin Serialization for app HTTP APIs, Koin Annotations for the app graph, Montage for Compose UI, a multi-project Gradle layout, and an included `build-logic` build that supplies `weft.*` convention plugins. App client modules live in top-level `core/<capability>` and `feature/<capability>` namespaces, mapping directly to `:core:<capability>` and `:feature:<capability>` projects. A `shared/` wrapper directory is not part of this layout. The modules that own each dependency vary by profile; the libraries and build conventions do not.

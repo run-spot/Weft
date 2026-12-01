@@ -69,9 +69,12 @@ REQUIRED_SKILL_RULES = {
         "app UI, state, and business behavior in Kotlin",
         "policy blocker",
         "Kotlin/Swift ownership boundaries",
-        "A backend choice is mandatory: Spring Boot or Supabase",
+        "A backend path is required: Spring Boot, Supabase, or client-only",
         "PKCE itself does not require an application backend",
-        "If the team will operate a separate server, choose Spring Boot; otherwise choose Supabase",
+        "If the team will operate a separate server, choose Spring Boot",
+        "choose client-only",
+        "core/<capability>",
+        "feature/<capability>",
     ),
     "weft-scaffold": (
         "dependency-policy.md",
@@ -84,6 +87,9 @@ REQUIRED_SKILL_RULES = {
         "ios_implementation: kotlin-first",
         "ask whether the team will operate a separate server",
         "do not treat PKCE itself as requiring a backend",
+        "core/<capability>",
+        "feature/<capability>",
+        "without a shared/ wrapper",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
@@ -103,14 +109,148 @@ REQUIRED_SKILL_RULES = {
         "Kotlin owns iOS app startup",
         "Objective-C-visible SDK façade",
         "Inventory every Swift source file",
-        "Every Weft app must choose Spring Boot or Supabase",
+        "Every Weft app must choose Spring Boot, Supabase, or client-only",
         "OAuth 2.0 Authorization Code with PKCE",
+        "core/<capability>",
+        "feature/<capability>",
     ),
 }
 
 
 class WeftError(Exception):
     pass
+
+
+def load_dependency_policy() -> dict[str, Any]:
+    try:
+        policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise WeftError(f"cannot read dependency policy: {error}") from error
+    if not isinstance(policy, dict):
+        raise WeftError("dependency policy must be a JSON object")
+    required_stack = policy.get("requiredApplicationStack")
+    if not isinstance(required_stack, dict):
+        raise WeftError("dependency policy must define requiredApplicationStack")
+    gradle_policy = required_stack.get("gradle")
+    if not isinstance(gradle_policy, dict):
+        raise WeftError("dependency policy must define requiredApplicationStack.gradle")
+    namespaces = gradle_policy.get("moduleNamespaces")
+    if not isinstance(namespaces, dict) or not {"core", "feature"} <= namespaces.keys():
+        raise WeftError("dependency policy moduleNamespaces must define core and feature")
+    for role in ("core", "feature"):
+        namespace = namespaces[role]
+        if not isinstance(namespace, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", namespace):
+            raise WeftError(f"dependency policy moduleNamespaces.{role} must be a path component")
+    forbidden_prefixes = gradle_policy.get("forbiddenModulePrefixes")
+    if not isinstance(forbidden_prefixes, list) or any(
+        not isinstance(prefix, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", prefix)
+        for prefix in forbidden_prefixes
+    ):
+        raise WeftError("dependency policy forbiddenModulePrefixes must be a list of path components")
+    return policy
+
+
+def validate_profile(profile_name: str, profile: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(profile, dict):
+        raise WeftError(f"{profile_name} must be a JSON object")
+    required = {
+            "schemaVersion",
+            "id",
+            "title",
+            "description",
+            "uiSharing",
+            "backend",
+            "standardModules",
+            "modules",
+    }
+    missing = required - profile.keys()
+    if missing:
+        raise WeftError(f"{profile_name} is missing fields: {', '.join(sorted(missing))}")
+    if profile["schemaVersion"] != 1:
+        raise WeftError(f"{profile_name} uses unsupported schemaVersion {profile['schemaVersion']}")
+    if profile["backend"] not in {"spring-boot", "supabase", "none"}:
+        raise WeftError(f"{profile_name}: backend must be spring-boot, supabase, or none")
+    if not isinstance(profile["id"], str) or not profile["id"].strip():
+        raise WeftError(f"{profile_name} must declare a non-empty profile id")
+    if not isinstance(profile["modules"], list) or not profile["modules"]:
+        raise WeftError(f"{profile_name} must list one or more modules")
+
+    dependency_policy = load_dependency_policy()
+    required_stack = dependency_policy["requiredApplicationStack"]
+    gradle_policy = required_stack["gradle"]
+    module_namespaces = gradle_policy["moduleNamespaces"]
+    forbidden_prefixes = set(gradle_policy["forbiddenModulePrefixes"])
+    seen_paths: set[str] = set()
+    modules_by_path: dict[str, dict[str, Any]] = {}
+    for module in profile["modules"]:
+        if not isinstance(module, dict) or not {"path", "kind", "responsibility", "sourceSets"} <= module.keys():
+            raise WeftError(f"{profile_name} has an invalid module entry")
+        if not all(isinstance(module[key], str) for key in ("path", "kind", "responsibility")):
+            raise WeftError(f"{profile_name} has an invalid module entry")
+        module_path = Path(module["path"])
+        if module_path.is_absolute() or ".." in module_path.parts or str(module_path) in seen_paths:
+            raise WeftError(f"{profile_name} has an unsafe or duplicate module path: {module['path']}")
+        if not module_path.parts:
+            raise WeftError(f"{profile_name} has an invalid module path: {module['path']}")
+        seen_paths.add(str(module_path))
+        modules_by_path[str(module_path)] = module
+        if not isinstance(module["sourceSets"], list):
+            raise WeftError(f"{profile_name}: {module['path']} sourceSets must be a list")
+        if module_path.parts[0] in forbidden_prefixes:
+            raise WeftError(
+                f"{profile_name} modules must use top-level core/<capability> and feature/<capability> namespaces; "
+                f"forbidden module namespace: {module_path.parts[0]}"
+            )
+        expected_namespace = {
+            "kmp-library": module_namespaces["core"],
+            "kmp-feature": module_namespaces["feature"],
+        }.get(module["kind"])
+        if expected_namespace is not None and module_path.parts[0] != expected_namespace:
+            raise WeftError(
+                f"{profile_name} modules must use top-level core/<capability> and feature/<capability> namespaces: "
+                f"{module['path']}"
+            )
+
+    standard_modules = profile["standardModules"]
+    required_roles = {"network", "presentation", "compositionRoot", "buildLogic"}
+    if (
+        not isinstance(standard_modules, dict)
+        or set(standard_modules) != required_roles
+        or any(not isinstance(module_path, str) for module_path in standard_modules.values())
+    ):
+        raise WeftError(f"{profile_name} must map the required app stack to standard modules")
+    for role, module_path in standard_modules.items():
+        if module_path not in modules_by_path:
+            raise WeftError(f"{profile_name} standard module {role} does not exist: {module_path}")
+    if modules_by_path[standard_modules["buildLogic"]]["kind"] != "gradle-build-logic":
+        raise WeftError(f"{profile_name} buildLogic must point to a gradle-build-logic module")
+    if modules_by_path[standard_modules["network"]]["kind"] != "kmp-library":
+        raise WeftError(f"{profile_name} network must point to a kmp-library module")
+    if modules_by_path[standard_modules["presentation"]]["kind"] not in {
+        "compose-multiplatform-app",
+        "kmp-feature",
+    }:
+        raise WeftError(f"{profile_name} presentation must point to a Compose app or KMP feature module")
+    if modules_by_path[standard_modules["compositionRoot"]]["kind"] not in {
+        "compose-multiplatform-app",
+        "kmp-feature",
+    }:
+        raise WeftError(f"{profile_name} compositionRoot must point to a Compose app or KMP feature module")
+    project_modules = [module for module in profile["modules"] if module["kind"] in GRADLE_PROJECT_KINDS]
+    if len(project_modules) < 2:
+        raise WeftError(f"{profile_name} must define a multi-project Gradle app")
+    module_kinds = {module["kind"] for module in profile["modules"]}
+    if profile["backend"] == "supabase" and "supabase-project" not in module_kinds:
+        raise WeftError(f"{profile_name} must include a supabase-project module")
+    if profile["backend"] == "spring-boot" and "spring-boot-application" not in module_kinds:
+        raise WeftError(f"{profile_name} must include a spring-boot-application module")
+    if profile["backend"] == "none" and module_kinds & {"spring-boot-application", "supabase-project"}:
+        raise WeftError(f"{profile_name} client-only profiles must not declare server or Supabase modules")
+    if profile["backend"] == "supabase" and "spring-boot-application" in module_kinds:
+        raise WeftError(f"{profile_name} cannot combine Supabase with a Spring Boot backend")
+    if profile["backend"] == "spring-boot" and "supabase-project" in module_kinds:
+        raise WeftError(f"{profile_name} cannot combine Spring Boot with a Supabase backend")
+    return profile
 
 
 def load_profiles() -> dict[str, dict[str, Any]]:
@@ -123,80 +263,9 @@ def load_profiles() -> dict[str, dict[str, Any]]:
             profile = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as error:
             raise WeftError(f"cannot read profile {path.name}: {error}") from error
-
-        required = {
-            "schemaVersion",
-            "id",
-            "title",
-            "description",
-            "uiSharing",
-            "backend",
-            "standardModules",
-            "modules",
-        }
-        missing = required - profile.keys()
-        if missing:
-            raise WeftError(f"{path.name} is missing fields: {', '.join(sorted(missing))}")
-        if profile["schemaVersion"] != 1:
-            raise WeftError(f"{path.name} uses unsupported schemaVersion {profile['schemaVersion']}")
-        if profile["backend"] not in {"spring-boot", "supabase"}:
-            raise WeftError(f"{path.name} backend must be spring-boot or supabase")
+        profile = validate_profile(path.name, profile)
         if profile["id"] in profiles:
             raise WeftError(f"duplicate profile id: {profile['id']}")
-        if not isinstance(profile["modules"], list) or not profile["modules"]:
-            raise WeftError(f"{path.name} must list one or more modules")
-
-        seen_paths: set[str] = set()
-        modules_by_path: dict[str, dict[str, Any]] = {}
-        for module in profile["modules"]:
-            if not isinstance(module, dict) or not {"path", "kind", "responsibility", "sourceSets"} <= module.keys():
-                raise WeftError(f"{path.name} has an invalid module entry")
-            module_path = Path(module["path"])
-            if module_path.is_absolute() or ".." in module_path.parts or str(module_path) in seen_paths:
-                raise WeftError(f"{path.name} has an unsafe or duplicate module path: {module['path']}")
-            seen_paths.add(str(module_path))
-            modules_by_path[str(module_path)] = module
-            if not isinstance(module["sourceSets"], list):
-                raise WeftError(f"{path.name}: {module['path']} sourceSets must be a list")
-        standard_modules = profile["standardModules"]
-        required_roles = {"network", "presentation", "compositionRoot", "buildLogic"}
-        if (
-            not isinstance(standard_modules, dict)
-            or set(standard_modules) != required_roles
-            or any(not isinstance(module_path, str) for module_path in standard_modules.values())
-        ):
-            raise WeftError(f"{path.name} must map the required app stack to standard modules")
-        for role, module_path in standard_modules.items():
-            if module_path not in modules_by_path:
-                raise WeftError(f"{path.name} standard module {role} does not exist: {module_path}")
-        if modules_by_path[standard_modules["buildLogic"]]["kind"] != "gradle-build-logic":
-            raise WeftError(f"{path.name} buildLogic must point to a gradle-build-logic module")
-        if modules_by_path[standard_modules["network"]]["kind"] != "kmp-library":
-            raise WeftError(f"{path.name} network must point to a kmp-library module")
-        if modules_by_path[standard_modules["presentation"]]["kind"] not in {
-            "compose-multiplatform-app",
-            "kmp-feature",
-        }:
-            raise WeftError(f"{path.name} presentation must point to a Compose app or KMP feature module")
-        if modules_by_path[standard_modules["compositionRoot"]]["kind"] not in {
-            "compose-multiplatform-app",
-            "kmp-feature",
-        }:
-            raise WeftError(f"{path.name} compositionRoot must point to a Compose app or KMP feature module")
-        project_modules = [
-            module for module in profile["modules"] if module["kind"] in GRADLE_PROJECT_KINDS
-        ]
-        if len(project_modules) < 2:
-            raise WeftError(f"{path.name} must define a multi-project Gradle app")
-        module_kinds = {module["kind"] for module in profile["modules"]}
-        if profile["backend"] == "supabase" and "supabase-project" not in module_kinds:
-            raise WeftError(f"{path.name} must include a supabase-project module")
-        if profile["backend"] == "spring-boot" and "spring-boot-application" not in module_kinds:
-            raise WeftError(f"{path.name} must include a spring-boot-application module")
-        if profile["backend"] == "supabase" and "spring-boot-application" in module_kinds:
-            raise WeftError(f"{path.name} cannot combine Supabase with a Spring Boot backend")
-        if profile["backend"] == "spring-boot" and "supabase-project" in module_kinds:
-            raise WeftError(f"{path.name} cannot combine Spring Boot with a Supabase backend")
         profiles[profile["id"]] = profile
 
     if not profiles:
@@ -216,8 +285,15 @@ def show_plan(profile: dict[str, Any]) -> None:
     print(profile["description"])
     print()
     print(f"- UI sharing: {profile['uiSharing']}")
-    print(f"- Backend: {profile['backend']}")
-    print("- Authentication: OAuth 2.0 Authorization Code with PKCE")
+    if profile["backend"] == "none":
+        print("- Backend: none (client-only; no Weft-operated backend)")
+    else:
+        print(f"- Backend: {profile['backend']}")
+    print("- Module layout: top-level :core:<capability> and :feature:<capability> namespaces; no shared/ wrapper")
+    if profile["backend"] == "none":
+        print("- Authentication: OAuth 2.0 Authorization Code with PKCE against an external issuer when the app signs users in")
+    else:
+        print("- Authentication: OAuth 2.0 Authorization Code with PKCE")
     print("- Required stack: Ktor Client + Ktorfit + Kotlin Serialization; Koin Annotations; Montage")
     print("- Gradle: multi-project build with included build-logic and weft.* convention plugins")
     print("- Dependency policy: required stack plus strict direct-dependency allowlist")
@@ -285,14 +361,25 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         write_module(target, module)
 
     module_lines = [f"- `{module['path']}`: {module['responsibility']}" for module in profile["modules"]]
+    if profile["backend"] == "none":
+        backend_decisions = [
+            "- Record device-local persistence and any external API or OIDC issuer used by the client.",
+            "- Keep provider credentials and public client identifiers out of client code.",
+        ]
+    else:
+        backend_decisions = [
+            "- Record the PKCE authorization issuer, app callback URLs, verifier/token storage boundary, and API token validation owner.",
+            "- Provision credentials through the selected backend's deployment secret store; never commit production secrets.",
+        ]
     manifest = [
         "# Weft project manifest",
         "",
         f"project: {name}",
         f"profile: {profile['id']}",
-        "generator_version: 0.1.0",
+        "generator_version: 0.2.0",
         "ui_sharing: " + profile["uiSharing"],
         "backend: " + profile["backend"],
+        "module_layout: top-level-core-feature",
         "auth_flow: oauth2-authorization-code-pkce",
         "app_stack: weft-standard",
         "networking: ktor-client-ktorfit-kotlinx-serialization",
@@ -306,11 +393,10 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         "## Decisions to finish",
         "",
         "- Select an exact Kotlin/Gradle/AGP/Compose/Xcode tuple using the Weft toolchain policy.",
-        "- Implement the required shared-core Ktor/Ktorfit stack, profile-owned Montage/Koin composition root, and platform HTTP engines.",
+        "- Implement the required core network Ktor/Ktorfit stack, profile-owned Montage/Koin composition root, and platform HTTP engines.",
         "- Add build-logic convention plugins, apply a weft.* convention in every Gradle project, and enforce dependency verification by default.",
         "- Add build scripts and CI, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
-        "- Record the PKCE authorization issuer, app callback URLs, verifier/token storage boundary, and API token validation owner.",
-        "- Provision credentials through the selected backend's deployment secret store; never commit production secrets.",
+        *backend_decisions,
         "- Keep app startup, UIApplicationDelegate-level behavior, app UI, and business logic in Kotlin; limit Swift app code to an Xcode bootstrap/forwarder.",
         "- Record any Swift widget/extension or Objective-C-visible SwiftPM SDK façade as a narrow platform exception.",
         "- Record platform-specific requirements and any deviations from this profile.",
@@ -447,37 +533,33 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
     for path in REQUIRED_DOCS:
         if not (ROOT / path).is_file():
             errors.append(f"missing required document: {path}")
-    if not DEPENDENCY_POLICY_PATH.is_file():
-        errors.append("missing dependency allowlist: harness/dependency-policy.json")
+    try:
+        dependency_policy = load_dependency_policy()
+    except WeftError as error:
+        errors.append(str(error))
     else:
-        try:
-            dependency_policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            errors.append(f"cannot read dependency policy: {error}")
-        else:
-            if (
-                dependency_policy.get("schemaVersion") != 2
-                or dependency_policy.get("mode") != "strict-direct-dependency-allowlist"
-            ):
-                errors.append("dependency policy must use schemaVersion 2 and strict direct-dependency mode")
-            required_stack = dependency_policy.get("requiredApplicationStack")
-            if not isinstance(required_stack, dict):
-                errors.append("dependency policy must define requiredApplicationStack")
-            elif not {
-                "dependencies",
-                "plugins",
-                "gradle",
-            } <= required_stack.keys():
-                errors.append("requiredApplicationStack must define dependencies, plugins, and Gradle structure")
+        if (
+            dependency_policy.get("schemaVersion") != 2
+            or dependency_policy.get("mode") != "strict-direct-dependency-allowlist"
+        ):
+            errors.append("dependency policy must use schemaVersion 2 and strict direct-dependency mode")
+        required_stack = dependency_policy.get("requiredApplicationStack")
+        if not isinstance(required_stack, dict):
+            errors.append("dependency policy must define requiredApplicationStack")
+        elif not {"dependencies", "plugins", "gradle"} <= required_stack.keys():
+            errors.append("requiredApplicationStack must define dependencies, plugins, and Gradle structure")
     errors.extend(verify_skills())
     errors.extend(verify_codex_plugin())
     errors.extend(verify_relative_markdown_links())
     errors.extend(verify_repository_language())
+    errors.extend(verify_top_level_module_layout())
     required_profiles = {
         "kmp-core-supabase",
         "kmp-core-spring-service",
+        "kmp-core-client-only",
         "cmp-supabase",
         "cmp-spring-service",
+        "cmp-client-only",
     }
     missing_profiles = required_profiles - set(profiles)
     if missing_profiles:
@@ -485,12 +567,58 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
     expected_matrix = {
         ("kotlin-platform", "spring-boot"),
         ("kotlin-platform", "supabase"),
+        ("kotlin-platform", "none"),
         ("compose", "spring-boot"),
         ("compose", "supabase"),
+        ("compose", "none"),
     }
     actual_matrix = {(profile["uiSharing"], profile["backend"]) for profile in profiles.values()}
     if not expected_matrix <= actual_matrix:
-        errors.append("starter profiles must cover both UI-sharing modes with Spring Boot and Supabase")
+        errors.append(
+            "starter profiles must cover both UI-sharing modes (kotlin-platform and compose) "
+            "with all three backend paths (spring-boot, supabase, and none)"
+        )
+    return errors
+
+
+def verify_top_level_module_layout() -> list[str]:
+    errors: list[str] = []
+    vocabulary_paths = (
+        "docs/architecture/module-layout.md",
+        "docs/architecture/dependency-policy.md",
+        "docs/harness.md",
+        "docs/architecture/project-shapes.md",
+        "docs/architecture/backend.md",
+        "skills/weft-architect/SKILL.md",
+        "skills/weft-scaffold/SKILL.md",
+        "skills/weft-review/SKILL.md",
+        "plugins/weft-app-builder/skills/weft-app-builder/SKILL.md",
+        "plugins/weft-app-builder/skills/weft-app-builder/references/required-stack.md",
+    )
+    for relative in vocabulary_paths:
+        path = ROOT / relative
+        if not path.is_file():
+            errors.append(f"missing module layout document: {relative}")
+            continue
+        content = path.read_text(encoding="utf-8")
+        for vocabulary in ("core/<capability>", "feature/<capability>"):
+            if vocabulary not in content:
+                errors.append(f"module layout vocabulary is missing '{vocabulary}' in {relative}")
+
+    forbidden_phrases = ("shared" + "/" + "core", "shared" + "/" + "feature")
+    text_suffixes = {".md", ".json", ".py", ".yml", ".yaml"}
+    for path in ROOT.rglob("*"):
+        if (
+            not path.is_file()
+            or is_generated_path(path)
+            or path.suffix.lower() not in text_suffixes
+        ):
+            continue
+        content = path.read_text(encoding="utf-8")
+        if any(phrase in content for phrase in forbidden_phrases):
+            errors.append(
+                f"module layout must stay at the top level: {path.relative_to(ROOT)} references a shared/ wrapper module"
+            )
     return errors
 
 
@@ -548,6 +676,8 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     backend_match = re.search(r"^backend:\s*(\S+)\s*$", manifest, re.MULTILINE)
     if not backend_match or backend_match.group(1) != profile["backend"]:
         errors.append("WEFT.md backend must match the selected profile")
+    if not re.search(r"^module_layout: top-level-core-feature$", manifest, re.MULTILINE):
+        errors.append("WEFT.md must record module_layout: top-level-core-feature")
     if not re.search(r"^auth_flow:\s*oauth2-authorization-code-pkce\s*$", manifest, re.MULTILINE):
         errors.append("WEFT.md must record OAuth 2.0 Authorization Code with PKCE")
     for module in profile["modules"]:
@@ -832,9 +962,10 @@ def verify_gradle_structure(project: Path, profile: dict[str, Any]) -> list[str]
     settings_text = root_settings.read_text(encoding="utf-8")
 
     try:
-        policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
+        policy = load_dependency_policy()
         gradle_policy = policy["requiredApplicationStack"]["gradle"]
-    except (OSError, json.JSONDecodeError, KeyError, TypeError):
+        forbidden_prefixes = gradle_policy["forbiddenModulePrefixes"]
+    except (WeftError, KeyError, TypeError):
         return ["dependency policy is missing required Gradle structure settings"]
 
     included_build = gradle_policy["includedBuild"]
@@ -863,6 +994,15 @@ def verify_gradle_structure(project: Path, profile: dict[str, Any]) -> list[str]
             normalized_gradle_path(value)
             for value in re.findall(r"['\"]([^'\"]+)['\"]", match.group(1))
         )
+
+    for forbidden_prefix in forbidden_prefixes:
+        forbidden_project = ":" + forbidden_prefix
+        for included_project in sorted(included_projects):
+            if included_project == forbidden_project or included_project.startswith(forbidden_project + ":"):
+                errors.append(
+                    "root settings must use top-level :core:<capability> and :feature:<capability> projects, "
+                    f"not a shared/ wrapper: {included_project}"
+                )
 
     required_project_modules = [
         module for module in profile["modules"] if module["kind"] in GRADLE_PROJECT_KINDS

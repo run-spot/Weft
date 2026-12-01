@@ -16,13 +16,15 @@ Help create and maintain Kotlin Multiplatform and Compose Multiplatform apps usi
 
 ## Make the architecture decision
 
-Identify target platforms, UI-sharing needs, native SDK requirements, and backend ownership. Weft app profiles require either Spring Boot or Supabase. Ask whether the team will operate a separate server when that is unknown: choose Spring Boot if yes and Supabase if no. Use OAuth 2.0 Authorization Code with PKCE for native sign-in; explain that PKCE itself does not require a self-operated server.
+Identify target platforms, UI-sharing needs, native SDK requirements, and backend ownership. Weft app profiles offer Spring Boot, Supabase, and client-only. Ask whether the team will operate a separate server when that is unknown: choose Spring Boot if yes; if no, choose Supabase when a backend is needed. Choose client-only when the app needs no backend at all. Client-only uses device-local state, generates no Weft-operated backend, and may call external services the team already depends on. Use OAuth 2.0 Authorization Code with PKCE for native sign-in; explain that PKCE itself does not require an application backend.
+
+Client modules live in top-level `core/<capability>` and `feature/<capability>` namespaces mapped to `:core:<capability>` and `:feature:<capability>` Gradle projects, with no `shared/` wrapper directory. CMP profiles put shared UI and the Koin graph in `composeApp`; KMP-core profiles put Kotlin UI and the graph in `feature/home`. Keep `androidApp/`, `iosApp/`, optional `composeApp/`, and `build-logic/` as the app shells and included conventions.
 
 Use the module ownership and library baseline in [the required stack reference](references/required-stack.md). If working in the Weft repository, read its current `AGENTS.md`, `docs/architecture/project-shapes.md`, `docs/architecture/module-layout.md`, `docs/architecture/dependency-policy.md`, and `docs/architecture/toolchain-policy.md`; those repository documents are authoritative when they have evolved beyond this packaged summary.
 
 ## Implement the required baseline
 
-- Keep Ktor Client, Ktorfit, Kotlin Serialization, and platform engines in the network module.
+- Keep Ktor Client, Ktorfit, Kotlin Serialization, and platform engines in `core/network`.
 - Use Koin Annotations and its Compiler Plugin at the app composition root. Keep `:weft-core` independent of Koin and aggregate `WeftContribution` values in the app.
 - Use Montage for Compose app UI, including its theme, tokens, and components.
 - Use a Gradle multi-project build, a central `gradle/libs.versions.toml`, an included `build-logic`, and a `weft.*` convention plugin for every Gradle project module.
