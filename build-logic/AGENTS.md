@@ -2,7 +2,7 @@
 
 ## Role
 
-`build-logic` owns the shared Gradle conventions for Weft's published KMP libraries.
+`build-logic` owns the shared Gradle conventions for Weft's published KMP libraries and Gradle plugin.
 
 ## Milestones
 

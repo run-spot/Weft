@@ -13,7 +13,7 @@ Weft combines architecture guidance, focused Codex skills, project profiles, and
 
 ## Current status
 
-Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; `weft-bluetooth` is newly added to the next coordinated release set and still needs platform and device validation. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` remains a candidate outside the default BOM until its remote SwiftPM consumer path is ready. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
+Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; Bluetooth, live activity, and the Gradle verification plugin join the coordinated release set. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` now ships in the coordinated release and BOM; remote SwiftPM and external Apple consumer validation remain open. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
 
 ## Start here
 
@@ -58,7 +58,7 @@ Then invoke `$weft-app-builder` to plan, scaffold, implement, or review an app. 
 
 ## Build the bridge libraries
 
-The Gradle workspace includes Kotlin Multiplatform libraries for the plugin core, map, login, push notifications, Bluetooth, and a gated live-activity candidate, plus a Java Platform BOM that aligns their versions. Their initial artifact coordinates are:
+The Gradle workspace publishes Kotlin Multiplatform libraries for the plugin core, map, login, push notifications, Bluetooth, and live activity, plus the verification Gradle plugin and a Java Platform BOM for the libraries. Initial artifact coordinates are:
 
 ~~~text
 run.thespot.weft:weft-core:0.1.0-SNAPSHOT
@@ -66,14 +66,15 @@ run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT
 run.thespot.weft:weft-login:0.1.0-SNAPSHOT
 run.thespot.weft:weft-push:0.1.0-SNAPSHOT
 run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT
-run.thespot.weft:weft-live:0.1.0-SNAPSHOT  # candidate; excluded from the default BOM
+run.thespot.weft:weft-live:0.1.0-SNAPSHOT
 run.thespot.weft:weft-bom:0.1.0-SNAPSHOT
+run.thespot.weft:weft-gradle-plugin:0.1.0-SNAPSHOT
+run.thespot.weft.verify:run.thespot.weft.verify.gradle.plugin:0.1.0-SNAPSHOT
 ~~~
 
-The live-activity candidate is verified with the workspace but is omitted from the default BOM and
-coordinated release until the versioned remote `WeftLiveKit` package and an external app/widget
-consumer have passed. It can be included only through the explicit `weftLiveReleaseEnabled=true`
-release gate.
+The checked-in `weftLiveReleaseEnabled=true` gate includes `weft-live` in the coordinated release
+and BOM. Its local SwiftPM source is not yet a versioned remote `WeftLiveKit` package, and external
+app/widget consumer validation remains open.
 
 Each capability module owns a `WeftContribution`. In a multi-module app, Koin collects those contributions and one app module creates the runtime:
 
@@ -180,7 +181,7 @@ Kakao support; Naver retains its existing camera and marker behavior.
 
 ~~~kotlin
 plugins {
-    id("weft.verify")
+    id("run.thespot.weft.verify")
 }
 ~~~
 
@@ -257,10 +258,10 @@ dependencyResolutionManagement {
 }
 ~~~
 
-The default artifact set has a 0.1.1 release. Further capability work should clear the CI and
-separate consumer gates listed in the module docs. The live-activity candidate remains outside the
-default BOM until its remote SwiftPM and external app/widget consumer path pass. See the module
-instructions and [toolchain policy](docs/architecture/toolchain-policy.md).
+The original artifact set has a 0.1.1 release. Further capability work should clear the CI and
+separate consumer gates listed in the module docs. The live-activity artifact ships in the current
+coordinated release and BOM; its remote SwiftPM and external app/widget consumer path remain open.
+See the module instructions and [toolchain policy](docs/architecture/toolchain-policy.md).
 
 ## Run the local demo app
 

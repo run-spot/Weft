@@ -26,6 +26,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-login:publishToMavenCentral",
             ":weft-push:publishToMavenCentral",
             ":weft-bluetooth:publishToMavenCentral",
+            ":weft-gradle-plugin:publishToMavenCentral",
             ":weft-bom:publishToMavenCentral",
         ),
     )
@@ -52,6 +53,7 @@ tasks.register("verify") {
         dependsOn(project(libraryPath).tasks.matching { it.name in kmpPublicationChecks })
     }
     dependsOn("verifyWeftBomPublication")
+    dependsOn("verifyWeftGradlePluginPublication")
     dependsOn(
         "verifyWeftMapLayout",
         "verifyWeftSensorLayout",
@@ -189,10 +191,74 @@ tasks.register("verifyWeftBomPublication") {
             addAll(listOf("weft-core", "weft-kakaomap", "weft-navermap", "weft-gps", "weft-login", "weft-push", "weft-bluetooth"))
             if (weftLiveReleaseEnabled.get()) add("weft-live")
         }
+        // Gradle plugins resolve through pluginManagement or the buildscript classpath, not this app-library BOM.
         val expected = expectedArtifacts
             .map { artifact -> "$expectedGroup:$artifact:$expectedVersion" }
         check(actual.sorted() == expected.sorted()) {
             "Weft BOM constraints differ. Expected $expected but found $actual"
+        }
+    }
+}
+
+tasks.register("verifyWeftGradlePluginPublication") {
+    group = "verification"
+    description = "Checks the Gradle plugin implementation and marker publication coordinates."
+    // java-gradle-plugin creates pluginMaven and the weftVerifyPluginMarkerMaven publication.
+    dependsOn(
+        ":weft-gradle-plugin:generatePomFileForPluginMavenPublication",
+        ":weft-gradle-plugin:generatePomFileForWeftVerifyPluginMarkerMavenPublication",
+    )
+
+    doLast {
+        val pluginPomFile = file("weft-gradle-plugin/build/publications/pluginMaven/pom-default.xml")
+        check(pluginPomFile.isFile) { "Weft Gradle plugin POM was not generated: $pluginPomFile" }
+        val markerPomFile =
+            file("weft-gradle-plugin/build/publications/weftVerifyPluginMarkerMaven/pom-default.xml")
+        check(markerPomFile.isFile) { "Weft Gradle plugin marker POM was not generated: $markerPomFile" }
+
+        val documentBuilderFactory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            .apply { isNamespaceAware = true }
+        val pluginPom = documentBuilderFactory.newDocumentBuilder().parse(pluginPomFile).documentElement
+        val markerPom = documentBuilderFactory.newDocumentBuilder().parse(markerPomFile).documentElement
+
+        fun directChildText(element: org.w3c.dom.Element, name: String): String? {
+            for (index in 0 until element.childNodes.length) {
+                val child = element.childNodes.item(index)
+                if (child is org.w3c.dom.Element && child.localName == name) return child.textContent
+            }
+            return null
+        }
+
+        val expectedVersion = providers.gradleProperty("VERSION_NAME").get()
+        check(directChildText(pluginPom, "groupId") == "run.thespot.weft") {
+            "Weft Gradle plugin POM groupId must be run.thespot.weft."
+        }
+        check(directChildText(pluginPom, "artifactId") == "weft-gradle-plugin") {
+            "Weft Gradle plugin POM artifactId must be weft-gradle-plugin."
+        }
+        check(directChildText(pluginPom, "version") == expectedVersion) {
+            "Weft Gradle plugin POM version must be $expectedVersion."
+        }
+
+        check(directChildText(markerPom, "groupId") == "run.thespot.weft.verify") {
+            "Weft Gradle plugin marker POM groupId must be run.thespot.weft.verify."
+        }
+        check(directChildText(markerPom, "artifactId") == "run.thespot.weft.verify.gradle.plugin") {
+            "Weft Gradle plugin marker POM artifactId must be run.thespot.weft.verify.gradle.plugin."
+        }
+        check(directChildText(markerPom, "version") == expectedVersion) {
+            "Weft Gradle plugin marker POM version must be $expectedVersion."
+        }
+
+        val dependencies = markerPom.getElementsByTagNameNS("*", "dependency")
+        val hasImplementationDependency = (0 until dependencies.length).any { index ->
+            val dependency = dependencies.item(index) as org.w3c.dom.Element
+            directChildText(dependency, "groupId") == "run.thespot.weft" &&
+                directChildText(dependency, "artifactId") == "weft-gradle-plugin" &&
+                directChildText(dependency, "version") == expectedVersion
+        }
+        check(hasImplementationDependency) {
+            "Weft Gradle plugin marker POM must depend on run.thespot.weft:weft-gradle-plugin:$expectedVersion."
         }
     }
 }
@@ -236,6 +302,9 @@ gradle.taskGraph.whenReady {
         check(":weft-bluetooth:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-bluetooth leaf."
         }
+        check(":weft-gradle-plugin:publishToMavenCentral" in taskPaths) {
+            "Release publication must publish the :weft-gradle-plugin project."
+        }
         check((":weft-live:publishToMavenCentral" in taskPaths) == weftLiveReleaseEnabled.get()) {
             "Coordinated live publication must match weftLiveReleaseEnabled."
         }
@@ -244,6 +313,6 @@ gradle.taskGraph.whenReady {
 
 tasks.register("publishWeftReleaseToMavenCentral") {
     group = "publishing"
-    description = "Publishes the Weft libraries and BOM together in one automatic Maven Central release."
+    description = "Publishes the Weft libraries, Gradle plugin, and BOM in one automatic Maven Central release."
     dependsOn(weftReleasePublishTasks)
 }

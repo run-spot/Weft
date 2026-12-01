@@ -45,7 +45,7 @@ The official Kotlin/Gradle/AGP compatibility table is authoritative for supporte
 ./gradlew :weft-gradle-plugin:test
 ~~~
 
-The script checks profile manifests, required docs, skill frontmatter, Markdown links, the required app stack, Gradle structure, and generated project layouts. The Gradle task checks library modules and Maven publication metadata. Neither task publishes artifacts. `verifyWeftHealth` is the only task that reaches a provider, and it runs on request only. Build and publish Apple XCFrameworks only from a macOS release job.
+The script checks profile manifests, required docs, skill frontmatter, Markdown links, the required app stack, Gradle structure, and generated project layouts. The Gradle task checks library modules, BOM constraints, and Gradle plugin publication metadata. Neither task publishes artifacts. `verifyWeftHealth` is the only task that reaches a provider, and it runs on request only. Build and publish Apple XCFrameworks only from a macOS release job.
 
 ## Gradle libraries and release safety
 
@@ -58,10 +58,10 @@ The script checks profile manifests, required docs, skill frontmatter, Markdown 
 
 - `build-logic`: shared KMP target, toolchain, POM, signing, Compose compiler, and JVM plugin conventions.
 - `:weft-core`: plugin installation contract (`Weft`, `WeftConfig`, `WeftPlugin`, `WeftContribution`, `Weft.get`), the Compose entry point (`LocalWeft`, `WeftApp`), and the health-check contract (`WeftHealthCheck`, `Weft.healthChecks`); no Koin, vendor, or platform types.
-- `:weft-map` and `:weft-sensor`: namespace projects only; their provider/capability leaves, `:weft-login`, `:weft-push`, and `:weft-bluetooth` are independent publication units. Each implemented leaf exposes a Koin-annotated `WeftContribution`; `:weft-live` follows the same pattern but remains a release-gated candidate outside the default BOM.
+- `:weft-map` and `:weft-sensor`: namespace projects only; their provider/capability leaves, `:weft-login`, `:weft-push`, and `:weft-bluetooth` are independent publication units. Each implemented leaf exposes a Koin-annotated `WeftContribution`; `:weft-live` follows the same pattern and ships in the coordinated release and BOM with its release gate enabled.
 - `:weft-sensor:gps`: native Android and Apple location streams behind the `GpsPlugin` contract. Keep platform permission prompts and app disclosure at the application boundary; Android consumers initialize the application context with `initializeWeftGps(context)` before collecting updates.
 - `:weft-push`: exposes FID-based Firebase registration, a common message processor, and platform notification presentation; see `docs/architecture/push-notifications.md` for Android and iOS lifecycle boundaries.
 - `:weft-bluetooth`: BLE central scanning and GATT communication on Android and iOS; apps own permission prompts, disclosure, and background execution policy. Android consumers initialize the application context with `initializeWeftBluetooth(context)` before scanning. See `docs/architecture/bluetooth.md`.
-- `:weft-gradle-plugin`: `verifyWeftPlugins` (offline plugin, credential literal, and client-secret check, part of `check`), `verifyWeftDependencies` (declared-dependency allowlist, opt-in for `check`), and `verifyWeftHealth` (aggregated credentialed probes, run on request).
-- `:weft-bom`: metadata-only Java Platform that publishes version constraints for `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-login`, `:weft-push`, and `:weft-bluetooth`.
+- `:weft-gradle-plugin`: published as plugin id `run.thespot.weft.verify` in the coordinated release, but excluded from the KMP library BOM; `verifyWeftPlugins` (offline plugin, credential literal, and client-secret check, part of `check`), `verifyWeftDependencies` (declared-dependency allowlist, opt-in for `check`), and `verifyWeftHealth` (aggregated credentialed probes, run on request).
+- `:weft-bom`: metadata-only Java Platform that publishes version constraints for `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, and `:weft-live` while its release gate is enabled.
 - The KMP modules share build conventions. Keep the BOM as version metadata; do not add library-to-library dependencies without a real public API need.

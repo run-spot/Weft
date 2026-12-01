@@ -8,6 +8,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import run.thespot.weft.gradle.analysis.DependencyWhitelist
 
 /**
@@ -17,6 +18,7 @@ import run.thespot.weft.gradle.analysis.DependencyWhitelist
  * coordinate, and approved libraries may bring any transitive dependency their API needs. Test
  * source sets are skipped because they do not ship with the app.
  */
+@DisableCachingByDefault(because = "The offline dependency scan only reports findings and produces no reusable outputs.")
 public abstract class WeftDependenciesVerifyTask : DefaultTask() {
     /** Declared dependencies as `configuration|group:name`, collected while the project is configured. */
     @get:Input

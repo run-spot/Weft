@@ -1,13 +1,15 @@
 # Maven Central Publishing
 
-This repository prepares a seven-library Kotlin Multiplatform Maven Central release set, one verified live-activity candidate, and one Java Platform BOM. The six original libraries and BOM were published in earlier releases; `weft-bluetooth` is newly added and has not yet been published. The tag-driven workflow below publishes later coordinated releases after module gates pass.
+The coordinated Maven Central release publishes seven core and provider Kotlin Multiplatform libraries, `:weft-live`, `:weft-gradle-plugin`, and `:weft-bom`. The live-activity release gate is enabled, so `weft-live` ships in the coordinated release and BOM. The tag-driven workflow below publishes the set after module gates pass.
 
 ## Build configuration
 
-- `build-logic` applies one KMP convention to each library and shared Maven publication metadata to all artifacts.
+- `build-logic` applies one KMP convention to each library and shared Maven publication metadata to all artifacts, including the Gradle plugin.
 - `GROUP` is `run.thespot.weft`; `VERSION_NAME` defaults to `0.1.0-SNAPSHOT`.
-- The default KMP leaves publish `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, and `weft-bluetooth`, with Android and iOS target publications. `:weft-map` and `:weft-sensor` are namespace parents; `:weft-map:kakaomap`, `:weft-map:navermap`, and `:weft-sensor:gps` own their capability artifacts. `:weft-live` is always verified but remains a candidate.
-- `:weft-bom` publishes `weft-bom`, a Maven BOM that constrains the default seven KMP artifacts to the same release version. It includes `weft-live` only when `weftLiveReleaseEnabled=true` is explicitly enabled.
+- The seven core and provider KMP leaves publish `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, and `weft-bluetooth`, with Android and iOS target publications. `:weft-map` and `:weft-sensor` are namespace parents; `:weft-map:kakaomap`, `:weft-map:navermap`, and `:weft-sensor:gps` own their capability artifacts. `:weft-live` is also verified and published in the coordinated release.
+- `:weft-bom` publishes `weft-bom`, a Maven BOM that constrains those seven leaves and `weft-live` to the same release version while `weftLiveReleaseEnabled=true`.
+- The Gradle plugin implementation is `run.thespot.weft:weft-gradle-plugin:<version>`. Its plugin marker is `run.thespot.weft.verify:run.thespot.weft.verify.gradle.plugin:<version>` and advertises plugin id `run.thespot.weft.verify`.
+- The Gradle plugin is not a BOM constraint. Gradle resolves it through `pluginManagement` or the buildscript classpath; the BOM aligns application library dependencies.
 - The Naver leaf resolves `com.naver.maps:map-sdk:3.24.1` from `https://repository.map.naver.com/archive/maven`; its iOS SwiftPM dependency is `NMapsMap` 3.24.1 and its KMP framework is dynamic.
 - POM metadata includes the Apache-2.0 license, Weft maintainer identity, and GitHub SCM coordinates.
 - `publishToMavenCentral(automaticRelease = true)` releases each validated deployment to Maven Central without a manual Publish step in Central Portal. The release workflow below is the only intended caller of the coordinated publication task.
@@ -34,8 +36,10 @@ The checked-in developer email is a reserved `.invalid` address for local POM va
 ./gradlew :weft-bluetooth:checkPomFileForKotlinMultiplatformPublication
 ./gradlew verifyKakaoMapPublication
 ./gradlew verifyNaverMapPublication
+./gradlew verifyWeftGradlePluginPublication
 ./gradlew :weft-map:kakaomap:publishToMavenLocal
 ./gradlew :weft-map:navermap:publishToMavenLocal
+./gradlew :weft-gradle-plugin:publishToMavenLocal
 ./gradlew :weft-bom:generatePomFileForMavenPublication
 ./gradlew :weft-bom:publishToMavenLocal
 ~~~
@@ -82,15 +86,14 @@ dependencies {
 
 ## Release workflow
 
-The libraries and BOM share a version and are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.1.1` or `weft-v0.1.1`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
+The libraries, Gradle plugin, and BOM share a version and are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.1.1` or `weft-v0.1.1`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-live`, `:weft-gradle-plugin`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
 
 The release is blocked until all selected libraries have completed their module milestones, the namespace is verified, all coordinates and POMs are reviewed, and a consumer build passes. Maven Central components are immutable after publication, so a version can be published only once and a failed release needs a new tag.
 
-The root `verify` task always checks `:weft-live` and its four target POMs. With the default
-`weftLiveReleaseEnabled=false`, the BOM and coordinated publish task omit it, and any direct live
-publication task fails during task-graph validation. Set the property to `true` only after the
-versioned remote SwiftPM source, external app/widget consumer, and Apple CI gates pass; the publish
-workflow forwards the checked-in property explicitly.
+The root `verify` task always checks `:weft-live` and its four target POMs. The checked-in
+`weftLiveReleaseEnabled=true` property includes it in the BOM and coordinated release, and the
+publish workflow forwards that property explicitly. Direct live publication remains guarded by the
+same property during task-graph validation.
 
 ## Required GitHub Actions configuration
 
