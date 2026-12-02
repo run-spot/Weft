@@ -289,7 +289,12 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
 
                 '\n' -> if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
                     val next = skipBlanks(index + 1)
-                    if (startsNewDeclaration(next) || (hasExpressionToken && startsSiblingCall(next))) return index
+                    if (
+                        startsNewDeclaration(next) ||
+                        (hasExpressionToken && startsSiblingStatement(next, start, index))
+                    ) {
+                        return index
+                    }
                 }
             }
             if (!clean[index].isWhitespace()) hasExpressionToken = true
@@ -298,11 +303,40 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         return clean.length
     }
 
-    /** An unqualified call at the start of a new line is a sibling statement, not a body continuation. */
-    private fun startsSiblingCall(from: Int): Boolean {
+    /**
+     * Detects statements that can follow an expression-bodied local function in its enclosing block.
+     * Continuation operators and an unfinished multiline `if` condition remain part of the expression.
+     */
+    private fun startsSiblingStatement(from: Int, expressionStart: Int, lineEnd: Int): Boolean {
         if (from >= clean.length) return false
-        val match = callRegex.find(clean, from)?.takeIf { it.range.first == from } ?: return false
-        return match.groupValues[1] !in nonCallKeywords
+        if (isPendingIfCondition(expressionStart, lineEnd)) return false
+
+        val word = identifierRegex.find(clean, from)?.takeIf { it.range.first == from }?.value
+        if (word in siblingStatementKeywords) return true
+
+        val call = callRegex.find(clean, from)?.takeIf { it.range.first == from }
+        if (call != null && call.groupValues[1] !in nonCallKeywords) {
+            return !lineContinuesExpression(lineEnd)
+        }
+
+        val assignment = assignmentStartRegex.find(clean, from)?.takeIf { it.range.first == from }
+        return assignment != null && !lineContinuesExpression(lineEnd)
+    }
+
+    private fun isPendingIfCondition(expressionStart: Int, lineEnd: Int): Boolean {
+        val first = skipBlanks(expressionStart)
+        val ifWord = identifierRegex.find(clean, first)?.takeIf { it.range.first == first } ?: return false
+        if (ifWord.value != "if") return false
+        val open = clean.indexOf('(', ifWord.range.last + 1).takeIf { it in (ifWord.range.last + 1) until lineEnd }
+            ?: return false
+        val close = SourceText.findMatching(clean, open, '(', ')') ?: return true
+        return skipBlanks(close + 1) >= lineEnd
+    }
+
+    private fun lineContinuesExpression(lineEnd: Int): Boolean {
+        var index = lineEnd - 1
+        while (index >= 0 && clean[index].isWhitespace()) index--
+        return clean.getOrNull(index) in expressionContinuationCharacters
     }
 
     private fun findMatchingAngleBackward(value: String, closeIndex: Int): Int? {
@@ -844,6 +878,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val functionKeywordRegex = Regex("""\bfun\b""")
         val identifierRegex = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
         val callRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\(""")
+        val assignmentStartRegex = Regex("""([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=|>)""")
         val suppressionReasonRegex = Regex("""[ \t]*//[ \t]*WEFT_MISSING_COMPOSE_PREVIEW:[ \t]*(.*?)[ \t]*$""")
         val companionObjectRegex = Regex("""\bcompanion\s+object(?:\s+([A-Za-z_][A-Za-z0-9_]*))?""")
         val anonymousObjectRegex = Regex("""\bobject\s*(?=[:{])""")
@@ -853,6 +888,8 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             "suspend", "const", "data", "sealed", "annotation", "enum", "inner", "value", "companion",
         )
         val nonCallKeywords = setOf("if", "for", "while", "when", "catch", "synchronized")
+        val siblingStatementKeywords = setOf("return", "throw", "if", "when", "try", "for", "while", "do", "break", "continue", "synchronized")
+        val expressionContinuationCharacters = setOf('.', '?', '+', '-', '*', '/', '%', '&', '|', '=', '<', '>', ',', ':')
         val installRegex = Regex("""\binstall\s*\(""")
         val lookupRegex = Regex("""\.\s*get\s*<""")
         val healthCheckRegex = Regex("""\bWeftHealthCheck\s*\(""")
