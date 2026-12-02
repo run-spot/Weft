@@ -8,6 +8,17 @@ services, and reads, writes, or subscribes to characteristics. Android uses the 
 platform APIs and Apple uses Core Bluetooth. Bluetooth Classic and local peripheral advertising
 are outside this module's initial scope.
 
+## Entry points
+
+- `Bluetooth.kt` exposes scanning and GATT operations, and `BluetoothPlatform` is the native boundary.
+- `BluetoothPlatform.android.kt` and `BluetoothPlatform.ios.kt` implement the BLE central behavior against the platform APIs.
+- `koin/` registers the contribution that installs `Bluetooth`.
+
+## Dependencies
+
+- Depends on: `:weft-core` and Kotlin coroutines; the platform BLE APIs live in their own source sets.
+- Depended on by: apps that talk to a BLE peripheral.
+
 ## Milestones
 
 - **M0 — Build and publication skeleton:** added to KMP conventions and Maven coordinates; local

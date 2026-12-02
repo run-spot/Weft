@@ -12,7 +12,7 @@ Help create and maintain Kotlin Multiplatform and Compose Multiplatform apps usi
 - For architecture-only work, return the chosen profile, module ownership, dependencies, unresolved product decisions, and compatibility questions without changing files.
 - For scaffold-only work, use the Weft CLI when it is available and state clearly that its current output is structural.
 - When asked to build a working app, continue beyond a structural scaffold: implement the Gradle and Xcode setup, app flows, and required libraries, then validate the requested Android and iOS behavior.
-- For review, inspect the project against the required stack and the nearest `AGENTS.md` before reporting gaps.
+- For review, inspect the project against the required stack and the nearest `AGENTS.md` before reporting gaps. Every module keeps its own hierarchical AGENTS.md landmark; a missing or placeholder module document is a blocking gap that `verifyWeftAgents` reports.
 
 ## Make the architecture decision
 
@@ -29,6 +29,7 @@ Use the module ownership and library baseline in [the required stack reference](
 - Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (androidx.compose.material*, org.jetbrains.compose.material*) directly is a policy violation. Use Montage theme, tokens, and components; add missing components to Montage or Weft through a policy change, never an app workaround.
 - Use a Gradle multi-project build, a central `gradle/libs.versions.toml`, an included `build-logic`, and a `weft.*` convention plugin for every Gradle project module.
 - Keep product dependencies declared in the module that uses them. App conventions enable the Weft dependency verifier by default. Do not add an unapproved one-off dependency or silently replace a required library.
+- Give every module a hierarchical AGENTS.md landmark: the project root maps the modules, and each module directory keeps a short `AGENTS.md` naming the module and stating its role, entry points and public API, dependencies and hierarchy, module rules, and verification commands. `verifyWeftAgents` fails the build when a module document is missing or a placeholder.
 - Keep Android framework types out of `commonMain`. Keep app startup, UI, and business behavior in Kotlin; use Swift only for a thin Xcode bootstrap, widgets/extensions, or an approved SDK façade.
 
 Select versions as one compatibility tuple from current official Kotlin, Gradle, AGP, Compose Multiplatform, KSP, Ktorfit, Koin, Montage, and Xcode documentation. Record the source and review date. Treat a tuple as supported only after Android and iOS CI verifies it; when an incompatibility blocks progress, report it and choose a compatible tuple instead of swapping libraries without agreement.

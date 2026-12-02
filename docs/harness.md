@@ -7,9 +7,25 @@ The Weft harness converts a selected architecture profile into a reviewable proj
 - profiles: list available profiles and descriptions.
 - plan: print a profile's modules and intent without writing files.
 - scaffold: create WEFT.md, a project README, module READMEs, and empty module/source-set directories.
-- verify: validate profile JSON, required docs, skill frontmatter, Markdown links, generated module layouts, the strict application dependency policy, and generated BOM coordinates/constraints.
+- verify: validate profile JSON, required docs, skill frontmatter, Markdown links, module `AGENTS.md` landmarks, generated module layouts, the strict application dependency policy, and generated BOM coordinates/constraints.
 
 The scaffold records the selected backend, `module_layout: top-level-core-feature`, `auth_flow: oauth2-authorization-code-pkce`, `app_stack: weft-standard`, `dependency_policy: required-stack-and-strict-allowlist`, `gradle_structure: multi-project-with-build-logic`, and `ios_implementation: kotlin-first` in WEFT.md. A client-only scaffold records `backend: none` and contains no server or Supabase module. Every profile requires Ktor Client, Ktorfit, Kotlin Serialization, Koin Annotations, Montage, a multi-project layout, and an included `build-logic` build. Every Gradle project applies a `weft.*` convention plugin. The supported backend paths are Spring Boot, Supabase, and client-only; client-only means no Weft-operated backend is generated. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks the required module ownership, convention build, stack coordinates, direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. It enforces the top-level `core/<capability>` and `feature/<capability>` namespaces and rejects a `shared/` wrapper directory. Montage KMP is the only Compose UI/design-system library an app module may declare; declaring Compose Material (`androidx.compose.material*`, `org.jetbrains.compose.material*`) directly is a policy violation, and a module declaring Compose UI foundations must also declare Montage. Both `verifyWeftDependencies` and `python3 scripts/weft.py verify` enforce these rules. Skills are also checked for backend-choice, PKCE, the required stack, and Kotlin-first Apple-platform rules. This version still does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
+
+## Module AGENTS.md landmarks
+
+Every module keeps a hierarchical `AGENTS.md` landmark, and both `python3 scripts/weft.py verify` and
+`:weft-gradle-plugin`'s `verifyWeftAgents` enforce it. The scaffold writes a project-root `AGENTS.md`
+that maps the modules and one `AGENTS.md` inside every generated module directory, linked to the root
+map. Each module document names the module in its `# ` title and covers its role, entry points and
+public API, dependencies and hierarchy, module rules, and verification commands. Heading keywords
+are matched, not exact headings, and a working relative link to the parent `AGENTS.md` satisfies the
+hierarchy section, so a document can stay short. A missing document, a title that does not name the
+module, fewer than 200 characters of description outside headings and code, a dead `AGENTS.md` link,
+or a missing section fails the build with the module path and that reason. The rule exists to save
+context: an agent reads one module's map instead of the whole repository. In this repository the
+module directories come from `settings.gradle.kts`, so a new Gradle module needs its landmark in the
+same change; a generated or vendored consumer module can disable the rule with
+`weft { requireModuleAgents = false }`. `WEFT.md` records `module_agents: hierarchical-per-module`.
 
 ## Compose preview policy
 

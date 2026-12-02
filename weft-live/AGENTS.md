@@ -8,6 +8,22 @@ coordinated release and BOM through the enabled `weftLiveReleaseEnabled` gate. T
 façade still needs a versioned remote SwiftPM source and a separate external consumer to validate
 the Apple linkage path.
 
+## Entry points
+
+- `WeftLive.kt` exposes the lifecycle API and `LiveActivity.kt` holds the activity models and rules.
+- `LiveActivityPlatform` is the injected platform boundary, implemented by `AndroidLiveActivityPlatform` and `AppleLiveActivityPlatform`.
+- `koin/` registers the contribution that installs `WeftLive`.
+
+## Dependencies
+
+- Depends on: `:weft-core` for the plugin contract and, on iOS, the checked-in local `WeftLiveKit` SwiftPM façade.
+- Depended on by: apps that show user-visible progress; no other library leaf depends on it.
+
+## Rules
+
+- Keep the module inside its release gate: do not publish it until a versioned remote SwiftPM source and a separate consumer validate the Apple linkage path.
+- Keep Android, UIKit, ActivityKit, WidgetKit, and `Context` types out of `commonMain`.
+
 ## Platform boundaries
 
 - `commonMain` contains only validated activity models, lifecycle rules, and the injected

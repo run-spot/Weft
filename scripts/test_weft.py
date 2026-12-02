@@ -198,6 +198,120 @@ class RequiredAppStackTests(unittest.TestCase):
             )
 
 
+class ModuleLandmarkTests(unittest.TestCase):
+    def _write(self, root: Path, relative: str, text: str) -> Path:
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def _document(self, section_titles: tuple[str, ...] = ("Role", "Entry points", "Dependencies", "Rules", "Verification")) -> str:
+        body = "This module owns the shared HTTP contracts every feature calls and nothing about UI. " \
+            "It exists so the app has one request boundary, one retry policy, and one place to read for " \
+            "platform HTTP engines on Android and iOS, and it stays small on purpose. "
+        lines = ["# `:core:network` Library", "", body, ""]
+        for title in section_titles:
+            lines.extend([f"## {title}", "", "Recorded detail for this module.", ""])
+        return "\n".join(lines)
+
+    def test_complete_module_document_passes(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "core" / "network"
+            self._write(root, "AGENTS.md", self._document())
+            self.assertEqual(weft.check_module_landmark(root, [":core:network", "core/network", "network"]), [])
+
+    def test_missing_document_is_reported(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "feature" / "home"
+            root.mkdir(parents=True)
+            errors = weft.check_module_landmark(root, ["feature/home"], relative="feature/home")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("feature/home/AGENTS.md does not exist", errors[0])
+
+    def test_placeholder_document_is_rejected(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "core" / "network"
+            self._write(root, "AGENTS.md", "# `:core:network`\n\n## Role\n\nTODO\n")
+            errors = weft.check_module_landmark(root, [":core:network"])
+            joined = "\n".join(errors)
+            self.assertIn("placeholder", joined)
+            self.assertIn("entry points or public API", joined)
+            self.assertIn("verification commands", joined)
+
+    def test_title_must_name_the_module(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "core" / "network"
+            self._write(root, "AGENTS.md", self._document().replace("# `:core:network` Library", "# Shared helpers"))
+            errors = weft.check_module_landmark(root, [":core:network", "core/network", "network"])
+            self.assertTrue(any("does not name this module" in error for error in errors), errors)
+
+    def test_working_parent_link_replaces_the_hierarchy_section(self) -> None:
+        with TemporaryDirectory() as directory:
+            project = Path(directory)
+            self._write(project, "core/AGENTS.md", "# Core namespace map\n")
+            module = project / "core" / "network"
+            document = self._document(("Role", "Entry points", "Rules", "Verification"))
+            document = document.replace(
+                "Recorded detail for this module.", "Read the project map in [../AGENTS.md](../AGENTS.md) first.", 1
+            )
+            self._write(module, "AGENTS.md", document)
+            self.assertEqual(weft.check_module_landmark(module, [":core:network", "network"]), [])
+
+    def test_dead_parent_link_is_reported(self) -> None:
+        with TemporaryDirectory() as directory:
+            module = Path(directory) / "core" / "network"
+            document = self._document(("Role", "Entry points", "Rules", "Verification"))
+            document = document.replace(
+                "Recorded detail for this module.", "Read the project map in [../AGENTS.md](../AGENTS.md) first.", 1
+            )
+            self._write(module, "AGENTS.md", document)
+            errors = weft.check_module_landmark(module, [":core:network", "network"])
+            self.assertTrue(any("do not resolve" in error for error in errors), errors)
+
+    def test_repository_modules_declare_landmarks(self) -> None:
+        self.assertEqual(weft.verify_repository_module_agents(), [])
+
+    def test_settings_includes_resolve_to_module_directories(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("weft-core", "weft-map/kakaomap", "build-logic"):
+                (root / name).mkdir(parents=True)
+            (root / "settings.gradle.kts").write_text(
+                'include(":weft-core")\ninclude(":weft-map:kakaomap")\nincludeBuild("build-logic")\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                weft.registered_module_directories(root),
+                ["weft-core", "weft-map/kakaomap", "build-logic"],
+            )
+
+    def test_scaffold_writes_a_landmark_for_every_module(self) -> None:
+        profiles = weft.load_profiles()
+        profile = profiles["cmp-client-only"]
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profile, "sample-app", project)
+            self.assertTrue((project / "AGENTS.md").is_file())
+            root_map = (project / "AGENTS.md").read_text(encoding="utf-8")
+            for module in profile["modules"]:
+                module_document = project / module["path"] / "AGENTS.md"
+                self.assertTrue(module_document.is_file(), module["path"])
+                self.assertIn(f"`{module['path']}`", root_map)
+                self.assertIn("AGENTS.md", module_document.read_text(encoding="utf-8"))
+            self.assertEqual(weft.verify_project(project, profiles), [])
+
+    def test_verify_project_rejects_a_module_without_a_landmark(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            (project / "feature" / "home" / "AGENTS.md").unlink()
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("feature/home/AGENTS.md does not exist" in error for error in errors), errors
+            )
+
+
 class CodexPluginTests(unittest.TestCase):
     def test_portable_plugin_and_local_marketplace_are_consistent(self) -> None:
         self.assertEqual(weft.verify_codex_plugin(), [])

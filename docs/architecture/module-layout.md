@@ -119,6 +119,21 @@ serverApp ─────> JVM-compatible client contracts (when selected)
 
 UI modules consume feature and client contracts instead of calling platform SDKs directly. Platform implementations sit behind public common contracts. App targets use only the [approved dependency allowlist](dependency-policy.md).
 
+## Module AGENTS.md landmarks
+
+Every module keeps a small `AGENTS.md` of its own, under a project-root `AGENTS.md` that maps all
+modules. The root document answers "which module owns this?" and the module document answers "what is
+this module, where do I start, and what may I touch?" A module document names the module in its `# `
+title and states its role, entry points and public API, dependencies and hierarchy (a working link to
+the parent `AGENTS.md` counts), module rules, and verification commands. Keep it short: its purpose is
+to let an agent load one module's map instead of the whole repository, which keeps context and tokens
+on the work.
+
+A new module is added together with its landmark. `verifyWeftAgents` (part of `check`) fails a build
+whose module document is missing, does not name the module, is a placeholder, points at a missing
+`AGENTS.md`, or lacks a section; `python3 scripts/weft.py verify` applies the same rule to this
+repository and to generated projects.
+
 ## When to create a module
 
 Create a module when at least one of these is true:

@@ -104,6 +104,18 @@ public abstract class WeftExtension @Inject constructor(project: Project) {
     public val requireMontageForComposeUi: Property<Boolean> =
         objects.property(Boolean::class.java).convention(true)
 
+    /**
+     * Whether this module must keep a hierarchical `AGENTS.md` landmark.
+     *
+     * `verifyWeftAgents` runs inside `check` and fails when the module document is missing, does
+     * not name the module, is a placeholder, or lacks a landmark section. Each module keeps its own
+     * map so an agent reads that file instead of the whole repository, which keeps its context and
+     * tokens on the work. Disable only for a generated or vendored Gradle module that cannot carry
+     * an agent document of its own.
+     */
+    public val requireModuleAgents: Property<Boolean> =
+        objects.property(Boolean::class.java).convention(true)
+
     /** Timeout applied to each health check request. */
     public val healthCheckTimeoutSeconds: Property<Int> =
         objects.property(Int::class.java).convention(15)

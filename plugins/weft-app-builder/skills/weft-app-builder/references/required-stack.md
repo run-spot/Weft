@@ -21,6 +21,7 @@ Do not use the deprecated Koin KSP processor. Ktorfit uses KSP; Koin uses its Co
 - Client modules map directly to `:core:<capability>` and `:feature:<capability>` projects. Do not add a `shared/` wrapper directory.
 - Declare each product dependency in the module that uses it. Convention plugins standardize build configuration and must not hide app dependencies from Weft verification.
 - Every Gradle project module applies a `weft.*` convention plugin. The included `build-logic` owns Ktorfit/KSP, Koin Compiler Plugin, Kotlin/KMP, Compose, test, and Android conventions.
+- Every module keeps a hierarchical AGENTS.md landmark: the project root `AGENTS.md` maps the modules, and each module directory keeps a short `AGENTS.md` that names the module and states its role, entry points and public API, dependencies and hierarchy, module rules, and verification commands. A module landmark links to the root map, so an agent reads only the module it is changing. `verifyWeftAgents` fails a build whose module document is missing, misnamed, or a placeholder.
 - Keep Weft capability registration in `:weft-core`'s `WeftConfig`. App Koin definitions aggregate capability `WeftContribution` values; the core library stays Koin-free.
 
 ## Project boundary

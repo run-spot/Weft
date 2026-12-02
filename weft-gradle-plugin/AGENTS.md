@@ -16,6 +16,7 @@ It registers three tasks and the `weft { }` extension:
 | Task | Network | Wired into `check` | Purpose |
 | --- | --- | --- | --- |
 | `verifyWeftPlugins` | no | yes | Every required `.get<T>()` has an installed plugin or configured `installedTypes` entry, every credential literal in an `install(...)` block is real, every concrete composable has preview coverage, and no secret or privileged credential ships in client code |
+| `verifyWeftAgents` | no | yes | Every Weft-managed module keeps a hierarchical `AGENTS.md` landmark with the sections an agent needs |
 | `verifyWeftDependencies` | no | only with `weft { enforceDependencyWhitelist = true }` | Every declared dependency is on the Weft allowlist |
 | `verifyWeftHealth` | yes | no | Every configured and module-declared health check answers correctly |
 
@@ -23,6 +24,12 @@ The split is deliberate: `check` must pass in an offline sandbox and on every pu
 credential probe needs the provider. A release job or a developer runs `./gradlew verifyWeftHealth`.
 The generic plugin keeps dependency verification opt-in so an existing build keeps its current
 dependency set until it adopts the policy. Weft app convention plugins enable the check by default.
+
+## Entry points
+
+- `WeftGradlePlugin` registers the `weft { }` extension and the `verifyWeftPlugins`, `verifyWeftAgents`, `verifyWeftDependencies`, and `verifyWeftHealth` tasks.
+- `WeftPluginsVerifyTask`, `WeftAgentsVerifyTask`, `WeftDependenciesVerifyTask`, and `WeftHealthCheckTask` each hold one check, and `analysis/` holds the Gradle-free scanners they call.
+- An app applies the plugin by id `run.thespot.weft.verify`.
 
 ## `verifyWeftPlugins`
 
@@ -99,6 +106,47 @@ leak one by accident.
 `verifyWeftHealth` masks too: a provider that echoes the key it was sent in an error body, and a URL
 that carries one as a query parameter, are redacted before the report is printed.
 
+## `verifyWeftAgents`
+
+Each Weft-managed module keeps a hierarchical `AGENTS.md` at its directory root. The project root
+`AGENTS.md` maps every module, and a module document names its module and answers, in order, what an
+agent needs before reading code:
+
+- **Role** — what this module owns and what belongs elsewhere.
+- **Entry points and public API** — the files and types to read first, and what the module exposes.
+- **Dependencies and hierarchy** — what the module depends on and what depends on it. A working
+  relative link to the parent `AGENTS.md` (`../AGENTS.md`, `../../AGENTS.md`) satisfies this section
+  on its own, which is what keeps the documents a chain rather than a set.
+- **Rules** — the constraints that hold inside this module.
+- **Verification** — the commands that prove this module.
+
+The point is cost: an agent loads one module's map instead of the whole repository, so its context
+and tokens go into the work instead of orientation.
+
+The check is structural and forgiving about wording. A heading at any level satisfies a section when
+it contains one of the section's keywords (`role`/`purpose`, `entry`/`api`/`structure`/`source`,
+`depend`/`parent`/`child`/`leaves`, `rule`/`constraint`/`invariant`, `verif`/`check`/`test`), so
+`## Milestones` does not cost anything and `## Platform boundaries` counts where it applies. It
+fails a module when:
+
+- the document is missing;
+- the first line is not a `# ...` title naming the module (in any of the forms `:core:network`,
+  `core/network`, or `network`);
+- the document describes the module in fewer than 200 characters outside headings and code, which
+  rejects a stub that only repeats the module name (`TODO` and `TBD` lines do not count);
+- a relative `AGENTS.md` link does not resolve to a file;
+- a section is missing.
+
+The failure names the module, every missing part, and the contract. `verifyWeftAgents` is offline
+and inside `check`, so it cannot be skipped by a merge. A generated or vendored Gradle module that
+cannot carry its own document disables the rule explicitly:
+
+~~~kotlin
+weft {
+    requireModuleAgents = false
+}
+~~~
+
 ## `verifyWeftDependencies`
 
 The task enforces the direct-dependency allowlist from `harness/dependency-policy.json`. It reads the
@@ -149,6 +197,9 @@ plugin only collects and runs them.
 
 - Keep `verifyWeftPlugins` offline and deterministic: no network, no provider SDK, no Gradle worker
   that needs a device. `check` depends on it.
+- Keep `verifyWeftAgents` structural and cheap: it reads one file in the project directory, never
+  walks the repository, and never rewrites the document. Its message has to be fixable by the agent
+  that hit it.
 - Keep `verifyWeftHealth` out of `check`; it reaches the network and needs real credentials.
 - Never put a detected secret, a header value, or a token from a response into a message. Report the
   category and `file:line`, and mask anything else that is printed.

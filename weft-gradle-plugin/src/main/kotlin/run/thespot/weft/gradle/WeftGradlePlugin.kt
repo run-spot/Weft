@@ -2,6 +2,7 @@ package run.thespot.weft.gradle
 
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import run.thespot.weft.gradle.analysis.ModuleLandmark
 
 /**
  * Registers Weft's verification tasks and its `weft { }` extension.
@@ -20,10 +21,14 @@ import org.gradle.api.Project
  *   build declare, and fails when a credential is blank, rejected, or the endpoint is unreachable.
  * - `verifyWeftDependencies` checks the declared library allowlist and joins `check` once a build
  *   sets `weft { enforceDependencyWhitelist = true }`.
+ * - `verifyWeftAgents` checks that the module keeps a hierarchical `AGENTS.md` landmark and runs
+ *   with `check` unless the module opts out with `weft { requireModuleAgents = false }`.
  */
 public class WeftGradlePlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("weft", WeftExtension::class.java)
+        val moduleDirectory = moduleDirectory(project)
+        val moduleNames = moduleNames(project, moduleDirectory)
 
         val scannedSources = project.files(extension.sourceDirectories).asFileTree
             .matching { tree ->
@@ -46,6 +51,25 @@ public class WeftGradlePlugin : Plugin<Project> {
 
         project.tasks.matching { it.name == "check" }.configureEach { checkTask ->
             checkTask.dependsOn(verifyPlugins)
+        }
+
+        val verifyAgents = project.tasks.register("verifyWeftAgents", WeftAgentsVerifyTask::class.java) { task ->
+            task.group = "verification"
+            task.description =
+                "Checks that this module keeps a hierarchical AGENTS.md landmark that names the module " +
+                    "and maps its role, entry points, dependencies, rules, and verification."
+            val agentDoc = project.layout.projectDirectory.file(ModuleLandmark.FILE_NAME)
+            if (agentDoc.asFile.isFile) {
+                task.agentDoc.set(agentDoc)
+            }
+            task.modulePath.set(project.path)
+            task.moduleDirectory.set(moduleDirectory)
+            task.moduleNames.set(moduleNames)
+            task.required.set(extension.requireModuleAgents)
+        }
+
+        project.tasks.matching { it.name == "check" }.configureEach { checkTask ->
+            checkTask.dependsOn(verifyAgents)
         }
 
         project.tasks.register("verifyWeftDependencies", WeftDependenciesVerifyTask::class.java) { task ->
@@ -85,4 +109,22 @@ public class WeftGradlePlugin : Plugin<Project> {
             }
         }
     }
+
+    /** Module directory relative to the build root, empty for the root project. */
+    private fun moduleDirectory(project: Project): String {
+        if (project.path == ":") return ""
+        val root = project.rootProject.projectDir
+        return runCatching { project.projectDir.relativeTo(root).invariantSeparatorsPath }
+            .getOrDefault(project.name)
+    }
+
+    /** Spellings the module landmark title may use for this module. */
+    private fun moduleNames(project: Project, moduleDirectory: String): List<String> =
+        listOf(
+            project.path,
+            project.path.removePrefix(":").replace(':', '/'),
+            project.name,
+            moduleDirectory,
+            project.projectDir.name,
+        ).filter { it.isNotBlank() }.distinct()
 }
