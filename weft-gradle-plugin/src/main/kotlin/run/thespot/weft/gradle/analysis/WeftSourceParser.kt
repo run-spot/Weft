@@ -65,7 +65,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             val keywordEnd = match.range.last + 1
             val parametersOpen = findFunctionParametersOpen(keywordEnd) ?: continue
             val header = clean.substring(keywordEnd, parametersOpen)
-            val (name, nameOffsetInHeader) = parseFunctionName(header) ?: continue
+            val name = parseFunctionName(header)?.first ?: continue
             val parametersClose = SourceText.findMatching(clean, parametersOpen, '(', ')') ?: continue
             val body = findFunctionBody(parametersClose + 1) ?: FunctionBody.none
             val prefix = parseFunctionPrefix(match.range.first)
@@ -73,11 +73,14 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
                 .filter { match.range.first > it.bodyOpen && match.range.first < it.bodyClose }
                 .sortedBy { it.bodyOpen }
                 .map { it.name }
-            val nameOffset = keywordEnd + nameOffsetInHeader
-
             drafts += FunctionDraft(
                 name = name,
-                nameOffset = nameOffset,
+                declarationStart = match.range.first,
+                declarationEnd = when {
+                    !body.hasBody -> parametersClose + 1
+                    body.isBlock -> body.end + 1
+                    else -> body.end
+                },
                 location = file.locationAt(match.range.first),
                 packageName = packageName,
                 ownerPath = owners,
@@ -96,10 +99,14 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             )
         }
 
-        val declarationNameOffsets = drafts.mapTo(hashSetOf()) { it.nameOffset }
         return drafts.map { draft ->
             val calls = if (draft.body.hasBody) {
-                parseCalls(draft.body.start, draft.body.end, declarationNameOffsets)
+                val nestedDeclarationRanges = drafts
+                    .asSequence()
+                    .filter { it.declarationStart >= draft.body.start && it.declarationStart < draft.body.end }
+                    .map { it.declarationStart until it.declarationEnd }
+                    .toList()
+                parseCalls(draft.body.start, draft.body.end, nestedDeclarationRanges)
             } else {
                 emptyList()
             }
@@ -116,12 +123,34 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         }
     }
 
-    private fun parseOwnerRanges(): List<OwnerRange> = declarationRegex.findAll(clean).mapNotNull { match ->
-        val name = match.groupValues[2]
-        val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: return@mapNotNull null
-        val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: return@mapNotNull null
-        OwnerRange(name = name, bodyOpen = bodyOpen, bodyClose = bodyClose)
-    }.toList()
+    private fun parseOwnerRanges(): List<OwnerRange> {
+        val owners = mutableListOf<OwnerRange>()
+        for (match in declarationRegex.findAll(clean)) {
+            val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
+            val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
+            owners += OwnerRange(name = match.groupValues[2], bodyOpen = bodyOpen, bodyClose = bodyClose)
+        }
+
+        val companionMatches = companionObjectRegex.findAll(clean).toList()
+        for (match in companionMatches) {
+            val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
+            val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
+            val name = match.groupValues[1].ifBlank { "Companion" }
+            owners += OwnerRange(name = name, bodyOpen = bodyOpen, bodyClose = bodyClose)
+        }
+
+        val companionOffsets = companionMatches.mapTo(hashSetOf()) { match ->
+            clean.indexOf("object", match.range.first)
+        }
+        for (match in anonymousObjectRegex.findAll(clean)) {
+            if (match.range.first in companionOffsets) continue
+            val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
+            val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
+            owners += OwnerRange(name = "<anonymous object>", bodyOpen = bodyOpen, bodyClose = bodyClose)
+        }
+
+        return owners
+    }
 
     private fun findOwnerBodyOpen(start: Int): Int? {
         var angleDepth = 0
@@ -212,7 +241,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
                 ']' -> bracketDepth = (bracketDepth - 1).coerceAtLeast(0)
                 '{' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) {
                     val close = SourceText.findMatching(clean, index, '{', '}') ?: return null
-                    return FunctionBody(start = index + 1, end = close, hasBody = true)
+                    return FunctionBody(start = index + 1, end = close, hasBody = true, isBlock = true)
                 }
 
                 '=' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) {
@@ -221,6 +250,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
                         start = expressionStart,
                         end = findExpressionBodyEnd(expressionStart),
                         hasBody = true,
+                        isBlock = false,
                     )
                 }
 
@@ -236,26 +266,23 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
     }
 
     private fun findExpressionBodyEnd(start: Int): Int {
-        var angleDepth = 0
         var parenDepth = 0
         var bracketDepth = 0
         var braceDepth = 0
         var index = start
         while (index < clean.length) {
             when (clean[index]) {
-                '<' -> angleDepth++
-                '>' -> angleDepth = (angleDepth - 1).coerceAtLeast(0)
                 '(' -> parenDepth++
                 ')' -> parenDepth = (parenDepth - 1).coerceAtLeast(0)
                 '[' -> bracketDepth++
                 ']' -> bracketDepth = (bracketDepth - 1).coerceAtLeast(0)
                 '{' -> braceDepth++
                 '}' -> if (braceDepth > 0) braceDepth-- else return index
-                ';' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
+                ';' -> if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
                     return index
                 }
 
-                '\n' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
+                '\n' -> if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
                     val next = skipBlanks(index + 1)
                     if (startsNewDeclaration(next)) return index
                 }
@@ -374,14 +401,14 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         return match.groupValues[1].trim().isNotEmpty()
     }
 
-    private fun parseCalls(start: Int, end: Int, declarationNameOffsets: Set<Int>): List<FunctionCallSite> {
+    private fun parseCalls(start: Int, end: Int, nestedDeclarationRanges: List<IntRange>): List<FunctionCallSite> {
         if (start >= end) return emptyList()
         val region = clean.substring(start, end)
         return callRegex.findAll(region).mapNotNull { match ->
             val name = match.groupValues[1]
             if (name in nonCallKeywords) return@mapNotNull null
             val offset = start + match.range.first
-            if (offset in declarationNameOffsets) return@mapNotNull null
+            if (nestedDeclarationRanges.any { offset in it }) return@mapNotNull null
             val previous = previousNonWhitespaceCharacter(offset)
             if (previous == '@') return@mapNotNull null
             FunctionCallSite(
@@ -400,7 +427,8 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
 
     private data class FunctionDraft(
         val name: String,
-        val nameOffset: Int,
+        val declarationStart: Int,
+        val declarationEnd: Int,
         val location: SourceLocation,
         val packageName: String,
         val ownerPath: List<String>,
@@ -414,9 +442,10 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val start: Int,
         val end: Int,
         val hasBody: Boolean,
+        val isBlock: Boolean,
     ) {
         companion object {
-            val none = FunctionBody(start = 0, end = 0, hasBody = false)
+            val none = FunctionBody(start = 0, end = 0, hasBody = false, isBlock = false)
         }
     }
 
@@ -774,9 +803,13 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
      * break alone does not end the header.
      */
     private fun startsNewDeclaration(from: Int): Boolean {
-        val index = skipBlanks(from)
-        val rest = clean.substring(index)
-        return declarationStarters.any { rest.startsWith(it) }
+        var index = skipBlanks(from)
+        while (index < clean.length) {
+            val modifier = identifierRegex.find(clean, index)?.takeIf { it.range.first == index } ?: break
+            if (modifier.value !in functionModifiers) break
+            index = skipBlanks(modifier.range.last + 1)
+        }
+        return declarationStarters.any { clean.startsWith(it, index) }
     }
 
     private fun skipBlanks(start: Int): Int {
@@ -799,10 +832,12 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val identifierRegex = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
         val callRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\(""")
         val suppressionReasonRegex = Regex("""[ \t]*//[ \t]*WEFT_MISSING_COMPOSE_PREVIEW:[ \t]*(.*?)[ \t]*$""")
+        val companionObjectRegex = Regex("""\bcompanion\s+object(?:\s+([A-Za-z_][A-Za-z0-9_]*))?""")
+        val anonymousObjectRegex = Regex("""\bobject\s*(?=[:{])""")
         val functionModifiers = setOf(
             "public", "private", "protected", "internal", "expect", "actual", "final", "open",
             "abstract", "override", "lateinit", "tailrec", "operator", "infix", "inline", "external",
-            "suspend", "const", "data", "sealed", "annotation", "enum", "inner", "value", "suspend",
+            "suspend", "const", "data", "sealed", "annotation", "enum", "inner", "value", "companion",
         )
         val nonCallKeywords = setOf("if", "for", "while", "when", "catch", "synchronized")
         val installRegex = Regex("""\binstall\s*\(""")
