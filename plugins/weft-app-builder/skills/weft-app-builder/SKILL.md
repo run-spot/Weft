@@ -33,8 +33,17 @@ Use the module ownership and library baseline in [the required stack reference](
 
 Select versions as one compatibility tuple from current official Kotlin, Gradle, AGP, Compose Multiplatform, KSP, Ktorfit, Koin, Montage, and Xcode documentation. Record the source and review date. Treat a tuple as supported only after Android and iOS CI verifies it; when an incompatibility blocks progress, report it and choose a compatible tuple instead of swapping libraries without agreement.
 
+## Preview every UI composable
+
+Preview every UI composable as part of the definition of done. `verifyWeftPlugins` scans the project offline and fails when a concrete `@Composable` has no preview coverage.
+
+- Add a `@Preview @Composable` function beside the composable, or in a `*Preview.kt` file in the same scanned source set, and call the target directly. A parameterized screen or component gets a wrapper that supplies deterministic fake state, fake Weft capabilities, and sample data; preview code never calls the network, reads production credentials, or depends on the current time or device state.
+- Use the canonical annotation imports `androidx.compose.runtime.Composable` and `androidx.compose.ui.tooling.preview.Preview` (or the Compose Multiplatform `org.jetbrains.compose.ui.tooling.preview.Preview`). The scanner understands those identities, direct import aliases of them, and source `typealias` chains that resolve to them; an external library typealias is outside its guarantee, so write the canonical import.
+- Put shared previews in `commonMain`. When the Compose tooling requires Android classes, keep that preview in `androidMain` or the Android test source set and keep preview-only dependencies out of `iosMain`.
+- A composable that cannot render in a preview, such as a platform adapter or an SDK bridge, carries `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` on that function only, with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` on the line directly above it. A blank line or another comment in between invalidates the suppression, and a file-level or class-level suppression never applies.
+
 ## Validate the claim
 
-Follow the repository's validation instructions. For a complete app request, verify the Android and iOS builds, Ktorfit generation, Koin graph compilation, and visible Montage UI before calling the app build-ready. A structural scaffold, plan, or successful single-platform build is not evidence that the full app is ready. Separate verified behavior from unresolved external services, credentials, devices, and store-release steps.
+Follow the repository's validation instructions. For a complete app request, verify the Android and iOS builds, Ktorfit generation, Koin graph compilation, and visible Montage UI before calling the app build-ready. Run `./gradlew verifyWeftPlugins` (it also runs with `check`) and confirm it reports the preview count instead of missing previews. A structural scaffold, plan, or successful single-platform build is not evidence that the full app is ready. Separate verified behavior from unresolved external services, credentials, devices, and store-release steps.
 
 Do not publish artifacts, create remote repositories, change account settings, or provision production credentials unless the user explicitly requests that operation.

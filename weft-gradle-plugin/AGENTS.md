@@ -15,7 +15,7 @@ It registers three tasks and the `weft { }` extension:
 
 | Task | Network | Wired into `check` | Purpose |
 | --- | --- | --- | --- |
-| `verifyWeftPlugins` | no | yes | Every required `.get<T>()` has an installed plugin or configured `installedTypes` entry, every credential literal in an `install(...)` block is real, and no secret or privileged credential ships in client code |
+| `verifyWeftPlugins` | no | yes | Every required `.get<T>()` has an installed plugin or configured `installedTypes` entry, every credential literal in an `install(...)` block is real, every concrete composable has preview coverage, and no secret or privileged credential ships in client code |
 | `verifyWeftDependencies` | no | only with `weft { enforceDependencyWhitelist = true }` | Every declared dependency is on the Weft allowlist |
 | `verifyWeftHealth` | yes | no | Every configured and module-declared health check answers correctly |
 
@@ -38,6 +38,34 @@ and reports:
   string, or an obvious placeholder such as `TODO`, `CHANGE_ME`, `YOUR_...`, `example`, to a
   credential-like property (`key`, `token`, `secret`, `clientId`, `url`, `uri`, `endpoint`, ...).
   Values that are computed at runtime are skipped rather than guessed.
+- **Missing Compose preview**: a concrete function annotated with a recognized `@Composable`
+  identity lacks `@Preview` coverage. The failure names the composable and `file:line`, shows a
+  `@Preview @Composable` wrapper example, and states the function-only suppression contract.
+
+### Compose preview rule
+
+Every concrete `@Composable` is preview-required; the check deliberately fails closed because the
+structural scanner cannot tell whether a body renders UI. A target is covered when it carries
+`@Preview` itself (with `@Composable`), or when a scanned `@Preview @Composable` function directly
+calls its unqualified name and that name belongs to exactly one function declaration across the
+scanned sources, resolved by same-package visibility or a direct explicit import. Qualified calls,
+wildcard-only cross-package calls, conflicting imports, and same-name overloads or owners never
+count. Abstract, `expect`, and declaration-only composables are not targets.
+
+Recognized annotation identities are `androidx.compose.runtime.Composable`,
+`androidx.compose.ui.tooling.preview.Preview`, and the legacy
+`org.jetbrains.compose.ui.tooling.preview.Preview`, whether written fully qualified or through a
+direct import, an import alias, or a source `typealias` chain that resolves to one of them. A
+direct import or alias of a non-Compose annotation is ignored. An unresolved source-declared
+typealias used as an annotation fails with an unsupported-alias finding that names the alias and
+recommends the canonical Compose spelling. External library typealiases cannot be resolved and are
+outside the guarantee, so consumers write canonical imports.
+
+A target that cannot render in a preview takes `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` on that
+function only. The suppression counts only when the immediately preceding source line is
+`// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` with a non-empty reason; a blank line or another
+comment in between invalidates it, and file-level suppression is rejected. The successful lifecycle
+message reports how many composables and previews were analyzed.
 
 Resolution of `install(NaverMap)` to `MapPlugin` uses, in order: an explicit
 `override val type: KClass<MapPlugin> = MapPlugin::class`, the second type argument of a

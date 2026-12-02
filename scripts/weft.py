@@ -78,6 +78,9 @@ REQUIRED_SKILL_RULES = {
         "choose client-only",
         "core/<capability>",
         "feature/<capability>",
+        "Preview every UI composable",
+        "verifyWeftPlugins",
+        "WEFT_MISSING_COMPOSE_PREVIEW",
     ),
     "weft-scaffold": (
         "dependency-policy.md",
@@ -95,6 +98,9 @@ REQUIRED_SKILL_RULES = {
         "core/<capability>",
         "feature/<capability>",
         "without a shared/ wrapper",
+        "Preview every UI composable",
+        "verifyWeftPlugins",
+        "WEFT_MISSING_COMPOSE_PREVIEW",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
@@ -120,6 +126,9 @@ REQUIRED_SKILL_RULES = {
         "OAuth 2.0 Authorization Code with PKCE",
         "core/<capability>",
         "feature/<capability>",
+        "Preview every UI composable",
+        "verifyWeftPlugins",
+        "WEFT_MISSING_COMPOSE_PREVIEW",
     ),
 }
 
