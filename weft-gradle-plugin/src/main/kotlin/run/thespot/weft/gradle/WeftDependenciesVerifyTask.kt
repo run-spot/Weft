@@ -5,6 +5,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ExternalModuleDependency
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.TaskAction
@@ -32,6 +33,14 @@ public abstract class WeftDependenciesVerifyTask : DefaultTask() {
     @get:Input
     public abstract val allowedDependencies: SetProperty<String>
 
+    /** Whether a module declaring Compose UI artifacts must directly declare Montage KMP. */
+    @get:Input
+    public abstract val requireMontageForComposeUi: Property<Boolean>
+
+    /** Required design-system coordinate in `group:name` form. */
+    @get:Input
+    public abstract val requiredDesignSystem: Property<String>
+
     @TaskAction
     public fun verify() {
         val groups = allowedDependencyGroups.get()
@@ -50,13 +59,16 @@ public abstract class WeftDependenciesVerifyTask : DefaultTask() {
             )
         }
 
-        val violations = usages
-            .filterNot { DependencyWhitelist.isApproved(it, modules, groups) }
-            .distinctBy { it.coordinate to it.configuration }
-
-        if (violations.isNotEmpty()) {
-            throw GradleException(DependencyWhitelist.report(violations))
+        val forbidden = usages.filter { DependencyWhitelist.isForbiddenUi(it) && it.coordinate !in modules }.distinctBy { it.coordinate to it.configuration }
+        if (forbidden.isNotEmpty()) throw GradleException(DependencyWhitelist.uiReport(forbidden))
+        val required = requiredDesignSystem.get()
+        val uiUsages = usages.filter { DependencyWhitelist.isComposeUi(it) && it.coordinate !in modules }
+        if (requireMontageForComposeUi.get() && uiUsages.isNotEmpty() && usages.none { it.coordinate == required }) {
+            throw GradleException(DependencyWhitelist.montageRequiredReport(uiUsages, required))
         }
+        val violations = usages.filterNot { DependencyWhitelist.isApproved(it, modules, groups) }
+            .distinctBy { it.coordinate to it.configuration }
+        if (violations.isNotEmpty()) throw GradleException(DependencyWhitelist.report(violations))
         logger.lifecycle(
             "Weft dependencies verified: ${usages.size} declared dependenc" +
                 "${if (usages.size == 1) "y is" else "ies are"} on the allowlist.",

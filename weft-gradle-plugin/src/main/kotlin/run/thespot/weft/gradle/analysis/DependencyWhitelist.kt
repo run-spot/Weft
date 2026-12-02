@@ -29,6 +29,22 @@ internal object DependencyWhitelist {
         "com.google.*",
     )
 
+    val forbiddenUiGroups: List<String> = listOf(
+        "androidx.compose.material", "androidx.compose.material3",
+        "org.jetbrains.compose.material", "org.jetbrains.compose.material3",
+    )
+
+    fun isForbiddenUi(usage: Usage): Boolean = forbiddenUiGroups.any { matchesGroup(it, usage.group) }
+
+    fun isComposeUi(usage: Usage): Boolean = composeUiGroups.any { matchesGroup(it, usage.group) }
+
+    private val composeUiGroups = listOf(
+        "org.jetbrains.compose.ui", "org.jetbrains.compose.foundation", "org.jetbrains.compose.material",
+        "org.jetbrains.compose.material3", "org.jetbrains.compose.components",
+        "androidx.compose.ui", "androidx.compose.foundation", "androidx.compose.material",
+        "androidx.compose.material3",
+    )
+
     /** A declared external module dependency, kept as `configuration` plus `group:name`. */
     data class Usage(
         val configuration: String,
@@ -61,6 +77,21 @@ internal object DependencyWhitelist {
             trimmed.endsWith("*") -> group.startsWith(trimmed.removeSuffix("*"))
             else -> group == trimmed || group.startsWith("$trimmed.")
         }
+    }
+
+    fun uiReport(violations: List<Usage>): String = buildString {
+        appendLine("Weft UI verification failed: ${violations.size} declared dependenc${if (violations.size == 1) "y is" else "ies are"} using Compose Material instead of Montage KMP.")
+        violations.forEach { appendLine("- `${it.coordinate}` is declared in `${it.configuration}`.") }
+        appendLine()
+        appendLine("Montage KMP is the only Compose UI/design-system library an app module may declare directly. Do not declare `androidx.compose.material*` or `org.jetbrains.compose.material*` directly, including Material, Material3, and material-icons.")
+        appendLine("If a component is missing from Montage, do not work around it in the app; add it to Montage (or Weft) through a policy change.")
+        append("For a true exception, explicitly approve only that coordinate with `weft { allowedDependencies.add(\"group:name\") }`.")
+    }
+
+    fun montageRequiredReport(ui: List<Usage>, requiredDesignSystem: String): String = buildString {
+        appendLine("Weft UI verification failed: Compose UI dependencies require `$requiredDesignSystem`.")
+        ui.forEach { appendLine("- `${it.coordinate}` is declared in `${it.configuration}`.") }
+        appendLine("Add `$requiredDesignSystem` to this module, or set `weft { requireMontageForComposeUi = false }` for a legitimate Montage-free library module.")
     }
 
     /** The message a failing `verifyWeftDependencies` run shows. Contains no credential material. */

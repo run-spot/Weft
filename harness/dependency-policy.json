@@ -1,5 +1,15 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
+  "uiStack": {
+    "designSystem": { "group": "run.thespot.montage", "artifact": "montage-kmp", "required": true },
+    "forbiddenDirectDependencies": [
+      { "group": "androidx.compose.material" }, { "groupPrefix": "androidx.compose.material." },
+      { "group": "androidx.compose.material3" }, { "groupPrefix": "androidx.compose.material3." },
+      { "group": "org.jetbrains.compose.material" }, { "groupPrefix": "org.jetbrains.compose.material." },
+      { "group": "org.jetbrains.compose.material3" }, { "groupPrefix": "org.jetbrains.compose.material3." }
+    ],
+    "rule": "Montage KMP is the only Compose UI/design-system library an app module may declare directly. Compose Material/Material3 put a second design system beside Montage and are forbidden as direct dependencies; if a component is missing, add it to Montage or Weft through a policy change."
+  },
   "mode": "strict-direct-dependency-allowlist",
   "requiredApplicationStack": {
     "dependencies": [

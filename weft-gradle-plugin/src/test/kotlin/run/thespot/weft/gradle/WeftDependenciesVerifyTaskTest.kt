@@ -62,6 +62,62 @@ class WeftDependenciesVerifyTaskTest {
     }
 
     @Test
+    fun directMaterial3IsRejectedWithMontageGuidance() {
+        val project = project()
+        project.dependencies.add("implementation", "androidx.compose.material3:material3:1.3.0")
+        val error = assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
+        assertTrue(error.message.orEmpty().contains("Montage KMP"), error.message.orEmpty())
+        assertTrue(error.message.orEmpty().contains("androidx.compose.material3:material3"), error.message.orEmpty())
+    }
+
+    @Test
+    fun directJetbrainsMaterialIsRejected() {
+        val project = project()
+        project.dependencies.add("implementation", "org.jetbrains.compose.material:material:1.7.0")
+        assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
+    }
+
+    @Test
+    fun montageAlonePasses() {
+        val project = project()
+        project.dependencies.add("implementation", "run.thespot.montage:montage-kmp:0.0.12")
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
+    fun explicitExactApprovalOverridesForbiddenUiRule() {
+        val project = project()
+        project.extension().allowedDependencies.add("androidx.compose.material3:material3")
+        project.dependencies.add("implementation", "androidx.compose.material3:material3:1.3.0")
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
+    fun composeUiRequiresMontage() {
+        val project = project()
+        project.dependencies.add("implementation", "org.jetbrains.compose.ui:ui:1.7.0")
+        val error = assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
+        assertTrue(error.message.orEmpty().contains("org.jetbrains.compose.ui:ui"), error.message.orEmpty())
+        assertTrue(error.message.orEmpty().contains("Montage"), error.message.orEmpty())
+    }
+
+    @Test
+    fun composeUiWithMontagePasses() {
+        val project = project()
+        project.dependencies.add("implementation", "org.jetbrains.compose.ui:ui:1.7.0")
+        project.dependencies.add("implementation", "run.thespot.montage:montage-kmp:0.0.12")
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
+    fun montageRequirementCanBeDisabledForLibraries() {
+        val project = project()
+        project.extension().requireMontageForComposeUi.set(false)
+        project.dependencies.add("implementation", "org.jetbrains.compose.ui:ui:1.7.0")
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
     fun unapprovedDependencyFailsWithTheCoordinateAndTheFix() {
         val project = project()
         project.dependencies.add("implementation", "com.squareup.moshi:moshi:1.15.0")
