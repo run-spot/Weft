@@ -13,13 +13,14 @@ Weft combines architecture guidance, focused Codex skills, project profiles, and
 
 ## Current status
 
-Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; Bluetooth, live activity, and the Gradle verification plugin join the coordinated release set. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` now ships in the coordinated release and BOM; remote SwiftPM and external Apple consumer validation remain open. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
+Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). Weft also ships the standard Navigation 3 host (`nav3` + Koin `@Factory` + `getAll()` + RunTheSpot-style transitions). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; Bluetooth, live activity, navigation, and the Gradle verification plugin join the coordinated release set. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` now ships in the coordinated release and BOM; remote SwiftPM and external Apple consumer validation remain open. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
 
 ## Start here
 
 - [Direction and delivery plan](docs/direction.md)
 - [Project shapes](docs/architecture/project-shapes.md)
 - [Module layout](docs/architecture/module-layout.md)
+- [Navigation 3 and transition policy](docs/architecture/navigation.md)
 - [Apple interop and distribution](docs/architecture/apple-interop.md)
 - [Bridge library contract](docs/architecture/bridge-library.md)
 - [Bridge library modules](docs/architecture/library-modules.md)
@@ -66,6 +67,7 @@ run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT
 run.thespot.weft:weft-login:0.1.0-SNAPSHOT
 run.thespot.weft:weft-push:0.1.0-SNAPSHOT
 run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT
+run.thespot.weft:weft-navigation:0.1.0-SNAPSHOT
 run.thespot.weft:weft-live:0.1.0-SNAPSHOT
 run.thespot.weft:weft-bom:0.1.0-SNAPSHOT
 run.thespot.weft:weft-gradle-plugin:0.1.0-SNAPSHOT

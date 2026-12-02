@@ -64,6 +64,7 @@ weft-sensor/                # Gradle namespace only; no artifact of its own
     src/commonMain/         # GPS contract, location model, and plugin registration
     src/androidMain/        # Android LocationManager adapter
     src/iosMain/            # Apple Core Location adapter
+weft-navigation/            # Navigation 3 host, feature entry contract, controller, transitions
 weft-login/                 # separate capability leaf
 weft-push/                  # separate capability leaf
 weft-bluetooth/             # BLE central and GATT capability leaf
@@ -71,6 +72,8 @@ weft-bom/                   # version constraints for published leaves
 ~~~
 
 The namespace parents keep provider-specific dependencies and release boundaries in independent leaf modules. `:weft-core` owns shared map models and Compose content; native SDK types remain in their platform source sets. Kakao and Naver are independent provider leaves that both implement the same `MapPlugin` slot, so an application selects exactly one provider per `Weft` runtime. The GPS sensor contract and native location adapters live in `:weft-sensor:gps`; each future sensor leaf can add its own dependency and register its own capability alongside GPS. The Kakao leaf's Android consumer configures Kakao's Maven repository, while the Naver leaf uses `https://repository.map.naver.com/archive/maven`; their iOS builds use their locked SwiftPM dependencies. Naver's dynamic KMP framework and official dynamic XCFramework must be validated by a separate iOS consumer before release.
+
+`:weft-navigation` is the shared navigation artifact: the `WeftNavEntry` contract, `WeftNavHost`, `WeftNavController`, the route serialization configuration, and the default transitions. Feature modules contribute `@Factory` entries and the app host collects them with `koin.getAll<WeftNavEntry>()`; see [Navigation 3 and transition policy](navigation.md).
 
 `:weft-bluetooth` is a separate BLE central capability. It owns scanning and GATT connections on Android and iOS; permission prompts, manifests, and background policy stay with the app.
 

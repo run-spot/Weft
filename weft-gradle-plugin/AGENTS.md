@@ -166,8 +166,10 @@ weft {
 - An `allowedDependencyGroups` entry approves its own group and any dotted child, so `io.ktor`
   covers `io.ktor.client.core`; an entry ending in `.*` approves the whole family, as `androidx.*`
   does. The default list is `run.thespot.weft`, `org.jetbrains.kotlin`, `org.jetbrains.compose`,
-  `org.jetbrains.kotlinx`, `io.ktor`, `io.insert-koin`, `androidx.*`, and `com.google.*`; `allowedDependencies` is
-  empty by default.
+  `org.jetbrains.androidx.lifecycle`, `org.jetbrains.androidx.navigation3`,
+  `org.jetbrains.androidx.navigationevent`, `org.jetbrains.kotlinx`, `io.ktor`, `io.insert-koin`,
+  `androidx.*`, and `com.google.*`; `allowedDependencies` is empty by default. The
+  `org.jetbrains.androidx.*` entries approve the Navigation 3 host and ViewModel-store decorator.
 - Only declared external modules are inspected: project and file dependencies have no Maven
   coordinate, and an approved library may bring any transitive dependency its API needs. Test source
   sets are skipped because they do not ship with the app.

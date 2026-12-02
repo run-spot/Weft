@@ -110,6 +110,68 @@ class RequiredAppStackTests(unittest.TestCase):
         top_level_errors = errors_for(":core:network")
         self.assertFalse(any("not a shared/ wrapper" in error for error in top_level_errors), top_level_errors)
 
+    def test_scaffold_records_the_navigation_policy(self) -> None:
+        profiles = weft.load_profiles()
+        profile = profiles["cmp-client-only"]
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profile, "sample-app", project)
+            manifest = (project / "WEFT.md").read_text(encoding="utf-8")
+            self.assertIn("navigation: nav3-koin-getall", manifest)
+            self.assertEqual(weft.verify_project(project, profiles), [])
+
+    def test_navigation_layout_requires_entry_aggregation(self) -> None:
+        profiles = weft.load_profiles()
+        profile = profiles["cmp-client-only"]
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profile, "sample-app", project)
+            app = project / profile["standardModules"]["presentation"]
+            app.mkdir(parents=True, exist_ok=True)
+            navigation = app / "Navigation.kt"
+            navigation.write_text("fun App() = Unit\n", encoding="utf-8")
+
+            errors = weft.verify_navigation_layout(project, profile)
+            self.assertTrue(any("getAll<WeftNavEntry>" in error for error in errors), errors)
+
+            navigation.write_text(
+                "val entries = koin.getAll<WeftNavEntry>()\n"
+                "val host = WeftNavHost(entries = entries, startRoute = HomeRoute)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(weft.verify_navigation_layout(project, profile), [])
+
+    def test_feature_routes_require_a_factory_entry(self) -> None:
+        profiles = weft.load_profiles()
+        profile = profiles["cmp-client-only"]
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profile, "sample-app", project)
+            app = project / profile["standardModules"]["presentation"]
+            app.mkdir(parents=True, exist_ok=True)
+            (app / "Navigation.kt").write_text(
+                "val entries = koin.getAll<WeftNavEntry>()\n",
+                encoding="utf-8",
+            )
+            feature = project / "feature" / "home"
+            feature.mkdir(parents=True, exist_ok=True)
+            route = feature / "HomeRoute.kt"
+            route.write_text("data object HomeRoute : NavKey\n", encoding="utf-8")
+
+            errors = weft.verify_navigation_layout(project, profile)
+            self.assertTrue(any("@Factory WeftNavEntry" in error for error in errors), errors)
+
+            route.write_text(
+                "data object HomeRoute : NavKey\n"
+                "@Factory(binds = [WeftNavEntry::class])\n"
+                "class HomeNavEntry : WeftNavEntry {\n"
+                "    override val routes = listOf(weftNavRoute<HomeRoute>())\n"
+                "    override fun install(scope: EntryProviderScope<NavKey>) = Unit\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(weft.verify_navigation_layout(project, profile), [])
+
     def test_profile_matrix_covers_three_backend_paths(self) -> None:
         profiles = weft.load_profiles()
         matrix = {(profile["uiSharing"], profile["backend"]) for profile in profiles.values()}

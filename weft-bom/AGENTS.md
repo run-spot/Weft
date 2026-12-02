@@ -2,7 +2,7 @@
 
 ## Role
 
-`:weft-bom` publishes the `run.thespot.weft:weft-bom` Java Platform. It aligns the versions of `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, and `weft-bluetooth`, plus `weft-live` while `weftLiveReleaseEnabled=true` (enabled in the checked-in release configuration). Map coordinates are configured by `:weft-map:kakaomap` and `:weft-map:navermap`; `:weft-map` and `:weft-sensor` are namespace projects. The Gradle plugin is excluded because plugin markers resolve through `pluginManagement` or the buildscript classpath, not the application library dependency graph.
+`:weft-bom` publishes the `run.thespot.weft:weft-bom` Java Platform. It aligns the versions of `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, `weft-bluetooth`, and `weft-navigation`, plus `weft-live` while `weftLiveReleaseEnabled=true` (enabled in the checked-in release configuration). Map coordinates are configured by `:weft-map:kakaomap` and `:weft-map:navermap`; `:weft-map` and `:weft-sensor` are namespace projects. The Gradle plugin is excluded because plugin markers resolve through `pluginManagement` or the buildscript classpath, not the application library dependency graph.
 
 ## Entry points
 

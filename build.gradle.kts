@@ -11,6 +11,7 @@ val weftLibraryProjects = listOf(
     ":weft-login",
     ":weft-push",
     ":weft-bluetooth",
+    ":weft-navigation",
 )
 val weftLiveReleaseEnabled = providers.gradleProperty("weftLiveReleaseEnabled")
     .map(String::toBoolean)
@@ -26,6 +27,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-login:publishToMavenCentral",
             ":weft-push:publishToMavenCentral",
             ":weft-bluetooth:publishToMavenCentral",
+            ":weft-navigation:publishToMavenCentral",
             ":weft-gradle-plugin:publishToMavenCentral",
             ":weft-bom:publishToMavenCentral",
         ),
@@ -188,7 +190,7 @@ tasks.register("verifyWeftBomPublication") {
             ).joinToString(":")
         }
         val expectedArtifacts = buildList {
-            addAll(listOf("weft-core", "weft-kakaomap", "weft-navermap", "weft-gps", "weft-login", "weft-push", "weft-bluetooth"))
+            addAll(listOf("weft-core", "weft-kakaomap", "weft-navermap", "weft-gps", "weft-login", "weft-push", "weft-bluetooth", "weft-navigation"))
             if (weftLiveReleaseEnabled.get()) add("weft-live")
         }
         // Gradle plugins resolve through pluginManagement or the buildscript classpath, not this app-library BOM.

@@ -62,6 +62,20 @@ class WeftDependenciesVerifyTaskTest {
     }
 
     @Test
+    fun navigationStackPassesWithTheStandardGroups() {
+        val project = project()
+        listOf(
+            "run.thespot.weft:weft-navigation:0.1.0-SNAPSHOT",
+            "org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0",
+            "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3:2.10.0",
+            "org.jetbrains.androidx.navigationevent:navigationevent-compose:1.1.0",
+            "androidx.navigation3:navigation3-runtime:1.2.0",
+        ).forEach { coordinate -> project.dependencies.add("implementation", coordinate) }
+
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
     fun directMaterial3IsRejectedWithMontageGuidance() {
         val project = project()
         project.dependencies.add("implementation", "androidx.compose.material3:material3:1.3.0")

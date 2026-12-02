@@ -13,6 +13,7 @@
 - [KMP bridge library contract](architecture/bridge-library.md)
 - [Bridge library modules](architecture/library-modules.md)
 - [Map APIs and provider support](architecture/maps.md)
+- [Navigation 3 and transition policy](architecture/navigation.md)
 - [Push notifications](architecture/push-notifications.md)
 - [Sensor capabilities](architecture/sensors.md)
 - [Bluetooth capability](architecture/bluetooth.md)
