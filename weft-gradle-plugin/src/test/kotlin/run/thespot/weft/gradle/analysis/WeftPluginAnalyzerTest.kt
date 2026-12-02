@@ -463,6 +463,22 @@ class WeftPluginAnalyzerTest {
     }
 
     @Test
+    fun emptyReasonMarkerDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/EmptyReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW:
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun EmptyReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
     fun blankLineBetweenReasonAndSuppressionDoesNotSuppressMissingPreview() {
         val analysis = analyze(
             "src/commonMain/kotlin/SeparatedReason.kt" to """
@@ -497,24 +513,39 @@ class WeftPluginAnalyzerTest {
     }
 
     @Test
-    fun ignoresDirectImportAliasOfNonComposeComposableAnnotation() {
+    fun ignoresNonComposeComposableAndPreviewImportAliases() {
         val analysis = analyze(
             "src/commonMain/kotlin/foo/Annotations.kt" to """
                 package foo
 
                 annotation class Composable
+                annotation class Preview
             """.trimIndent(),
             "src/commonMain/kotlin/sample/ImportAlias.kt" to """
                 package sample
 
+                import androidx.compose.runtime.Composable
                 import foo.Composable as C
+                import foo.Preview as P
 
                 @C
                 fun NonComposeAliasScreen() {}
+
+                @Composable
+                fun AliasCoverageTarget() {}
+
+                @P
+                @Composable
+                fun AliasCoverageWrapper() {
+                    AliasCoverageTarget()
+                }
             """.trimIndent(),
         )
 
-        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+        assertFalse(analysis.isValid)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("AliasCoverageTarget"), report)
+        assertFalse(report.contains("NonComposeAliasScreen"), report)
     }
 
     @Test
@@ -669,7 +700,7 @@ class WeftPluginAnalyzerTest {
     @Test
     fun failureReportIncludesTargetLocationWrapperExampleSuppressionAndExistingSections() {
         val analysis = analyze(
-            "src/commonMain/kotlin/Screen.kt" to """
+            "src/commonMain/kotlin/ReportFixture.kt" to """
                 import androidx.compose.runtime.Composable
 
                 val weft = Weft {
@@ -680,7 +711,7 @@ class WeftPluginAnalyzerTest {
                 }
 
                 @Composable
-                fun Screen() {
+                fun ReportTarget() {
                     val plugin = LocalWeft.current.get<MissingPlugin>()
                 }
             """.trimIndent(),
@@ -688,10 +719,10 @@ class WeftPluginAnalyzerTest {
 
         assertFalse(analysis.isValid)
         val report = WeftReport.offline(analysis)
-        assertTrue(report.contains("src/commonMain/kotlin/Screen.kt:10"), report)
+        assertTrue(report.contains("src/commonMain/kotlin/ReportFixture.kt:11"), report)
         assertTrue(report.contains("@Preview"), report)
         assertTrue(report.contains("@Composable"), report)
-        assertTrue(report.contains("Screen"), report)
+        assertTrue(report.contains("ReportTarget"), report)
         assertTrue(report.contains("WEFT_MISSING_COMPOSE_PREVIEW"), report)
         assertTrue(report.contains("Weft secret verification failed"), report)
         assertTrue(report.contains("Weft plugin verification failed"), report)
