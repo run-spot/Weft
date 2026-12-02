@@ -315,8 +315,17 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val word = identifierRegex.find(clean, from)?.takeIf { it.range.first == from }?.value
         if (word in siblingStatementKeywords) return true
 
-        val call = callRegex.find(clean, from)?.takeIf { it.range.first == from }
-        if (call != null && call.groupValues[1] !in nonCallKeywords) return true
+        val parenthesizedCall = callRegex.find(clean, from)?.takeIf { it.range.first == from }
+        if (parenthesizedCall != null && parenthesizedCall.groupValues[1] !in nonCallKeywords) return true
+
+        val trailingLambdaCall = trailingLambdaCallRegex.find(clean, from)?.takeIf { it.range.first == from }
+        if (
+            trailingLambdaCall != null &&
+            trailingLambdaCall.groupValues[1] !in nonCallKeywords &&
+            !isTrailingLambdaDeclarationOrTypeReference(from)
+        ) {
+            return true
+        }
 
         val assignment = assignmentStartRegex.find(clean, from)?.takeIf { it.range.first == from }
         return assignment != null
@@ -336,6 +345,19 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         var index = lineEnd - 1
         while (index >= 0 && clean[index].isWhitespace()) index--
         return clean.getOrNull(index) in expressionContinuationCharacters
+    }
+
+    private fun isTrailingLambdaDeclarationOrTypeReference(offset: Int): Boolean {
+        if (previousNonWhitespaceCharacter(offset) == ':') return true
+        return precedingIdentifier(offset) in typeDeclarationKeywords
+    }
+
+    private fun precedingIdentifier(offset: Int): String? {
+        var end = offset
+        while (end > 0 && clean[end - 1].isWhitespace()) end--
+        var start = end
+        while (start > 0 && (clean[start - 1].isLetterOrDigit() || clean[start - 1] == '_')) start--
+        return clean.substring(start, end).takeIf { start < end }
     }
 
     private fun findMatchingAngleBackward(value: String, closeIndex: Int): Int? {
@@ -450,10 +472,20 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
     private fun parseCalls(start: Int, end: Int, nestedDeclarationRanges: List<IntRange>): List<FunctionCallSite> {
         if (start >= end) return emptyList()
         val region = clean.substring(start, end)
-        return callRegex.findAll(region).mapNotNull { match ->
-            val name = match.groupValues[1]
-            if (name in nonCallKeywords) return@mapNotNull null
+        val parsedCalls = mutableListOf<ParsedCall>()
+        callRegex.findAll(region).forEach { match ->
+            parsedCalls += ParsedCall(name = match.groupValues[1], offset = start + match.range.first)
+        }
+        trailingLambdaCallRegex.findAll(region).forEach { match ->
             val offset = start + match.range.first
+            if (isTrailingLambdaDeclarationOrTypeReference(offset)) return@forEach
+            parsedCalls += ParsedCall(name = match.groupValues[1], offset = offset)
+        }
+
+        return parsedCalls.distinctBy { it.offset }.sortedBy { it.offset }.mapNotNull { call ->
+            val name = call.name
+            if (name in nonCallKeywords) return@mapNotNull null
+            val offset = call.offset
             if (nestedDeclarationRanges.any { offset in it }) return@mapNotNull null
             val previous = previousNonWhitespaceCharacter(offset)
             if (previous == '@') return@mapNotNull null
@@ -482,6 +514,11 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val isSuppressed: Boolean,
         val annotations: List<FunctionAnnotation>,
         val body: FunctionBody,
+    )
+
+    private data class ParsedCall(
+        val name: String,
+        val offset: Int,
     )
 
     private data class FunctionBody(
@@ -877,6 +914,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val functionKeywordRegex = Regex("""\bfun\b""")
         val identifierRegex = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
         val callRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\(""")
+        val trailingLambdaCallRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\{""")
         val assignmentStartRegex = Regex("""([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=|>)""")
         val suppressionReasonRegex = Regex("""[ \t]*//[ \t]*WEFT_MISSING_COMPOSE_PREVIEW:[ \t]*(.*?)[ \t]*$""")
         val companionObjectRegex = Regex("""\bcompanion\s+object(?:\s+([A-Za-z_][A-Za-z0-9_]*))?""")
@@ -886,7 +924,11 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             "abstract", "override", "lateinit", "tailrec", "operator", "infix", "inline", "external",
             "suspend", "const", "data", "sealed", "annotation", "enum", "inner", "value", "companion",
         )
-        val nonCallKeywords = setOf("if", "for", "while", "when", "catch", "synchronized")
+        val nonCallKeywords = setOf(
+            "if", "for", "while", "when", "catch", "synchronized", "try", "finally", "else", "do",
+            "return", "throw", "break", "continue", "object",
+        )
+        val typeDeclarationKeywords = setOf("class", "object", "interface")
         val siblingStatementKeywords = setOf("return", "throw", "if", "when", "try", "for", "while", "do", "break", "continue", "synchronized")
         val expressionContinuationCharacters = setOf('.', '?', '+', '-', '*', '/', '%', '&', '|', '=', '<', '>', ',', ':')
         val installRegex = Regex("""\binstall\s*\(""")
