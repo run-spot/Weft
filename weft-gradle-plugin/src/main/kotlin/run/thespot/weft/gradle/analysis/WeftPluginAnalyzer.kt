@@ -305,7 +305,7 @@ private class ComposeAnnotationResolver(contexts: List<FileContext>) {
         if ('.' in name) return AnnotationKind.NON_COMPOSE
 
         context.uniqueImport(name)?.let { imported ->
-            return canonicalKind(imported.qualifiedName) ?: AnnotationKind.NON_COMPOSE
+            return resolveImportedAlias(imported, mutableSetOf())
         }
         if (context.hasAmbiguousImport(name)) return AnnotationKind.NON_COMPOSE
 
@@ -319,10 +319,11 @@ private class ComposeAnnotationResolver(contexts: List<FileContext>) {
 
         val target = entry.alias.target
         canonicalKind(target)?.let { return it }
+        aliases[target]?.let { return resolveAlias(it, seen) }
         if ('.' in target) return AnnotationKind.NON_COMPOSE
 
         entry.context.uniqueImport(target)?.let { imported ->
-            return canonicalKind(imported.qualifiedName) ?: AnnotationKind.NON_COMPOSE
+            return resolveImportedAlias(imported, seen)
         }
         if (entry.context.hasAmbiguousImport(target)) return AnnotationKind.NON_COMPOSE
 
@@ -334,6 +335,11 @@ private class ComposeAnnotationResolver(contexts: List<FileContext>) {
         }
         return AnnotationKind.UNSUPPORTED_ALIAS
     }
+
+    private fun resolveImportedAlias(imported: SourceImport, seen: MutableSet<String>): AnnotationKind =
+        canonicalKind(imported.qualifiedName)
+            ?: aliases[imported.qualifiedName]?.let { resolveAlias(it, seen) }
+            ?: AnnotationKind.NON_COMPOSE
 
     private fun canonicalKind(name: String): AnnotationKind? = when (name) {
         "androidx.compose.runtime.Composable" -> AnnotationKind.COMPOSABLE

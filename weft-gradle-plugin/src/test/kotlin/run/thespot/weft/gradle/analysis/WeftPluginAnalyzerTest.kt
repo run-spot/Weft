@@ -369,6 +369,60 @@ class WeftPluginAnalyzerTest {
     }
 
     @Test
+    fun resolvesImportedSourceComposableTypealiasAcrossPackages() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/shared/ComposeAliases.kt" to """
+                package shared
+
+                typealias SharedComposable = androidx.compose.runtime.Composable
+            """.trimIndent(),
+            "src/commonMain/kotlin/feature/Screen.kt" to """
+                package feature
+
+                import shared.SharedComposable
+
+                @SharedComposable
+                fun CrossPackageAliasScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+        assertEquals("CrossPackageAliasScreen", analysis.missingPreviews.single().name)
+        assertTrue(analysis.unsupportedAnnotationAliases.isEmpty())
+    }
+
+    @Test
+    fun resolvesImportedSourcePreviewTypealiasAcrossPackages() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/shared/ComposeAliases.kt" to """
+                package shared
+
+                typealias SharedComposable = androidx.compose.runtime.Composable
+                typealias SharedPreview = androidx.compose.ui.tooling.preview.Preview
+            """.trimIndent(),
+            "src/commonMain/kotlin/feature/Screen.kt" to """
+                package feature
+
+                import shared.SharedComposable
+                import shared.SharedPreview
+
+                @SharedComposable
+                fun CrossPackagePreviewTarget() {}
+
+                @SharedPreview
+                @SharedComposable
+                fun CrossPackagePreview() {
+                    CrossPackagePreviewTarget()
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+        assertEquals(1, analysis.previewCount)
+        assertEquals(2, analysis.composableCount)
+    }
+
+    @Test
     fun failsWithUnsupportedUnresolvedSourceTypealiasFunctionAnnotation() {
         val analysis = analyze(
             "src/commonMain/kotlin/UnresolvedTypealias.kt" to """
@@ -600,6 +654,25 @@ class WeftPluginAnalyzerTest {
         )
 
         assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun classLevelPreviewSuppressionDoesNotSuppressMember() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/ClassSuppressed.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW: class-level suppression must not exempt members
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                class SuppressedContainer {
+                    @Composable
+                    fun NestedScreen() {}
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+        assertEquals("NestedScreen", analysis.missingPreviews.single().name)
     }
 
     @Test
