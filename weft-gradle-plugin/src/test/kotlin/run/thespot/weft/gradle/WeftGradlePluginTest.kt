@@ -4,6 +4,10 @@ import com.sun.net.httpserver.HttpServer
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
+import run.thespot.weft.gradle.analysis.KotlinSourceFile
+import run.thespot.weft.gradle.analysis.WeftAnalysisOptions
+import run.thespot.weft.gradle.analysis.WeftPluginAnalyzer
+import run.thespot.weft.gradle.analysis.WeftReport
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -243,6 +247,98 @@ class WeftGradlePluginTest {
         project.healthVerification().verifyHealth()
 
         assertTrue(requestCount.get() >= 2, "expected both the configured and derived checks to run")
+    }
+
+    @Test
+    fun offlineCheckFailsWhenComposableHasNoPreview() {
+        writeSource(
+            "src/commonMain/kotlin/Screen.kt",
+            """
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun Screen() {
+                Text("Hello")
+            }
+            """,
+        )
+
+        val error = assertFailsWith<GradleException> {
+            projectWithPlugin().pluginsVerification().verify()
+        }
+        val message = error.message.orEmpty()
+        assertTrue(message.contains("Screen"), message)
+        assertTrue(message.contains("src/commonMain/kotlin/Screen.kt:4"), message)
+        assertTrue(message.contains("@Preview"), message)
+        assertTrue(message.contains("WEFT_MISSING_COMPOSE_PREVIEW"), message)
+    }
+
+    @Test
+    fun offlineCheckPassesWithDeterministicPreviewAndLogsCoverageCounts() {
+        val source = """
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.tooling.preview.Preview
+
+            @Composable
+            fun Screen(title: String) {
+                Text(title)
+            }
+
+            @Preview
+            @Composable
+            fun ScreenPreview() {
+                Screen("Sample")
+            }
+        """
+        writeSource("src/commonMain/kotlin/Screen.kt", source)
+
+        projectWithPlugin().pluginsVerification().verify()
+
+        val analysis = WeftPluginAnalyzer(WeftAnalysisOptions())
+            .analyze(listOf(KotlinSourceFile("src/commonMain/kotlin/Screen.kt", source.trimIndent())))
+        val output = WeftReport.verificationSummary(1, analysis)
+        assertTrue(
+            output.contains("2 composable(s), 1 preview(s)"),
+            "Expected successful verification summary to include Compose coverage counts: $output",
+        )
+    }
+
+    @Test
+    fun offlineCheckNeverCallsTheConfiguredHealthCheckEndpoint() {
+        writeSource(
+            "src/commonMain/kotlin/Screen.kt",
+            """
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.tooling.preview.Preview
+
+            val weft = Weft {
+                install(SupabaseClient) {
+                    url = "$serverUrl"
+                    anonKey = "valid-anon-key"
+                }
+            }
+
+            @Composable
+            fun Screen() {
+                Text("Hello")
+            }
+
+            @Preview
+            @Composable
+            fun ScreenPreview() {
+                Screen()
+            }
+            """,
+        )
+        val project = projectWithPlugin()
+        val extension = project.extensions.getByType(WeftExtension::class.java)
+        extension.healthCheck("never-called") {
+            it.url = "$serverUrl/offline"
+        }
+
+        project.pluginsVerification().verify()
+
+        assertTrue(requestCount.get() == 0, "the offline verification must not send a request")
     }
 
     private fun serviceRoleJwt(): String {

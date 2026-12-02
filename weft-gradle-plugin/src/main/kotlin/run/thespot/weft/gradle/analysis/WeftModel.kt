@@ -64,6 +64,24 @@ internal data class SourceTypeAlias(
     val location: SourceLocation,
 )
 
+/** A class or interface declared in the scanned tree, used to resolve source typealias chains. */
+internal data class SourceDeclaredType(
+    val name: String,
+    val packageName: String,
+)
+
+/** A concrete composable that no scanned preview covers. */
+internal data class MissingPreview(
+    val name: String,
+    val location: SourceLocation,
+)
+
+/** A source-declared annotation typealias the scanner cannot resolve to a Compose identity. */
+internal data class UnsupportedAnnotationAlias(
+    val alias: String,
+    val location: SourceLocation,
+)
+
 /** An annotation written in the function declaration prefix, before import/typealias resolution. */
 internal data class FunctionAnnotation(
     val name: String,
@@ -91,6 +109,7 @@ internal data class FunctionDeclaration(
 
 /** Everything one file contributes to the analysis. */
 internal data class ParsedFile(
+    val packageName: String = "",
     val declarations: List<PluginDeclaration> = emptyList(),
     val installs: List<InstallSite> = emptyList(),
     val lookups: List<LookupSite> = emptyList(),
@@ -99,4 +118,5 @@ internal data class ParsedFile(
     val functions: List<FunctionDeclaration> = emptyList(),
     val imports: List<SourceImport> = emptyList(),
     val typeAliases: List<SourceTypeAlias> = emptyList(),
+    val declaredTypes: List<SourceDeclaredType> = emptyList(),
 )

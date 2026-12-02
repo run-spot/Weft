@@ -19,6 +19,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val packageName = parsePackageName()
         val imports = parseImports()
         return ParsedFile(
+            packageName = packageName,
             declarations = parseDeclarations(),
             installs = installs.map { it.site },
             lookups = parseLookups(),
@@ -28,6 +29,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             functions = parseFunctions(packageName),
             imports = imports,
             typeAliases = parseTypeAliases(packageName),
+            declaredTypes = parseDeclaredTypes(packageName),
         )
     }
 
@@ -51,6 +53,11 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
                 packageName = packageName,
                 location = file.locationAt(match.range.first),
             )
+        }.toList()
+
+    private fun parseDeclaredTypes(packageName: String): List<SourceDeclaredType> =
+        declaredTypeRegex.findAll(clean).map { match ->
+            SourceDeclaredType(name = match.groupValues[1], packageName = packageName)
         }.toList()
 
     /**
@@ -913,6 +920,9 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         )
         val typeAliasRegex = Regex(
             """\btypealias\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Za-z_][A-Za-z0-9_.]*)""",
+        )
+        val declaredTypeRegex = Regex(
+            """\b(?:class|interface)\s+([A-Za-z_][A-Za-z0-9_]*)""",
         )
         val functionKeywordRegex = Regex("""\bfun\b""")
         val identifierRegex = Regex("""[A-Za-z_][A-Za-z0-9_]*""")

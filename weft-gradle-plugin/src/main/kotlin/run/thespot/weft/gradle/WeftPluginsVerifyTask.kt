@@ -61,10 +61,7 @@ public abstract class WeftPluginsVerifyTask : DefaultTask() {
         if (!analysis.isValid) {
             throw GradleException(WeftReport.offline(analysis))
         }
-        logger.lifecycle(
-            "Weft plugins verified in ${files.size} file(s): " +
-                "${analysis.installs.size} install(s), ${analysis.lookups.size} lookup(s).",
-        )
+        logger.lifecycle(WeftReport.verificationSummary(files.size, analysis))
     }
 
     internal fun options(): WeftAnalysisOptions = WeftAnalysisOptions(
