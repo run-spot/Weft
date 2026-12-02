@@ -157,6 +157,24 @@ class WeftSourceParserTest {
     }
 
     @Test
+    fun multilineBooleanContinuationKeepsFollowingIfExpression() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview(enabled: Boolean) = enabled &&
+                    if (enabled) Target() else false
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        assertTrue(preview.calls.any { it.name == "Target" }, preview.calls.toString())
+    }
+
+    @Test
     fun ownerPathIdentifiesCompanionAndAnonymousObjects() {
         val parsed = parse(
             """
