@@ -327,6 +327,9 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             return true
         }
 
+        val qualifiedCall = qualifiedCallRegex.find(clean, from)?.takeIf { it.range.first == from }
+        if (qualifiedCall != null && qualifiedCall.groupValues[1] !in nonCallKeywords) return true
+
         val assignment = assignmentStartRegex.find(clean, from)?.takeIf { it.range.first == from }
         return assignment != null
     }
@@ -915,6 +918,9 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val identifierRegex = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
         val callRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\(""")
         val trailingLambdaCallRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\{""")
+        val qualifiedCallRegex = Regex(
+            """(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)+([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*(?:\(|\{)""",
+        )
         val assignmentStartRegex = Regex("""([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=|>)""")
         val suppressionReasonRegex = Regex("""[ \t]*//[ \t]*WEFT_MISSING_COMPOSE_PREVIEW:[ \t]*(.*?)[ \t]*$""")
         val companionObjectRegex = Regex("""\bcompanion\s+object(?:\s+([A-Za-z_][A-Za-z0-9_]*))?""")
