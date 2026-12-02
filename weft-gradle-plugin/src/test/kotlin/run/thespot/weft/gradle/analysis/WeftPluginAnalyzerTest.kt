@@ -11,6 +11,21 @@ import kotlin.test.assertTrue
  */
 class WeftPluginAnalyzerTest {
     @Test
+    fun failsWhenComposableHasNoPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Screen.kt" to """
+                @Composable
+                fun Screen() {
+                    Text("Hello")
+                }
+            """.trimIndent(),
+        )
+        assertFalse(analysis.isValid)
+        assertTrue(WeftReport.offline(analysis).contains("Screen"))
+        assertTrue(WeftReport.offline(analysis).contains("src/commonMain/kotlin/Screen.kt:2"))
+    }
+
+    @Test
     fun passesWhenInstalledPluginProvidesTheResolvedCapability() {
         val analysis = analyze(
             "src/commonMain/kotlin/App.kt" to """
