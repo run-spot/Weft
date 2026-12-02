@@ -137,6 +137,52 @@ class RequiredAppStackTests(unittest.TestCase):
                 errors,
             )
 
+    def _project_with_dependency(self, declaration: str, catalog: str = "") -> tuple[Path, str]:
+        directory = TemporaryDirectory(dir=weft.ROOT)
+        self.addCleanup(directory.cleanup)
+        project = Path(directory.name)
+        profile = weft.load_profiles()["cmp-supabase"]
+        weft.scaffold(profile, "sample-app", project)
+        module = project / profile["standardModules"]["presentation"]
+        module.mkdir(parents=True, exist_ok=True)
+        build = module / "build.gradle.kts"
+        build.write_text(f"dependencies {{ implementation({declaration}) }}\n", encoding="utf-8")
+        if catalog:
+            catalog_path = project / "gradle" / "libs.versions.toml"
+            catalog_path.parent.mkdir(parents=True, exist_ok=True)
+            catalog_path.write_text(catalog, encoding="utf-8")
+        return project, profile
+
+    def test_androidx_material3_direct_dependency_is_forbidden(self) -> None:
+        project, profile = self._project_with_dependency('"androidx.compose.material3:material3:1.3.0"')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(any("Compose Material dependency" in e and "montage-kmp" in e for e in errors), errors)
+
+    def test_jetbrains_material_direct_dependency_is_forbidden(self) -> None:
+        project, profile = self._project_with_dependency('"org.jetbrains.compose.material:material:1.7.0"')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(any("Compose Material dependency" in e for e in errors), errors)
+
+    def test_material3_catalog_alias_is_forbidden(self) -> None:
+        project, profile = self._project_with_dependency("libs.compose.material3", '[libraries]\ncompose-material3 = { module = "androidx.compose.material3:material3", version = "1.3.0" }\n')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(any("Compose Material dependency" in e for e in errors), errors)
+
+    def test_montage_and_required_stack_have_no_material_policy_error(self) -> None:
+        project, profile = self._project_with_dependency('"run.thespot.montage:montage-kmp:0.0.12"')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertFalse(any("Compose Material dependency" in e for e in errors), errors)
+
+    def test_dependency_policy_requires_valid_ui_stack(self) -> None:
+        original = weft.DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8")
+        policy = __import__("json").loads(original)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "policy.json"
+            for bad in ({k: v for k, v in policy.items() if k != "uiStack"}, {**policy, "uiStack": {**policy["uiStack"], "designSystem": []}}):
+                path.write_text(__import__("json").dumps(bad), encoding="utf-8")
+                with patch.object(weft, "DEPENDENCY_POLICY_PATH", path), self.assertRaises(weft.WeftError):
+                    weft.load_dependency_policy()
+
     def test_plugin_aliases_resolve_from_the_default_version_catalog(self) -> None:
         with TemporaryDirectory() as directory:
             project = Path(directory)

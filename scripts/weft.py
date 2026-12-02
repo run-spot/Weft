@@ -62,6 +62,9 @@ REQUIRED_SKILL_RULES = {
         "Ktor Client",
         "Koin Annotations",
         "Montage",
+        "Montage KMP is the only Compose UI/design-system library",
+        "is a policy violation",
+        "requireMontageForComposeUi",
         "Gradle multi-project build",
         "included",
         "build-logic",
@@ -80,6 +83,8 @@ REQUIRED_SKILL_RULES = {
         "dependency-policy.md",
         "required Ktor Client/Ktorfit/Kotlin Serialization stack",
         "Montage design system",
+        "Montage KMP is the only Compose UI/design-system library",
+        "is a policy violation",
         "Koin Annotations composition root",
         "multi-project Gradle layout",
         "included",
@@ -102,6 +107,8 @@ REQUIRED_SKILL_RULES = {
         "dependency-policy.md",
         "required Ktor Client/Ktorfit/Kotlin Serialization",
         "Koin Annotations/Compiler Plugin",
+        "Montage KMP is the only Compose UI/design-system library",
+        "is a policy violation",
         "included",
         "build-logic",
         "unapproved or unparsed dependency",
@@ -128,6 +135,25 @@ def load_dependency_policy() -> dict[str, Any]:
         raise WeftError(f"cannot read dependency policy: {error}") from error
     if not isinstance(policy, dict):
         raise WeftError("dependency policy must be a JSON object")
+    ui_stack = policy.get("uiStack")
+    if not isinstance(ui_stack, dict):
+        raise WeftError("dependency policy must define uiStack")
+    design_system = ui_stack.get("designSystem")
+    if not isinstance(design_system, dict) or any(
+        not isinstance(design_system.get(field), str) or not design_system[field].strip()
+        for field in ("group", "artifact")
+    ) or not isinstance(design_system.get("required"), bool):
+        raise WeftError("dependency policy uiStack.designSystem must define non-empty group/artifact and boolean required")
+    forbidden = ui_stack.get("forbiddenDirectDependencies")
+    if not isinstance(forbidden, list) or any(
+        not isinstance(rule, dict) or ("group" in rule) == ("groupPrefix" in rule)
+        or not isinstance(rule.get("group", rule.get("groupPrefix")), str)
+        or not rule.get("group", rule.get("groupPrefix")).strip()
+        for rule in forbidden
+    ):
+        raise WeftError("dependency policy uiStack.forbiddenDirectDependencies must be a list of group/groupPrefix rules")
+    if "rule" in ui_stack and (not isinstance(ui_stack["rule"], str) or not ui_stack["rule"].strip()):
+        raise WeftError("dependency policy uiStack.rule must be a non-empty string")
     required_stack = policy.get("requiredApplicationStack")
     if not isinstance(required_stack, dict):
         raise WeftError("dependency policy must define requiredApplicationStack")
@@ -539,10 +565,10 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
         errors.append(str(error))
     else:
         if (
-            dependency_policy.get("schemaVersion") != 2
+            dependency_policy.get("schemaVersion") != 3
             or dependency_policy.get("mode") != "strict-direct-dependency-allowlist"
         ):
-            errors.append("dependency policy must use schemaVersion 2 and strict direct-dependency mode")
+            errors.append("dependency policy must use schemaVersion 3 and strict direct-dependency mode")
         required_stack = dependency_policy.get("requiredApplicationStack")
         if not isinstance(required_stack, dict):
             errors.append("dependency policy must define requiredApplicationStack")
@@ -782,6 +808,20 @@ def load_catalog_plugin_ids(project: Path) -> dict[str, str]:
     return aliases
 
 
+def coordinate_is_forbidden(group: str, artifact: str, policy: dict[str, Any]) -> bool:
+    for rule in policy.get("uiStack", {}).get("forbiddenDirectDependencies", []):
+        if "group" in rule and group == rule["group"]:
+            return True
+        if "groupPrefix" in rule and group.startswith(rule["groupPrefix"]):
+            return True
+    return False
+
+
+def forbidden_dependency_error(relative: Path, group: str, artifact: str) -> str:
+    return (f"Compose Material dependency in {relative}: {group}:{artifact}; use Montage KMP "
+            "(run.thespot.montage:montage-kmp) instead, or change the Weft policy if the strategy is intentional")
+
+
 def coordinate_is_approved(group: str, artifact: str, policy: dict[str, Any]) -> bool:
     for rule in policy.get("allowedCoordinates", []):
         if "groupPrefix" in rule:
@@ -897,7 +937,9 @@ def verify_dependency_argument(
             group, artifact = coordinate.group("group", "artifact")
             if declared_coordinates is not None:
                 declared_coordinates.add((group, artifact))
-            if not coordinate_is_approved(group, artifact, policy):
+            if coordinate_is_forbidden(group, artifact, policy):
+                errors.append(forbidden_dependency_error(relative, group, artifact))
+            elif not coordinate_is_approved(group, artifact, policy):
                 errors.append(
                     f"unapproved dependency in {relative}: {group}:{artifact}; "
                     "use an allowlisted artifact or update the Weft policy"
@@ -914,7 +956,9 @@ def verify_dependency_argument(
         group, artifact = coordinate
         if declared_coordinates is not None:
             declared_coordinates.add((group, artifact))
-        if not coordinate_is_approved(group, artifact, policy):
+        if coordinate_is_forbidden(group, artifact, policy):
+            errors.append(forbidden_dependency_error(relative, group, artifact))
+        elif not coordinate_is_approved(group, artifact, policy):
             errors.append(
                 f"unapproved dependency in {relative}: {group}:{artifact} via libs.{alias_match.group(1)}; "
                 "use an allowlisted artifact or update the Weft policy"
@@ -1065,7 +1109,7 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
         policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         return [f"cannot load dependency allowlist: {error}"]
-    if policy.get("schemaVersion") != 2 or policy.get("mode") != "strict-direct-dependency-allowlist":
+    if policy.get("schemaVersion") != 3 or policy.get("mode") != "strict-direct-dependency-allowlist":
         return ["dependency allowlist has an unsupported schema or mode"]
 
     aliases = load_catalog_coordinates(project)
@@ -1125,7 +1169,9 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
                 continue
             group, artifact = coordinate.group("group", "artifact")
             declared_in_file.add((group, artifact))
-            if not coordinate_is_approved(group, artifact, policy):
+            if coordinate_is_forbidden(group, artifact, policy):
+                errors.append(forbidden_dependency_error(relative, group, artifact))
+            elif not coordinate_is_approved(group, artifact, policy):
                 errors.append(
                     f"unapproved dependency in {relative}: {group}:{artifact}; "
                     "use an allowlisted artifact or update the Weft policy"
