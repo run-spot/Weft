@@ -26,6 +26,34 @@ Do not use the deprecated Koin KSP processor. Ktorfit uses KSP; Koin uses its Co
 - Every module keeps a hierarchical AGENTS.md landmark: the project root `AGENTS.md` maps the modules, and each module directory keeps a short `AGENTS.md` that names the module and states its role, entry points and public API, dependencies and hierarchy, module rules, and verification commands. A module landmark links to the root map, so an agent reads only the module it is changing. `verifyWeftAgents` fails a build whose module document is missing, misnamed, or a placeholder.
 - Keep Weft capability registration in `:weft-core`'s `WeftConfig`. App Koin definitions aggregate capability `WeftContribution` values; the core library stays Koin-free.
 
+
+## Dependency injection and the Weft runtime
+
+Koin Annotations is the only accepted app graph. Use `@Module`, `@ComponentScan`, and `@Configuration` on module classes, `@Single` or `@Factory` on definitions, and constructor injection for dependencies. The Koin Compiler Plugin assembles the graph.
+
+Build the Weft runtime from capability contributions:
+
+```kotlin
+@Module
+@ComponentScan
+@Configuration
+class AppWeftModule {
+    @Single
+    fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+}
+
+@KoinApplication
+class AppKoinApplication
+
+startKoin<AppKoinApplication> {
+    properties(mapOf("weft.kakaoMap.nativeAppKey" to kakaoNativeAppKey))
+}
+```
+
+Use `Weft(getAll<WeftContribution>())` in a Koin definition or the `@Single` definition above. Capability modules own plugin registration and read credentials from Koin properties. Do not use `module { single { ... } }`, `factory { ... }`, `singleOf(...)`, `factoryOf(...)`, `scoped(...)`, or `startKoin { modules(module { ... }) }`. Do not enumerate plugins in app code with `Weft { install(...) }`.
+
+A configuration that genuinely exists only at runtime may keep one `Weft { install(...) }` factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent may use `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both markers are file-level, need a written reason, and are accepted by `verifyWeftPlugins`.
+
 ## Project boundary
 
 Each profile is a Gradle multi-project build with a root version catalog at `gradle/libs.versions.toml` and an included `build-logic` build. Preserve the distinct Android and iOS entry points required by the selected profile. Apply the strict direct-dependency allowlist and reject dependencies outside its approved coordinates.

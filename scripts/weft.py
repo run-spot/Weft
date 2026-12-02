@@ -118,6 +118,11 @@ REQUIRED_SKILL_RULES = {
         "@Factory",
         "getAll<WeftNavEntry>()",
         "WeftNavTransitions",
+        "getAll<WeftContribution>()",
+        "@ComponentScan",
+        "@Single",
+        "Koin DSL",
+        "WEFT_ALLOW_MANUAL_WEFT_INSTALL",
     ),
     "weft-scaffold": (
         "dependency-policy.md",
@@ -145,6 +150,10 @@ REQUIRED_SKILL_RULES = {
         "@Factory",
         "getAll<WeftNavEntry>()",
         "nav3-koin-getall",
+        "getAll<WeftContribution>()",
+        "@ComponentScan",
+        "Koin DSL",
+        "WEFT_ALLOW_MANUAL_WEFT_INSTALL",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
@@ -180,12 +189,100 @@ REQUIRED_SKILL_RULES = {
         "@Factory",
         "getAll<WeftNavEntry>()",
         "predictive",
+        "getAll<WeftContribution>()",
+        "@ComponentScan",
+        "Koin DSL",
+        "WEFT_ALLOW_MANUAL_WEFT_INSTALL",
     ),
 }
 
 
 class WeftError(Exception):
     pass
+
+
+KOIN_DSL_IMPORT_RE = re.compile(
+    r"^[ \t]*import[ \t]+org\.koin\.dsl\.(?:module|singleOf|factoryOf|scopedOf|bind|binds)\b",
+    re.MULTILINE,
+)
+KOIN_MODULE_BUILDER_RE = re.compile(r"(?<![\w.])module[ \t]*\{")
+WEFT_FACTORY_RE = re.compile(r"(?<![\w.])Weft[ \t]*\{")
+WEFT_INSTALL_CALL_RE = re.compile(r"\binstall[ \t]*\(")
+DI_ALLOW_KOIN_DSL_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_MANUAL_KOIN_DSL[ \t]*:[ \t]*\S")
+DI_ALLOW_WEFT_INSTALL_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_MANUAL_WEFT_INSTALL[ \t]*:[ \t]*\S")
+
+
+def strip_kotlin_source(source: str) -> str:
+    """Blank comments and literal bodies while preserving offsets and line breaks."""
+    output = list(source)
+    index = 0
+    while index < len(source):
+        if source.startswith("//", index):
+            while index < len(source) and source[index] != "\n":
+                output[index] = " "
+                index += 1
+        elif source.startswith("/*", index):
+            depth = 0
+            while index < len(source):
+                if source.startswith("/*", index):
+                    depth += 1
+                    output[index:index + 2] = [" ", " "]
+                    index += 2
+                elif source.startswith("*/", index):
+                    depth -= 1
+                    output[index:index + 2] = [" ", " "]
+                    index += 2
+                    if depth == 0:
+                        break
+                else:
+                    if source[index] != "\n":
+                        output[index] = " "
+                    index += 1
+        elif source.startswith('"""', index):
+            index += 3
+            while index < len(source):
+                if source.startswith('"""', index):
+                    index += 3
+                    break
+                if source[index] != "\n":
+                    output[index] = " "
+                index += 1
+        elif source[index] == '"':
+            index += 1
+            while index < len(source):
+                character = source[index]
+                if character == "\\" and index + 1 < len(source):
+                    output[index] = " "
+                    if source[index + 1] != "\n":
+                        output[index + 1] = " "
+                    index += 2
+                    continue
+                if character == '"':
+                    index += 1
+                    break
+                if character == "\n":
+                    break
+                output[index] = " "
+                index += 1
+        elif source[index] == "'":
+            index += 1
+            while index < len(source):
+                character = source[index]
+                if character == "\\" and index + 1 < len(source):
+                    output[index] = " "
+                    if source[index + 1] != "\n":
+                        output[index + 1] = " "
+                    index += 2
+                    continue
+                if character == "'" or character == "\n":
+                    if character == "'":
+                        index += 1
+                    break
+                output[index] = " "
+                index += 1
+        else:
+            index += 1
+    return "".join(output)
 
 
 def load_dependency_policy() -> dict[str, Any]:
@@ -1119,6 +1216,7 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
         errors.append("project README must state whether this scaffold is build-ready")
     errors.extend(verify_project_dependencies(project, profile))
     errors.extend(verify_navigation_layout(project, profile))
+    errors.extend(verify_di_layout(project))
     errors.extend(verify_gradle_structure(project, profile))
     project_name_match = re.search(r"^project:\s*(\S+)\s*$", manifest, re.MULTILINE)
     project_name = project_name_match.group(1) if project_name_match else project.name
@@ -1533,6 +1631,58 @@ def verify_navigation_layout(project: Path, profile: dict[str, Any]) -> list[str
                 f"{feature} declares NavKey routes but no @Factory WeftNavEntry contribution; "
                 "register the feature's entries with Koin and implement WeftNavEntry"
             )
+    return errors
+
+
+def kotlin_block_end(source: str, open_index: int) -> int | None:
+    depth = 0
+    for index in range(open_index, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return None
+
+
+def di_layout_findings(source: str, relative: Path) -> list[str]:
+    clean = strip_kotlin_source(source)
+    errors: list[str] = []
+    if not DI_ALLOW_KOIN_DSL_RE.search(source):
+        match = KOIN_DSL_IMPORT_RE.search(clean) or KOIN_MODULE_BUILDER_RE.search(clean)
+        if match:
+            line = clean.count("\n", 0, match.start()) + 1
+            errors.append(
+                f"{relative}:{line} builds the graph with the Koin DSL; declare "
+                "`@Module @ComponentScan @Configuration` classes with `@Single`/`@Factory` "
+                "definitions instead and let the Koin Compiler Plugin assemble them"
+            )
+    if not DI_ALLOW_WEFT_INSTALL_RE.search(source):
+        for match in WEFT_FACTORY_RE.finditer(clean):
+            end = kotlin_block_end(clean, match.end() - 1)
+            if end is None:
+                continue
+            if WEFT_INSTALL_CALL_RE.search(clean[match.end():end]):
+                line = clean.count("\n", 0, match.start()) + 1
+                errors.append(
+                    f"{relative}:{line} creates the Weft runtime with a manual install block; "
+                    "build it from capability contributions with "
+                    "`Weft(getAll<WeftContribution>())`, or "
+                    "`@Single fun weft(contributions: List<WeftContribution>)`"
+                )
+                break
+    return errors
+
+
+def verify_di_layout(project: Path) -> list[str]:
+    """Checks that an implemented app wires Koin Annotations and a contribution-built runtime."""
+    errors: list[str] = []
+    for source in sorted(project.rglob("*.kt")):
+        relative = source.relative_to(project)
+        if any(part in GENERATED_PATH_PARTS for part in relative.parts):
+            continue
+        errors.extend(di_layout_findings(source.read_text(encoding="utf-8"), relative))
     return errors
 
 

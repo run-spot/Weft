@@ -70,6 +70,8 @@ internal object WeftReport {
             sections += unsupportedAliasSection(analysis)
         }
 
+        if (analysis.diIssues.isNotEmpty()) sections += diSection(analysis)
+
         sections += installedSummary(analysis)
         return sections.joinToString("\n\n")
     }
@@ -125,6 +127,53 @@ internal object WeftReport {
             "Use canonical Compose annotation imports instead: `androidx.compose.runtime.Composable` " +
                 "and `androidx.compose.ui.tooling.preview.Preview` (or " +
                 "`org.jetbrains.compose.ui.tooling.preview.Preview`).",
+        )
+    }
+
+    /**
+     * Reports the two blocked wiring patterns with a fix for each.
+     *
+     * The failure has to be fixable from the message alone, so it names the accepted pattern and the
+     * documented file-level opt-out instead of pointing at the documentation.
+     */
+    private fun diSection(analysis: WeftAnalysis): String = buildString {
+        val issues = analysis.diIssues
+        appendLine(
+            "Weft dependency-injection verification failed: ${issues.size} wiring " +
+                "finding(s) in the scanned sources.",
+        )
+        issues.forEach { issue ->
+            appendLine()
+            when (issue.kind) {
+                DiIssueKind.MANUAL_KOIN_DSL -> {
+                    appendLine(
+                        "- ${issue.location} builds the graph with the Koin DSL " +
+                            "(`module { ... }` / `startKoin { modules(module { ... }) }`).",
+                    )
+                    appendLine(
+                        "  Declare `@Module @ComponentScan @Configuration` classes with `@Single` and " +
+                            "`@Factory` definitions instead; the Koin Compiler Plugin assembles them.",
+                    )
+                }
+
+                DiIssueKind.MANUAL_WEFT_INSTALL -> {
+                    appendLine(
+                        "- ${issue.location} creates the Weft runtime with `Weft { install(...) }`.",
+                    )
+                    appendLine(
+                        "  Build it from capability contributions instead: " +
+                            "`@Single fun weft(contributions: List<WeftContribution>): Weft = " +
+                            "Weft(contributions)`, or `Weft(getAll<WeftContribution>())`.",
+                    )
+                }
+            }
+        }
+        appendLine()
+        append(
+            "When the configuration genuinely exists only at runtime, keep it and record the reason on " +
+                "its own line: `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>` or " +
+                "`// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. The marker is a file-level opt-out and " +
+                "needs a written reason.",
         )
     }
 

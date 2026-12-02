@@ -379,5 +379,85 @@ class CodexPluginTests(unittest.TestCase):
         self.assertEqual(weft.verify_codex_plugin(), [])
 
 
+class DependencyInjectionLayoutTests(unittest.TestCase):
+    def _project_with_source(self, source: str) -> tuple[Path, dict]:
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        project = Path(temporary.name) / "sample-app"
+        profiles = weft.load_profiles()
+        weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+        presentation = project / "composeApp" / "src" / "commonMain" / "kotlin" / "run" / "thespot" / "app"
+        presentation.mkdir(parents=True, exist_ok=True)
+        (presentation / "DependencyInjection.kt").write_text(source, encoding="utf-8")
+        return project, profiles
+
+    def test_manual_koin_dsl_is_reported(self) -> None:
+        project, _ = self._project_with_source(
+            "import org.koin.dsl.module\nmodule { single { TimeSource() } }\n"
+        )
+
+        errors = weft.verify_di_layout(project)
+
+        self.assertTrue(any("Koin DSL" in error for error in errors), errors)
+
+    def test_koin_dsl_allow_marker_requires_a_reason(self) -> None:
+        allowed, _ = self._project_with_source(
+            "// WEFT_ALLOW_MANUAL_KOIN_DSL: legacy\n"
+            "import org.koin.dsl.module\nmodule { single { TimeSource() } }\n"
+        )
+        no_reason, _ = self._project_with_source(
+            "// WEFT_ALLOW_MANUAL_KOIN_DSL:\n"
+            "import org.koin.dsl.module\nmodule { single { TimeSource() } }\n"
+        )
+
+        self.assertEqual(weft.verify_di_layout(allowed), [])
+        self.assertTrue(weft.verify_di_layout(no_reason))
+
+    def test_manual_weft_install_is_reported(self) -> None:
+        project, _ = self._project_with_source(
+            "fun app() { val weft = Weft { install(Gps) } }\n"
+        )
+
+        errors = weft.verify_di_layout(project)
+
+        self.assertTrue(any("WeftContribution" in error for error in errors), errors)
+
+    def test_weft_install_allow_marker_silences_the_finding(self) -> None:
+        project, _ = self._project_with_source(
+            "// WEFT_ALLOW_MANUAL_WEFT_INSTALL: native app key comes from the session\n"
+            "fun app() { val weft = Weft { install(Gps) } }\n"
+        )
+
+        self.assertEqual(weft.verify_di_layout(project), [])
+
+    def test_annotated_graph_and_contribution_runtime_pass(self) -> None:
+        project, _ = self._project_with_source(
+            "@Module @ComponentScan @Configuration\n"
+            "class AppWeftModule {\n"
+            "    @Single fun weft(contributions: List<WeftContribution>) = Weft(contributions)\n"
+            "}\n"
+            "val weft = Weft(getAll<WeftContribution>())\n"
+        )
+
+        self.assertEqual(weft.verify_di_layout(project), [])
+
+    def test_comment_and_string_literals_do_not_trigger(self) -> None:
+        project, _ = self._project_with_source(
+            "// module { single { } }\n"
+            "@Composable fun Screen() { Text(\"install(Gps)\") }\n"
+        )
+
+        self.assertEqual(weft.verify_di_layout(project), [])
+
+    def test_verify_project_reports_manual_wiring(self) -> None:
+        project, profiles = self._project_with_source(
+            "fun app() { val weft = Weft { install(Gps) } }\n"
+        )
+
+        errors = weft.verify_project(project, profiles)
+
+        self.assertTrue(any("WeftContribution" in error for error in errors), errors)
+
+
 if __name__ == "__main__":
     unittest.main()

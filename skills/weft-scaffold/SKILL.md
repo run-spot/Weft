@@ -1,6 +1,6 @@
 ---
 name: weft-scaffold
-description: "Generate a reviewable KMP/CMP project layout from a chosen Weft profile. Use after architecture decisions; the current scaffold is structural and does not create build-ready Gradle or Xcode projects."
+description: "Generate or extend a reviewable KMP/CMP Weft project layout from a chosen profile. Use after architecture decisions and for any implementation step that adds a module, Koin definitions, the Weft runtime, or startup code, so the DI wiring lands in the annotated pattern rather than a hand-written Koin DSL."
 ---
 
 # Weft Scaffold
@@ -21,6 +21,33 @@ The scaffold writes a hierarchical AGENTS.md landmark: a project-root `AGENTS.md
 The generator refuses non-empty output directories. Do not delete or overwrite existing project content to make generation succeed.
 
 The generated WEFT.md records the backend path, PKCE auth flow, required Ktor Client/Ktorfit/Kotlin Serialization stack, Montage design system, Koin Annotations composition root, `navigation: nav3-koin-getall` (Navigation 3 with `weft-navigation`, a feature `@Factory` `WeftNavEntry`, and `getAll<WeftNavEntry>()`), multi-project Gradle layout, included `build-logic`, strict dependency policy, top-level module layout, and `ios_implementation: kotlin-first`. Montage KMP is the only Compose UI/design-system library an app module may declare, and declaring Compose Material (`androidx.compose.material*`, `org.jetbrains.compose.material*`) directly is a policy violation. A module that declares Compose UI foundations also declares Montage. A client-only record uses `backend: none` and `module_layout: top-level-core-feature`, and its project contains no server or Supabase module.
+
+## Wire dependency injection and the Weft runtime
+
+Use the annotated composition root and contribution-built runtime:
+
+```kotlin
+@Module
+@ComponentScan
+@Configuration
+class AppWeftModule {
+    @Single
+    fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+}
+
+@KoinApplication
+class AppKoinApplication
+
+startKoin<AppKoinApplication> {
+    properties(mapOf("weft.kakaoMap.nativeAppKey" to kakaoNativeAppKey))
+}
+```
+
+Koin Annotations is the only accepted graph: use `@Module`, `@ComponentScan`, and `@Configuration` on module classes, `@Single` or `@Factory` on definitions, and constructor injection. Do not build a graph with `module { ... }`, `singleOf(...)`, `factoryOf(...)`, or `startKoin { modules(...) }`; the Koin Compiler Plugin assembles the annotated graph.
+
+Build `Weft` from capability contributions with `Weft(getAll<WeftContribution>())` or the `@Single` definition above. Capability modules own plugin registration and read credentials from Koin properties. A runtime-only configuration may keep one `Weft { install(...) }` factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent requires `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both file-level markers need a written reason and are accepted by `verifyWeftPlugins`.
+
+The `build-logic` conventions apply `io.insert-koin.compiler.plugin` (not the deprecated KSP processor) and the `weft.*` conventions. Product Koin coordinates stay in the presentation module, and the `gradle/libs.versions.toml` `koin-*` aliases are the only source of versions.
 
 Preview every UI composable. The structural scaffold only creates source-set placeholders, so when you implement a screen on top of it, add a `@Preview @Composable` function with deterministic sample data for every concrete `@Composable` in scanned sources because the scanner cannot infer which composables render UI; `verifyWeftPlugins` fails when that coverage is missing. A non-previewable adapter uses a function-level `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` with an adjacent reason comment.
 

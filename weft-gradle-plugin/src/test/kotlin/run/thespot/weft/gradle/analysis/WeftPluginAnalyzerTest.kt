@@ -810,6 +810,7 @@ class WeftPluginAnalyzerTest {
     fun passesWhenInstalledPluginProvidesTheResolvedCapability() {
         val analysis = analyze(
             "src/commonMain/kotlin/App.kt" to """
+                // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for Weft plugin installation analysis
                 val weft = Weft {
                     install(NaverMap) {
                         applicationKey = "naver-app-key"
@@ -876,6 +877,7 @@ class WeftPluginAnalyzerTest {
                 }
             """.trimIndent(),
             "src/commonMain/kotlin/Screen.kt" to """
+                // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for Weft plugin installation analysis
                 val weft = Weft { install(WeftLogin) }
 
                 fun signIn() = weft.get<LoginPlugin>()
@@ -895,6 +897,7 @@ class WeftPluginAnalyzerTest {
                 }
             """.trimIndent(),
             "src/commonMain/kotlin/Screen.kt" to """
+                // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for Weft plugin installation analysis
                 val weft = Weft { install(WeftPush) }
 
                 fun register() = weft.get<PushPlugin>()
@@ -1058,4 +1061,42 @@ class WeftPluginAnalyzerTest {
         val sources = files.map { (path, text) -> KotlinSourceFile(path, text) }
         return WeftPluginAnalyzer(WeftAnalysisOptions()).analyze(sources)
     }
+
+    @kotlin.test.Test
+    fun manualWiringIsInvalidAndReportsFixGuidance() {
+        val analysis = analyze(
+            "Application.kt" to """
+                val graph = module { single { TimeSource() } }
+            """.trimIndent(),
+        )
+        val report = WeftReport.offline(analysis)
+
+        kotlin.test.assertFalse(analysis.isValid)
+        kotlin.test.assertTrue(report.contains("Weft dependency-injection verification failed"), report)
+        kotlin.test.assertTrue(report.contains("@Module @ComponentScan @Configuration"), report)
+        kotlin.test.assertTrue(report.contains("WEFT_ALLOW_MANUAL_KOIN_DSL"), report)
+    }
+
+    @kotlin.test.Test
+    fun annotatedWiringKeepsAnalysisValid() {
+        val analysis = analyze(
+            "Application.kt" to """
+                @Module
+                @ComponentScan
+                @Configuration
+                class AppWeftModule {
+                    @Single
+                    fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+                }
+
+                @KoinApplication
+                class AppKoinApplication
+
+                startKoin<AppKoinApplication> { }
+            """.trimIndent(),
+        )
+
+        kotlin.test.assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
 }
