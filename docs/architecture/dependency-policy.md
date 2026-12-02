@@ -6,7 +6,7 @@ Every Weft app uses the same required quality baseline. The stack is a project c
 
 - **HTTP:** `ktor-client-core`, `ktor-client-okhttp` for Android, `ktor-client-darwin` for Apple targets, `ktor-serialization-kotlinx-json`, and `de.jensklingenberg.ktorfit:ktorfit-lib-light`. Define remote APIs with Ktorfit in `core/network`; keep transport, serialization, and engine selection in that module. Use one shared version catalog for library and plugin versions.
 - **Dependency injection:** `io.insert-koin:koin-core` and `io.insert-koin:koin-annotations` in the profile's composition-root module. Declare app modules and definitions with Koin annotations, then assemble the graph at the app entry point. Use the Koin Compiler Plugin through build logic. Do not use the deprecated Koin KSP processor. The Weft library's direct `Weft { install(...) }` API remains available to library consumers; Weft app profiles use the annotated Koin composition root.
-- **Design system:** `run.thespot.montage:montage-kmp` for Compose app UI. Apply Montage theme, tokens, and components consistently; do not build parallel one-off button, typography, or color systems in feature modules.
+- **Design system:** `run.thespot.montage:montage-kmp` for Compose app UI. Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (`androidx.compose.material*`, `org.jetbrains.compose.material*`) directly is a policy violation.
 - **Gradle structure:** every app is a Gradle multi-project build with an included `build-logic` build and a shared version catalog at `gradle/libs.versions.toml`. Every Gradle project module applies a convention plugin from the `weft.*` namespace. Convention plugins own shared Kotlin, KMP, Compose, KSP, Koin Compiler Plugin, test, and Android configuration. Product dependencies stay declared in the module that uses them so Weft verification can inspect them.
 
 The app client uses top-level `core/<capability>` and `feature/<capability>` namespaces, which map directly to `:core:<capability>` and `:feature:<capability>` Gradle projects. `core/network` owns the Ktor/Ktorfit clients and data adapters. CMP profiles place the composition root and Montage UI in `composeApp`; KMP-core profiles place Kotlin UI and the composition root in `feature/home`. Backend implementation stays in the selected `server/` or `supabase/` boundary.
@@ -15,12 +15,18 @@ Client-only profiles generate no server or Supabase module. They keep state on t
 
 The versions of Ktorfit, KSP, Koin, Montage, Kotlin, Compose, Gradle, AGP, and Xcode must be selected together and validated for Android and iOS. Do not silently replace a required library when a tuple fails. Record the incompatibility as a blocker, choose a compatible tuple, and verify both platform builds before calling the scaffold build-ready.
 
+## Compose UI and design system rule
+
+Montage KMP (`run.thespot.montage:montage-kmp`) is the only Compose UI/design-system library an app or feature module may declare directly. Declaring Compose Material (`androidx.compose.material*`, `org.jetbrains.compose.material*`) directly is a policy violation. Compose runtime, UI, foundation, and (when needed) `components-resources` are approved foundations. The measured `montage-kmp:0.0.12` metadata exposes Compose runtime, UI, foundation, and Material3 dependencies with `implementation` scope only; those Compose APIs are not exposed on a consumer compile classpath. A module that directly declares Compose UI foundations must also declare Montage in that same module; `weft { requireMontageForComposeUi = true }` is the default.
+
+Direct declarations from `androidx.compose.material`, `androidx.compose.material3`, `org.jetbrains.compose.material`, and `org.jetbrains.compose.material3`, including their subgroups and material-icons, are forbidden because they create a second design system beside Montage and split tokens and themes. The `grr-drive-log` app previously diverged by directly declaring Material3. If a component is missing, do not work around Montage in the app; add it to Montage or Weft through a policy change. A genuine exception can approve only one coordinate with `weft { allowedDependencies.add("group:name") }`.
+
 ## Other approved direct dependencies
 
 Application modules may also directly depend on:
 
 - Weft artifacts in `run.thespot.weft` whose artifact IDs start with `weft-`.
-- Kotlin, coroutines, serialization runtime, Compose Multiplatform, and the AndroidX Compose, Activity, Credentials, Lifecycle, SavedState, and Core foundation artifacts required by the selected profile.
+- Kotlin, coroutines, serialization runtime, Compose runtime/UI/foundation (including `org.jetbrains.compose.runtime`, `org.jetbrains.compose.ui`, `org.jetbrains.compose.foundation`, and required `components-resources`), plus approved AndroidX Activity, Credentials, Lifecycle, SavedState, and Core foundations. Material and Material3 groups are excluded.
 - Koin artifacts needed by the required annotated app graph.
 
 These foundations are listed in [the machine-readable dependency policy](../../harness/dependency-policy.json). Kotlin/Gradle plugins, Android SDKs, and Apple SDKs are toolchain or platform APIs, not application libraries.
@@ -48,7 +54,7 @@ Maven Central distributes the Kotlin bridge artifact; it does not embed the Swif
 
 Every app chooses Spring Boot, Supabase, or client-only. A separately operated Spring Boot server is present only in Spring-backed profiles. Supabase-backed profiles include their Supabase project boundary but do not add a JVM server module. Client-only profiles have no Weft-operated backend. Server-only dependencies are outside the app allowlist and must follow the selected backend architecture.
 
-Weft app convention plugins apply `:weft-gradle-plugin` (`id("run.thespot.weft.verify")`) and set `weft { enforceDependencyWhitelist = true }` by default. Generic consumers of the Gradle plugin opt in explicitly. `verifyWeftDependencies` runs with `check` and fails on a declared `group:name` that `allowedDependencyGroups` or `allowedDependencies` does not approve. The task inspects declared external modules only — project and file dependencies are skipped, test source sets are outside the allowlist, and an approved library may bring any transitive dependency its API needs. The machine-readable list in [`harness/dependency-policy.json`](../../harness/dependency-policy.json) remains the source of truth; the Gradle defaults mirror its platform groups.
+Weft app convention plugins apply `:weft-gradle-plugin` (`id("run.thespot.weft.verify")`) and set `weft { enforceDependencyWhitelist = true }` by default. Generic consumers of the Gradle plugin opt in explicitly. `verifyWeftDependencies` runs with `check`, rejects direct Compose Material groups, and requires Montage when Compose UI-layer dependencies are declared. Other dependencies fail when neither `allowedDependencyGroups` nor `allowedDependencies` approves them. Exact `allowedDependencies` entries are the explicit exception path. The task inspects declared external modules only — project and file dependencies are skipped, test source sets are outside the allowlist, and an approved library may bring any transitive dependency its API needs. The machine-readable list in [`harness/dependency-policy.json`](../../harness/dependency-policy.json) remains the source of truth; the Gradle defaults mirror its platform groups.
 
 ## References
 
@@ -59,4 +65,6 @@ Weft app convention plugins apply `:weft-gradle-plugin` (`id("run.thespot.weft.v
 - [Gradle Java Platform and Maven BOMs](https://docs.gradle.org/current/userguide/java_platform_plugin.html)
 - [Kotlin SwiftPM import into KMP](https://kotlinlang.org/docs/multiplatform/multiplatform-spm-import.html)
 
-Reviewed 2026-11-29. This policy records required library families and build roles, not a currently supported version tuple. Version support still requires official compatibility evidence and successful Weft CI.
+Measured on 2026-12-02 on macOS x86_64 with AGP 9.3.1 and Gradle 9.7.0: Kotlin 2.4.21 / Compose Multiplatform 1.12.1 compiled Montage 0.0.12 `DesignSystemTheme` and `WantedButton` when Compose runtime/UI 1.12.1 were explicitly declared. The 0.0.12 module metadata declares Compose dependencies with `implementation` scope only. iOS target consumption and the Kotlin 2.2.20 / Compose 1.10.0 tuple remain unverified. This measurement is not a supported-version claim; version support still requires Weft CI.
+
+Reviewed 2026-12-02.

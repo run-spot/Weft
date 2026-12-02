@@ -28,3 +28,7 @@ Do not use the deprecated Koin KSP processor. Ktorfit uses KSP; Koin uses its Co
 Each profile is a Gradle multi-project build with a root version catalog at `gradle/libs.versions.toml` and an included `build-logic` build. Preserve the distinct Android and iOS entry points required by the selected profile. Apply the strict direct-dependency allowlist and reject dependencies outside its approved coordinates.
 
 Every Weft app profile selects Spring Boot, Supabase, or client-only and uses OAuth 2.0 Authorization Code with PKCE for native sign-in. A self-operated server selects Spring Boot; use Supabase when the app needs a backend without a separately operated server. Client-only uses device-local state, generates no server or Supabase module, and may use an external PKCE-capable OIDC issuer when the app signs users in. All three paths use the same required libraries and allowlist. Keep provider secrets and privileged keys out of client code.
+
+## Compose design system
+
+Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (androidx.compose.material*, org.jetbrains.compose.material*) directly is a policy violation. Compose runtime/UI/foundation are approved foundations, but modules declaring them must also declare `run.thespot.montage:montage-kmp`. If a component is missing, add it to Montage or Weft through a policy change. A genuine coordinate-specific exception uses `weft { allowedDependencies.add("group:name") }`.
