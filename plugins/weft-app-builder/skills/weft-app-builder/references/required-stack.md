@@ -32,3 +32,9 @@ Every Weft app profile selects Spring Boot, Supabase, or client-only and uses OA
 ## Compose design system
 
 Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (androidx.compose.material*, org.jetbrains.compose.material*) directly is a policy violation. Compose runtime/UI/foundation are approved foundations, but modules declaring them must also declare `run.thespot.montage:montage-kmp`. If a component is missing, add it to Montage or Weft through a policy change. A genuine coordinate-specific exception uses `weft { allowedDependencies.add("group:name") }`.
+
+## Compose previews
+
+Preview every UI composable. Each concrete `@Composable` that renders UI ships with a `@Preview @Composable` function that calls it directly and supplies deterministic sample state, and `verifyWeftPlugins` fails the build when that coverage is missing. Parameterized screens and components use a `*Preview` wrapper with fake state and fake Weft capabilities, never network calls or production credentials.
+
+Use the canonical annotation identities `androidx.compose.runtime.Composable` and either `androidx.compose.ui.tooling.preview.Preview` or `org.jetbrains.compose.ui.tooling.preview.Preview`. Direct imports, direct import aliases, and source `typealias` chains that resolve to those identities are recognized; external typealiases are outside the scanner's guarantee, so write the canonical import. A non-previewable platform adapter or SDK bridge uses `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` on that function only, with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` directly on the preceding line.

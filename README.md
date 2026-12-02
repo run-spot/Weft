@@ -195,6 +195,8 @@ weft {
 
 This declaration is only for static analysis; runtime installation still comes from Koin. `verifyWeftHealth` runs the health checks instead, and fails when a credential is blank, rejected (401/403), or the endpoint is unreachable.
 
+`verifyWeftPlugins` also enforces Compose preview coverage offline. Every concrete `@Composable` needs a `@Preview @Composable` function that calls it (a `*Preview` wrapper with deterministic sample data for parameterized screens), or the build fails with the composable name and `file:line`. The scanner recognizes the canonical `androidx.compose.runtime.Composable` and `androidx.compose.ui.tooling.preview.Preview` (or `org.jetbrains.compose.ui.tooling.preview.Preview`) identities, their direct imports and import aliases, and source `typealias` chains that resolve to them; an external typealias cannot be resolved, so write the canonical import. Coverage requires a unique unqualified call resolved by same-package visibility or a direct explicit import — qualified calls and wildcard-only cross-package calls do not count. A composable that cannot render in a preview takes `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` on that function only, with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` on the line directly above it; a blank line or another comment invalidates it, and file-level suppression never applies. The successful run reports how many composables and previews were analyzed.
+
 `verifyWeftDependencies` enforces the direct-dependency allowlist. Weft app convention plugins enable it by default; generic consumers can also enable it directly:
 
 ~~~kotlin

@@ -24,6 +24,7 @@ Check:
 - Every direct application dependency is in `harness/dependency-policy.json`; report any unapproved or unparsed dependency as a blocking policy violation.
 - Every app contains the required Ktor Client/Ktorfit/Kotlin Serialization, Koin Annotations/Compiler Plugin, and Montage dependencies in their profile-owned modules. Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (androidx.compose.material*, org.jetbrains.compose.material*) directly is a policy violation.
 - The app is a Gradle multi-project build with an included `build-logic` build, a central version catalog, and a `weft.*` convention plugin applied in every Gradle project module.
+- Preview every UI composable: each concrete UI `@Composable` has `@Preview @Composable` coverage with deterministic sample data, or a function-level `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` with an adjacent reason comment. `verifyWeftPlugins` reports missing coverage as blocking, and preview code contains no network calls or production credentials.
 - Weft app conventions enable dependency verification by default; a missing required library, convention, or module boundary is blocking.
 - Kotlin owns iOS app startup/delegate behavior, screens, and app logic. Swift is limited to a thin Xcode bootstrap, native widgets/extensions, or the Objective-C-visible SDK façade.
 - A Swift-only SDK bridge uses a minimal Objective-C-visible SwiftPM façade imported into KMP, with the Kotlin wrapper published as a Weft Maven artifact.

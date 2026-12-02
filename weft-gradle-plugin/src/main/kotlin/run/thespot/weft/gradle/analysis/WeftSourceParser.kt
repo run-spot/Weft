@@ -16,15 +16,553 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
 
     fun parse(): ParsedFile {
         val installs = parseInstalls()
+        val packageName = parsePackageName()
+        val imports = parseImports()
         return ParsedFile(
+            packageName = packageName,
             declarations = parseDeclarations(),
             installs = installs.map { it.site },
             lookups = parseLookups(),
             healthChecks = parseHealthChecks(),
             secretIssues = parseSecrets() + parseForbiddenKoinProperties() +
                 installs.flatMap { it.forbiddenProperties },
+            functions = parseFunctions(packageName),
+            imports = imports,
+            typeAliases = parseTypeAliases(packageName),
+            declaredTypes = parseDeclaredTypes(packageName),
         )
     }
+
+    private fun parsePackageName(): String = packageRegex.find(clean)?.groupValues?.get(1).orEmpty()
+
+    private fun parseImports(): List<SourceImport> = importRegex.findAll(clean).map { match ->
+        val rawName = match.groupValues[1]
+        val isWildcard = rawName.endsWith(".*")
+        SourceImport(
+            qualifiedName = rawName.removeSuffix(".*"),
+            alias = match.groupValues[2].ifBlank { null },
+            isWildcard = isWildcard,
+        )
+    }.toList()
+
+    private fun parseTypeAliases(packageName: String): List<SourceTypeAlias> =
+        typeAliasRegex.findAll(clean).map { match ->
+            SourceTypeAlias(
+                name = match.groupValues[1],
+                target = match.groupValues[2],
+                packageName = packageName,
+                location = file.locationAt(match.range.first),
+            )
+        }.toList()
+
+    private fun parseDeclaredTypes(packageName: String): List<SourceDeclaredType> =
+        declaredTypeRegex.findAll(clean).map { match ->
+            SourceDeclaredType(name = match.groupValues[1], packageName = packageName)
+        }.toList()
+
+    /**
+     * Finds all source function declarations, including non-composable functions. The analyzer
+     * needs the complete name set so an unqualified preview call cannot guess across overloads.
+     */
+    private fun parseFunctions(packageName: String): List<FunctionDeclaration> {
+        val ownerRanges = parseOwnerRanges()
+        val drafts = mutableListOf<FunctionDraft>()
+
+        for (match in functionKeywordRegex.findAll(clean)) {
+            val keywordEnd = match.range.last + 1
+            val parametersOpen = findFunctionParametersOpen(keywordEnd) ?: continue
+            val header = clean.substring(keywordEnd, parametersOpen)
+            val name = parseFunctionName(header)?.first ?: continue
+            val parametersClose = SourceText.findMatching(clean, parametersOpen, '(', ')') ?: continue
+            val body = findFunctionBody(parametersClose + 1) ?: FunctionBody.none
+            val prefix = parseFunctionPrefix(match.range.first)
+            val owners = ownerRanges
+                .filter { match.range.first > it.bodyOpen && match.range.first < it.bodyClose }
+                .sortedBy { it.bodyOpen }
+                .map { it.name }
+            drafts += FunctionDraft(
+                name = name,
+                declarationStart = match.range.first,
+                declarationEnd = when {
+                    !body.hasBody -> parametersClose + 1
+                    body.isBlock -> body.end + 1
+                    else -> body.end
+                },
+                location = file.locationAt(match.range.first),
+                packageName = packageName,
+                ownerPath = owners,
+                isConcrete = body.hasBody && "abstract" !in prefix.modifiers && "expect" !in prefix.modifiers,
+                isSuppressed = prefix.annotations.any { annotation ->
+                    annotation.name == "Suppress" &&
+                        annotation.arguments?.let { KotlinStringLiterals.decode(it.trim())?.value } ==
+                        WEFT_PREVIEW_SUPPRESSION &&
+                        hasAdjacentSuppressionReason(annotation.start)
+                },
+                annotations = prefix.annotations.map { annotation ->
+                    FunctionAnnotation(
+                        name = annotation.name,
+                        location = file.locationAt(annotation.start),
+                    )
+                },
+                body = body,
+            )
+        }
+
+        return drafts.map { draft ->
+            val calls = if (draft.body.hasBody) {
+                val nestedDeclarationRanges = drafts
+                    .asSequence()
+                    .filter { it.declarationStart >= draft.body.start && it.declarationStart < draft.body.end }
+                    .map { it.declarationStart until it.declarationEnd }
+                    .toList()
+                parseCalls(draft.body.start, draft.body.end, nestedDeclarationRanges)
+            } else {
+                emptyList()
+            }
+            FunctionDeclaration(
+                name = draft.name,
+                location = draft.location,
+                packageName = draft.packageName,
+                ownerPath = draft.ownerPath,
+                isConcrete = draft.isConcrete,
+                isSuppressed = draft.isSuppressed,
+                annotations = draft.annotations,
+                calls = calls,
+            )
+        }
+    }
+
+    private fun parseOwnerRanges(): List<OwnerRange> {
+        val owners = mutableListOf<OwnerRange>()
+        val companionMatches = companionObjectRegex.findAll(clean).toList()
+        val companionOffsets = companionMatches.mapTo(hashSetOf()) { match ->
+            clean.indexOf("object", match.range.first)
+        }
+
+        for (match in declarationRegex.findAll(clean)) {
+            if (match.groupValues[1] == "object" && match.range.first in companionOffsets) continue
+            val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
+            val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
+            owners += OwnerRange(name = match.groupValues[2], bodyOpen = bodyOpen, bodyClose = bodyClose)
+        }
+
+        for (match in companionMatches) {
+            val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
+            val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
+            val name = match.groupValues[1].ifBlank { "Companion" }
+            owners += OwnerRange(name = name, bodyOpen = bodyOpen, bodyClose = bodyClose)
+        }
+
+        for (match in anonymousObjectRegex.findAll(clean)) {
+            if (match.range.first in companionOffsets) continue
+            val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
+            val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
+            owners += OwnerRange(name = "<anonymous object>", bodyOpen = bodyOpen, bodyClose = bodyClose)
+        }
+
+        return owners
+    }
+
+    private fun findOwnerBodyOpen(start: Int): Int? {
+        var angleDepth = 0
+        var parenDepth = 0
+        var bracketDepth = 0
+        var index = start
+        while (index < clean.length) {
+            when (val character = clean[index]) {
+                '<' -> angleDepth++
+                '>' -> angleDepth = (angleDepth - 1).coerceAtLeast(0)
+                '(' -> parenDepth++
+                ')' -> parenDepth = (parenDepth - 1).coerceAtLeast(0)
+                '[' -> bracketDepth++
+                ']' -> bracketDepth = (bracketDepth - 1).coerceAtLeast(0)
+                '{' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) return index
+                ';' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) return null
+                '\n' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) {
+                    val next = skipBlanks(index + 1)
+                    if (startsNewDeclaration(next)) return null
+                }
+            }
+            index++
+        }
+        return null
+    }
+
+    private fun findFunctionParametersOpen(start: Int): Int? {
+        var index = skipBlanks(start)
+        if (clean.startsWith("interface", index) && isWordEnd(index + "interface".length)) return null
+
+        var angleDepth = 0
+        var bracketDepth = 0
+        while (index < clean.length) {
+            when (val character = clean[index]) {
+                '<' -> angleDepth++
+                '>' -> angleDepth = (angleDepth - 1).coerceAtLeast(0)
+                '[' -> bracketDepth++
+                ']' -> bracketDepth = (bracketDepth - 1).coerceAtLeast(0)
+                '(' -> if (angleDepth == 0 && bracketDepth == 0) return index
+                '{', '=', ';' -> if (angleDepth == 0 && bracketDepth == 0) return null
+                '\n' -> if (angleDepth == 0 && bracketDepth == 0) {
+                    val next = skipBlanks(index + 1)
+                    if (startsNewDeclaration(next)) return null
+                }
+            }
+            index++
+        }
+        return null
+    }
+
+    private fun isWordEnd(offset: Int): Boolean =
+        offset >= clean.length || !(clean[offset].isLetterOrDigit() || clean[offset] == '_')
+
+    private fun parseFunctionName(header: String): Pair<String, Int>? {
+        var end = header.length
+        while (end > 0 && header[end - 1].isWhitespace()) end--
+        if (end == 0) return null
+
+        // Drop an optional function type-parameter list after the name, as in `fun card<T>(...)`.
+        if (header[end - 1] == '>') {
+            val open = findMatchingAngleBackward(header, end - 1) ?: return null
+            end = open
+            while (end > 0 && header[end - 1].isWhitespace()) end--
+        }
+
+        var nameStart = end
+        while (nameStart > 0 && (header[nameStart - 1].isLetterOrDigit() || header[nameStart - 1] == '_')) {
+            nameStart--
+        }
+        if (nameStart == end) return null
+        val name = header.substring(nameStart, end)
+        if (!identifierRegex.matches(name)) return null
+        return name to nameStart
+    }
+
+    private fun findFunctionBody(start: Int): FunctionBody? {
+        var angleDepth = 0
+        var parenDepth = 0
+        var bracketDepth = 0
+        var index = start
+        while (index < clean.length) {
+            when (val character = clean[index]) {
+                '<' -> angleDepth++
+                '>' -> angleDepth = (angleDepth - 1).coerceAtLeast(0)
+                '(' -> parenDepth++
+                ')' -> parenDepth = (parenDepth - 1).coerceAtLeast(0)
+                '[' -> bracketDepth++
+                ']' -> bracketDepth = (bracketDepth - 1).coerceAtLeast(0)
+                '{' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) {
+                    val close = SourceText.findMatching(clean, index, '{', '}') ?: return null
+                    return FunctionBody(start = index + 1, end = close, hasBody = true, isBlock = true)
+                }
+
+                '=' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) {
+                    val expressionStart = index + 1
+                    return FunctionBody(
+                        start = expressionStart,
+                        end = findExpressionBodyEnd(expressionStart),
+                        hasBody = true,
+                        isBlock = false,
+                    )
+                }
+
+                ';', '}' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) return null
+                '\n' -> if (angleDepth == 0 && parenDepth == 0 && bracketDepth == 0) {
+                    val next = skipBlanks(index + 1)
+                    if (next >= clean.length || startsNewDeclaration(next)) return null
+                }
+            }
+            index++
+        }
+        return null
+    }
+
+    private fun findExpressionBodyEnd(start: Int): Int {
+        var parenDepth = 0
+        var bracketDepth = 0
+        var braceDepth = 0
+        var hasExpressionToken = false
+        var index = start
+        while (index < clean.length) {
+            when (clean[index]) {
+                '(' -> parenDepth++
+                ')' -> parenDepth = (parenDepth - 1).coerceAtLeast(0)
+                '[' -> bracketDepth++
+                ']' -> bracketDepth = (bracketDepth - 1).coerceAtLeast(0)
+                '{' -> braceDepth++
+                '}' -> if (braceDepth > 0) braceDepth-- else return index
+                ';' -> if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
+                    return index
+                }
+
+                '\n' -> if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
+                    val next = skipBlanks(index + 1)
+                    if (
+                        startsNewDeclaration(next) ||
+                        (hasExpressionToken && startsSiblingStatement(next, start, index))
+                    ) {
+                        return index
+                    }
+                }
+            }
+            if (!clean[index].isWhitespace()) hasExpressionToken = true
+            index++
+        }
+        return clean.length
+    }
+
+    /**
+     * Detects statements that can follow an expression-bodied local function in its enclosing block.
+     * Continuation operators and an unfinished multiline `if` condition remain part of the expression.
+     */
+    private fun startsSiblingStatement(from: Int, expressionStart: Int, lineEnd: Int): Boolean {
+        if (from >= clean.length) return false
+        if (isPendingIfCondition(expressionStart, lineEnd)) return false
+        if (lineContinuesExpression(lineEnd)) return false
+
+        val word = identifierRegex.find(clean, from)?.takeIf { it.range.first == from }?.value
+        if (word in siblingStatementKeywords) return true
+
+        val parenthesizedCall = callRegex.find(clean, from)?.takeIf { it.range.first == from }
+        if (parenthesizedCall != null && parenthesizedCall.groupValues[1] !in nonCallKeywords) return true
+
+        val trailingLambdaCall = trailingLambdaCallRegex.find(clean, from)?.takeIf { it.range.first == from }
+        if (
+            trailingLambdaCall != null &&
+            trailingLambdaCall.groupValues[1] !in nonCallKeywords &&
+            !isTrailingLambdaDeclarationOrTypeReference(from)
+        ) {
+            return true
+        }
+
+        val qualifiedCall = qualifiedCallRegex.find(clean, from)?.takeIf { it.range.first == from }
+        if (qualifiedCall != null && qualifiedCall.groupValues[1] !in nonCallKeywords) return true
+
+        val assignment = assignmentStartRegex.find(clean, from)?.takeIf { it.range.first == from }
+        return assignment != null
+    }
+
+    private fun isPendingIfCondition(expressionStart: Int, lineEnd: Int): Boolean {
+        val first = skipBlanks(expressionStart)
+        val ifWord = identifierRegex.find(clean, first)?.takeIf { it.range.first == first } ?: return false
+        if (ifWord.value != "if") return false
+        val open = clean.indexOf('(', ifWord.range.last + 1).takeIf { it in (ifWord.range.last + 1) until lineEnd }
+            ?: return false
+        val close = SourceText.findMatching(clean, open, '(', ')') ?: return true
+        return skipBlanks(close + 1) >= lineEnd
+    }
+
+    private fun lineContinuesExpression(lineEnd: Int): Boolean {
+        var index = lineEnd - 1
+        while (index >= 0 && clean[index].isWhitespace()) index--
+        return clean.getOrNull(index) in expressionContinuationCharacters
+    }
+
+    private fun isTrailingLambdaDeclarationOrTypeReference(offset: Int): Boolean {
+        if (previousNonWhitespaceCharacter(offset) == ':') return true
+        return precedingIdentifier(offset) in typeDeclarationKeywords
+    }
+
+    private fun precedingIdentifier(offset: Int): String? {
+        var end = offset
+        while (end > 0 && clean[end - 1].isWhitespace()) end--
+        var start = end
+        while (start > 0 && (clean[start - 1].isLetterOrDigit() || clean[start - 1] == '_')) start--
+        return clean.substring(start, end).takeIf { start < end }
+    }
+
+    private fun findMatchingAngleBackward(value: String, closeIndex: Int): Int? {
+        var depth = 0
+        var index = closeIndex
+        while (index >= 0) {
+            when (value[index]) {
+                '>' -> depth++
+                '<' -> {
+                    depth--
+                    if (depth == 0) return index
+                }
+            }
+            index--
+        }
+        return null
+    }
+
+    private fun parseFunctionPrefix(functionStart: Int): FunctionPrefix {
+        val annotations = mutableListOf<ParsedAnnotation>()
+        val modifiers = linkedSetOf<String>()
+        var cursor = functionStart
+
+        while (cursor > 0) {
+            cursor = skipWhitespaceBackward(cursor)
+            if (cursor <= 0) break
+
+            val annotation = parseAnnotationEndingAt(cursor)
+            if (annotation != null) {
+                annotations += annotation
+                cursor = annotation.start
+                continue
+            }
+
+            val word = trailingIdentifier(cursor) ?: break
+            if (word.value !in functionModifiers) break
+            modifiers += word.value
+            cursor = word.start
+        }
+
+        return FunctionPrefix(annotations = annotations.reversed(), modifiers = modifiers)
+    }
+
+    private fun parseAnnotationEndingAt(end: Int): ParsedAnnotation? {
+        var tokenEnd = end
+        var argumentStart: Int? = null
+        var argumentEnd: Int? = null
+
+        if (tokenEnd > 0 && clean[tokenEnd - 1] == ')') {
+            val open = findOpeningParenBackward(tokenEnd - 1) ?: return null
+            argumentStart = open + 1
+            argumentEnd = tokenEnd - 1
+            tokenEnd = open
+            while (tokenEnd > 0 && clean[tokenEnd - 1].isWhitespace()) tokenEnd--
+        }
+
+        var nameStart = tokenEnd
+        while (nameStart > 0 && isAnnotationNameCharacter(clean[nameStart - 1])) nameStart--
+        if (nameStart == tokenEnd || nameStart == 0 || clean[nameStart - 1] != '@') return null
+        val name = clean.substring(nameStart, tokenEnd)
+        val start = nameStart - 1
+        val arguments = if (argumentStart != null && argumentEnd != null) {
+            text.substring(argumentStart, argumentEnd)
+        } else {
+            null
+        }
+        return ParsedAnnotation(name = name, arguments = arguments, start = start)
+    }
+
+    private fun findOpeningParenBackward(closeIndex: Int): Int? {
+        var depth = 0
+        var index = closeIndex
+        while (index >= 0) {
+            when (clean[index]) {
+                ')' -> depth++
+                '(' -> {
+                    depth--
+                    if (depth == 0) return index
+                }
+            }
+            index--
+        }
+        return null
+    }
+
+    private fun isAnnotationNameCharacter(character: Char): Boolean =
+        character.isLetterOrDigit() || character == '_' || character == '.' || character == ':'
+
+    private fun skipWhitespaceBackward(start: Int): Int {
+        var index = start
+        while (index > 0 && clean[index - 1].isWhitespace()) index--
+        return index
+    }
+
+    private fun trailingIdentifier(end: Int): TrailingIdentifier? {
+        var start = end
+        while (start > 0 && (clean[start - 1].isLetterOrDigit() || clean[start - 1] == '_')) start--
+        if (start == end) return null
+        return TrailingIdentifier(value = clean.substring(start, end), start = start)
+    }
+
+    private fun hasAdjacentSuppressionReason(suppressAnnotationStart: Int): Boolean {
+        val lineStart = clean.lastIndexOf('\n', suppressAnnotationStart - 1) + 1
+        if (lineStart <= 0) return false
+        val previousLineEnd = lineStart - 1
+        val previousLineStart = clean.lastIndexOf('\n', previousLineEnd - 1) + 1
+        val previousLine = text.substring(previousLineStart, previousLineEnd).trimEnd('\r')
+        val match = suppressionReasonRegex.matchEntire(previousLine) ?: return false
+        return match.groupValues[1].trim().isNotEmpty()
+    }
+
+    private fun parseCalls(start: Int, end: Int, nestedDeclarationRanges: List<IntRange>): List<FunctionCallSite> {
+        if (start >= end) return emptyList()
+        val region = clean.substring(start, end)
+        val parsedCalls = mutableListOf<ParsedCall>()
+        callRegex.findAll(region).forEach { match ->
+            parsedCalls += ParsedCall(name = match.groupValues[1], offset = start + match.range.first)
+        }
+        trailingLambdaCallRegex.findAll(region).forEach { match ->
+            val offset = start + match.range.first
+            if (isTrailingLambdaDeclarationOrTypeReference(offset)) return@forEach
+            parsedCalls += ParsedCall(name = match.groupValues[1], offset = offset)
+        }
+
+        return parsedCalls.distinctBy { it.offset }.sortedBy { it.offset }.mapNotNull { call ->
+            val name = call.name
+            if (name in nonCallKeywords) return@mapNotNull null
+            val offset = call.offset
+            if (nestedDeclarationRanges.any { offset in it }) return@mapNotNull null
+            val previous = previousNonWhitespaceCharacter(offset)
+            if (previous == '@') return@mapNotNull null
+            FunctionCallSite(
+                name = name,
+                isQualified = previous == '.' || previous == ':',
+                location = file.locationAt(offset),
+            )
+        }.toList()
+    }
+
+    private fun previousNonWhitespaceCharacter(offset: Int): Char? {
+        var index = offset - 1
+        while (index >= 0 && clean[index].isWhitespace()) index--
+        return clean.getOrNull(index)
+    }
+
+    private data class FunctionDraft(
+        val name: String,
+        val declarationStart: Int,
+        val declarationEnd: Int,
+        val location: SourceLocation,
+        val packageName: String,
+        val ownerPath: List<String>,
+        val isConcrete: Boolean,
+        val isSuppressed: Boolean,
+        val annotations: List<FunctionAnnotation>,
+        val body: FunctionBody,
+    )
+
+    private data class ParsedCall(
+        val name: String,
+        val offset: Int,
+    )
+
+    private data class FunctionBody(
+        val start: Int,
+        val end: Int,
+        val hasBody: Boolean,
+        val isBlock: Boolean,
+    ) {
+        companion object {
+            val none = FunctionBody(start = 0, end = 0, hasBody = false, isBlock = false)
+        }
+    }
+
+    private data class FunctionPrefix(
+        val annotations: List<ParsedAnnotation>,
+        val modifiers: Set<String>,
+    )
+
+    private data class ParsedAnnotation(
+        val name: String,
+        val arguments: String?,
+        val start: Int,
+    )
+
+    private data class TrailingIdentifier(
+        val value: String,
+        val start: Int,
+    )
+
+    private data class OwnerRange(
+        val name: String,
+        val bodyOpen: Int,
+        val bodyClose: Int,
+    )
 
     // region Secrets
 
@@ -358,9 +896,13 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
      * break alone does not end the header.
      */
     private fun startsNewDeclaration(from: Int): Boolean {
-        val index = skipBlanks(from)
-        val rest = clean.substring(index)
-        return declarationStarters.any { rest.startsWith(it) }
+        var index = skipBlanks(from)
+        while (index < clean.length) {
+            val modifier = identifierRegex.find(clean, index)?.takeIf { it.range.first == index } ?: break
+            if (modifier.value !in functionModifiers) break
+            index = skipBlanks(modifier.range.last + 1)
+        }
+        return declarationStarters.any { clean.startsWith(it, index) }
     }
 
     private fun skipBlanks(start: Int): Int {
@@ -370,7 +912,41 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
     }
 
     private companion object {
+        const val WEFT_PREVIEW_SUPPRESSION = "WEFT_MISSING_COMPOSE_PREVIEW"
         val declarationRegex = Regex("""\b(class|object|interface)\s+([A-Za-z_][A-Za-z0-9_]*)""")
+        val packageRegex = Regex("""(?m)^[ \t]*package\s+([A-Za-z_][A-Za-z0-9_.]*)""")
+        val importRegex = Regex(
+            """(?m)^[ \t]*import\s+([A-Za-z_][A-Za-z0-9_.]*(?:\.\*)?)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?[ \t]*$""",
+        )
+        val typeAliasRegex = Regex(
+            """\btypealias\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Za-z_][A-Za-z0-9_.]*)""",
+        )
+        val declaredTypeRegex = Regex(
+            """\b(?:class|interface)\s+([A-Za-z_][A-Za-z0-9_]*)""",
+        )
+        val functionKeywordRegex = Regex("""\bfun\b""")
+        val identifierRegex = Regex("""[A-Za-z_][A-Za-z0-9_]*""")
+        val callRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\(""")
+        val trailingLambdaCallRegex = Regex("""(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*\{""")
+        val qualifiedCallRegex = Regex(
+            """(?:[A-Za-z_][A-Za-z0-9_]*\s*\.\s*)+([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^{}();]*>)?\s*(?:\(|\{)""",
+        )
+        val assignmentStartRegex = Regex("""([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=|>)""")
+        val suppressionReasonRegex = Regex("""[ \t]*//[ \t]*WEFT_MISSING_COMPOSE_PREVIEW:[ \t]*(.*?)[ \t]*$""")
+        val companionObjectRegex = Regex("""\bcompanion\s+object(?:\s+([A-Za-z_][A-Za-z0-9_]*))?""")
+        val anonymousObjectRegex = Regex("""\bobject\s*(?=[:{])""")
+        val functionModifiers = setOf(
+            "public", "private", "protected", "internal", "expect", "actual", "final", "open",
+            "abstract", "override", "lateinit", "tailrec", "operator", "infix", "inline", "external",
+            "suspend", "const", "data", "sealed", "annotation", "enum", "inner", "value", "companion",
+        )
+        val nonCallKeywords = setOf(
+            "if", "for", "while", "when", "catch", "synchronized", "try", "finally", "else", "do",
+            "return", "throw", "break", "continue", "object",
+        )
+        val typeDeclarationKeywords = setOf("class", "object", "interface")
+        val siblingStatementKeywords = setOf("return", "throw", "if", "when", "try", "for", "while", "do", "break", "continue", "synchronized")
+        val expressionContinuationCharacters = setOf('.', '?', '+', '-', '*', '/', '%', '&', '|', '=', '<', '>', ',', ':')
         val installRegex = Regex("""\binstall\s*\(""")
         val lookupRegex = Regex("""\.\s*get\s*<""")
         val healthCheckRegex = Regex("""\bWeftHealthCheck\s*\(""")

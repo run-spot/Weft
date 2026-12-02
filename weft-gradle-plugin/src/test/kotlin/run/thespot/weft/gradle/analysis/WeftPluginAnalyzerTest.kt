@@ -11,6 +11,729 @@ import kotlin.test.assertTrue
  */
 class WeftPluginAnalyzerTest {
     @Test
+    fun failsWhenComposableHasNoPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/ComposablePreview.kt" to """
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun Screen() {
+                    Text("Hello")
+                }
+            """.trimIndent(),
+        )
+        assertFalse(analysis.isValid)
+        assertTrue(WeftReport.offline(analysis).contains("Screen"))
+        assertTrue(WeftReport.offline(analysis).contains("src/commonMain/kotlin/ComposablePreview.kt:4"))
+    }
+
+    @Test
+    fun failsWhenCanonicalFullyQualifiedComposableAnnotationHasNoPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/FullyQualifiedTarget.kt" to """
+                @androidx.compose.runtime.Composable
+                fun FullyQualifiedTarget() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun acceptsUniquePreviewWrapperCallingParameterizedTarget() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Account.kt" to """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Composable
+                fun AccountCard(accountName: String, isActive: Boolean) {}
+
+                @Preview
+                @Composable
+                fun AccountCardPreview() {
+                    AccountCard("Ada", true)
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun acceptsCanonicalFullyQualifiedComposableAndPreviewAnnotations() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/FullyQualified.kt" to """
+                @androidx.compose.runtime.Composable
+                @androidx.compose.ui.tooling.preview.Preview
+                fun FullyQualifiedScreen() {}
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun acceptsCrossFileWrapperWithDirectCrossPackageImport() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/sample/screen/AccountCard.kt" to """
+                package sample.screen
+
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun AccountCard(accountName: String) {}
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/preview/AccountCardPreview.kt" to """
+                package sample.preview
+
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+                import sample.screen.AccountCard
+
+                @Preview
+                @Composable
+                fun AccountCardPreview() {
+                    AccountCard("Ada")
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun leavesSameNameOverloadsIncludingNonComposableOverloadUncovered() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Overloads.kt" to """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Composable
+                fun SharedScreen(title: String) {}
+
+                fun SharedScreen() {}
+
+                @Preview
+                @Composable
+                fun SharedScreenPreview() {
+                    SharedScreen("Home")
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun leavesSameNameComposableTargetsInDifferentOwnersUncovered() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Owners.kt" to """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                class FirstOwner {
+                    @Composable
+                    fun OwnedScreen() {}
+
+                    @Preview
+                    @Composable
+                    fun OwnedScreenPreview() {
+                        OwnedScreen()
+                    }
+                }
+
+                class SecondOwner {
+                    @Composable
+                    fun OwnedScreen() {}
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun leavesConflictingExplicitImportsUncovered() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/first/SharedScreen.kt" to """
+                package first
+
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun SharedScreen() {}
+            """.trimIndent(),
+            "src/commonMain/kotlin/second/SharedScreen.kt" to """
+                package second
+
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun SharedScreen() {}
+            """.trimIndent(),
+            "src/commonMain/kotlin/previews/SharedScreenPreview.kt" to """
+                package previews
+
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+                import first.SharedScreen
+                import second.SharedScreen
+
+                @Preview
+                @Composable
+                fun SharedScreenPreview() {
+                    SharedScreen()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun leavesQualifiedWrapperCallsUncovered() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Qualified.kt" to """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                object Screens {
+                    @Composable
+                    fun QualifiedScreen() {}
+                }
+
+                @Preview
+                @Composable
+                fun QualifiedScreenPreview() {
+                    Screens.QualifiedScreen()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun leavesFullyQualifiedCrossPackageWrapperCallsUncovered() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/sample/screen/PackageQualifiedScreen.kt" to """
+                package sample.screen
+
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun PackageQualifiedScreen() {}
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/preview/PackageQualifiedScreenPreview.kt" to """
+                package sample.preview
+
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun PackageQualifiedScreenPreview() {
+                    sample.screen.PackageQualifiedScreen()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun previewableNearMatchDoesNotCountAsPreviewCoverage() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Previewable.kt" to """
+                import androidx.compose.runtime.Composable
+
+                annotation class Previewable
+
+                @Composable
+                fun NearMatchTarget() {}
+
+                @Previewable
+                @Composable
+                fun NearMatchTargetWrapper() {
+                    NearMatchTarget()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun leavesWildcardOnlyCrossPackageCallsUncovered() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/sample/target/WildcardScreen.kt" to """
+                package sample.target
+
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun WildcardScreen() {}
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/preview/WildcardScreenPreview.kt" to """
+                package sample.preview
+
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+                import sample.target.*
+
+                @Preview
+                @Composable
+                fun WildcardScreenPreview() {
+                    WildcardScreen()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun failsWhenImportAliasedComposableHasNoPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/ImportAlias.kt" to """
+                import androidx.compose.runtime.Composable as C
+
+                @C
+                fun ImportAliasedScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun acceptsImportAliasedPreviewWrapper() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/ImportAliasPreview.kt" to """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview as P
+
+                @Composable
+                fun ImportAliasTarget() {}
+
+                @P
+                @Composable
+                fun ImportAliasTargetPreview() {
+                    ImportAliasTarget()
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun failsWhenChainedSourceComposableTypealiasHasNoPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Typealias.kt" to """
+                typealias BaseComposable = androidx.compose.runtime.Composable
+                typealias ScreenComposable = BaseComposable
+
+                @ScreenComposable
+                fun TypealiasedScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun acceptsChainedSourceComposableAndPreviewTypealiases() {
+        // External/library-defined typealiases cannot be resolved by this scanner; only local source
+        // typealias chains to the exact Compose annotation identities are covered here.
+        val analysis = analyze(
+            "src/commonMain/kotlin/TypealiasPreview.kt" to """
+                typealias BaseComposable = androidx.compose.runtime.Composable
+                typealias ScreenComposable = BaseComposable
+                typealias BasePreview = androidx.compose.ui.tooling.preview.Preview
+                typealias ScreenPreview = BasePreview
+
+                @ScreenComposable
+                fun TypealiasedTarget() {}
+
+                @ScreenPreview
+                @ScreenComposable
+                fun TypealiasedTargetPreview() {
+                    TypealiasedTarget()
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun failsWithUnsupportedUnresolvedSourceTypealiasFunctionAnnotation() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/UnresolvedTypealias.kt" to """
+                typealias LocalComposeMarker = MissingComposableAlias
+
+                @LocalComposeMarker
+                fun UnresolvedAliasScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("LocalComposeMarker"), report)
+        assertTrue(report.contains("unsupported", ignoreCase = true), report)
+        assertTrue(report.contains("androidx.compose.runtime.Composable"), report)
+    }
+
+    @Test
+    fun ignoresResolvableNonComposeAliasesAndWrongPackageAnnotationNames() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/foo/Annotations.kt" to """
+                package foo
+
+                annotation class Composable
+                annotation class Preview
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/Aliases.kt" to """
+                package sample
+
+                typealias LocalComposable = foo.Composable
+                typealias LocalPreview = foo.Preview
+
+                @LocalComposable
+                fun BusinessScreen() {}
+
+                @LocalPreview
+                fun BusinessPreviewMarker() {}
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/WrongPackage.kt" to """
+                package sample
+
+                import foo.Composable
+                import foo.Preview
+
+                @Composable
+                fun WrongPackageScreen() {}
+
+                @Preview
+                fun WrongPackagePreviewMarker() {}
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun functionSuppressionOnlyExemptsAnnotatedFunction() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Embedded.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW: embedded in the host app, no standalone preview needed
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun EmbeddedScreen() {}
+
+                @Composable
+                fun SiblingScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("SiblingScreen"), report)
+        assertFalse(report.contains("EmbeddedScreen"), report)
+    }
+
+    @Test
+    fun whitespaceOnlyReasonMarkerDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/WhitespaceReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW:${"   "}
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun WhitespaceReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun emptyReasonMarkerDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/EmptyReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW:
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun EmptyReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun blankLineBetweenReasonAndSuppressionDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/SeparatedReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW: intended to be a valid reason
+
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun SeparatedReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun interveningCommentBetweenReasonAndSuppressionDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/CommentedReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW: intended to be a valid reason
+                // This comment breaks adjacency.
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun CommentedReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun ignoresNonComposeComposableAndPreviewImportAliases() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/foo/Annotations.kt" to """
+                package foo
+
+                annotation class Composable
+                annotation class Preview
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/ImportAlias.kt" to """
+                package sample
+
+                import androidx.compose.runtime.Composable
+                import foo.Composable as C
+                import foo.Preview as P
+
+                @C
+                fun NonComposeAliasScreen() {}
+
+                @Composable
+                fun AliasCoverageTarget() {}
+
+                @P
+                @Composable
+                fun AliasCoverageWrapper() {
+                    AliasCoverageTarget()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("AliasCoverageTarget"), report)
+        assertFalse(report.contains("NonComposeAliasScreen"), report)
+        assertFalse(report.contains("unsupported", ignoreCase = true), report)
+        assertFalse(report.contains("unresolved", ignoreCase = true), report)
+    }
+
+    @Test
+    fun acceptsLegacyPreviewWrapper() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/LegacyPreview.kt" to """
+                import androidx.compose.runtime.Composable
+                import org.jetbrains.compose.ui.tooling.preview.Preview
+
+                @Composable
+                fun LegacyPreviewTarget() {}
+
+                @Preview
+                @Composable
+                fun LegacyPreviewTargetWrapper() {
+                    LegacyPreviewTarget()
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun reasonlessFunctionSuppressionDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Reasonless.kt" to """
+                import androidx.compose.runtime.Composable
+
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun ReasonlessScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun fileLevelSuppressionDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/FileSuppressed.kt" to """
+                @file:Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun FileSuppressedScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun ignoresDeclarationOnlyComposableMembers() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Contract.kt" to """
+                import androidx.compose.runtime.Composable
+
+                interface ScreenContract {
+                    @Composable
+                    fun draw()
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun ignoresAbstractComposableFunctions() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/AbstractScreen.kt" to """
+                import androidx.compose.runtime.Composable
+
+                abstract class AbstractScreen {
+                    @Composable
+                    abstract fun render()
+                }
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun ignoresExpectComposableDeclarations() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/ExpectedScreen.kt" to """
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                expect fun expectedScreen()
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun ignoresComposableFunctionTypeParametersAndValues() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Content.kt" to """
+                import androidx.compose.runtime.Composable
+
+                fun acceptsContent(content: @Composable () -> Unit) {}
+
+                val content: @Composable () -> Unit = {}
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun previewWithoutComposableDoesNotPreviewComposableTargets() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/PreviewOnly.kt" to """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                fun PreviewOnlyMarker() {}
+
+                @Composable
+                fun ActualScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun annotationAndCallLookingTextDoesNotCreatePreviewDeclarationsOrCalls() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/TextOnly.kt" to """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Composable
+                fun TextOnlyTarget() {}
+
+                // @Preview @Composable fun TextOnlyTargetPreview() { TextOnlyTarget() }
+                val example = "@Preview @Composable fun FakePreview() { TextOnlyTarget() }"
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun failureReportIncludesTargetLocationWrapperExampleSuppressionAndExistingSections() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/ReportFixture.kt" to """
+                import androidx.compose.runtime.Composable
+
+                val weft = Weft {
+                    install(NaverMap) {
+                        applicationKey = ""
+                        serviceRoleKey = "super-secret-admin-key-value"
+                    }
+                }
+
+                @Composable
+                fun ReportTarget() {
+                    val plugin = LocalWeft.current.get<MissingPlugin>()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("src/commonMain/kotlin/ReportFixture.kt:11"), report)
+        assertTrue(report.contains("@Preview"), report)
+        assertTrue(report.contains("@Composable"), report)
+        assertTrue(report.contains("ReportTarget"), report)
+        assertTrue(report.contains("WEFT_MISSING_COMPOSE_PREVIEW"), report)
+        assertTrue(report.contains("Weft secret verification failed"), report)
+        assertTrue(report.contains("Weft plugin verification failed"), report)
+        assertTrue(report.contains("Weft credential verification failed"), report)
+        assertTrue(report.contains("No Weft plugin types are installed"), report)
+        assertFalse(report.contains("super-secret-admin-key-value"), report)
+    }
+
+    @Test
     fun passesWhenInstalledPluginProvidesTheResolvedCapability() {
         val analysis = analyze(
             "src/commonMain/kotlin/App.kt" to """

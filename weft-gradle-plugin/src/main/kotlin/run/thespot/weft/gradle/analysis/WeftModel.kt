@@ -49,11 +49,74 @@ internal data class DeclaredHealthCheck(
     val location: SourceLocation?,
 )
 
+/** One import visible to the compiler-independent source scanner. */
+internal data class SourceImport(
+    val qualifiedName: String,
+    val alias: String? = null,
+    val isWildcard: Boolean = false,
+)
+
+/** A source-declared alias; [target] is retained raw for cross-file resolution by the analyzer. */
+internal data class SourceTypeAlias(
+    val name: String,
+    val target: String,
+    val packageName: String,
+    val location: SourceLocation,
+)
+
+/** A class or interface declared in the scanned tree, used to resolve source typealias chains. */
+internal data class SourceDeclaredType(
+    val name: String,
+    val packageName: String,
+)
+
+/** A concrete composable that no scanned preview covers. */
+internal data class MissingPreview(
+    val name: String,
+    val location: SourceLocation,
+)
+
+/** A source-declared annotation typealias the scanner cannot resolve to a Compose identity. */
+internal data class UnsupportedAnnotationAlias(
+    val alias: String,
+    val location: SourceLocation,
+)
+
+/** An annotation written in the function declaration prefix, before import/typealias resolution. */
+internal data class FunctionAnnotation(
+    val name: String,
+    val location: SourceLocation,
+)
+
+/** An unqualified or qualified direct call found in a concrete function body. */
+internal data class FunctionCallSite(
+    val name: String,
+    val isQualified: Boolean,
+    val location: SourceLocation,
+)
+
+/** A structural function declaration from a scanned Kotlin file. */
+internal data class FunctionDeclaration(
+    val name: String,
+    val location: SourceLocation,
+    val packageName: String,
+    val ownerPath: List<String>,
+    val isConcrete: Boolean,
+    val isSuppressed: Boolean,
+    val annotations: List<FunctionAnnotation>,
+    val calls: List<FunctionCallSite>,
+)
+
 /** Everything one file contributes to the analysis. */
 internal data class ParsedFile(
+    val packageName: String = "",
     val declarations: List<PluginDeclaration> = emptyList(),
     val installs: List<InstallSite> = emptyList(),
     val lookups: List<LookupSite> = emptyList(),
     val healthChecks: List<DeclaredHealthCheck> = emptyList(),
     val secretIssues: List<SecretIssue> = emptyList(),
+    val functions: List<FunctionDeclaration> = emptyList(),
+    val imports: List<SourceImport> = emptyList(),
+    val typeAliases: List<SourceTypeAlias> = emptyList(),
+    val declaredTypes: List<SourceDeclaredType> = emptyList(),
 )

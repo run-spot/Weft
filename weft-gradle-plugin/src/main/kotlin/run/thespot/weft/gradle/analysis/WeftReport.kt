@@ -62,8 +62,70 @@ internal object WeftReport {
             }
         }
 
+        if (analysis.missingPreviews.isNotEmpty()) {
+            sections += previewSection(analysis)
+        }
+
+        if (analysis.unsupportedAnnotationAliases.isNotEmpty()) {
+            sections += unsupportedAliasSection(analysis)
+        }
+
         sections += installedSummary(analysis)
         return sections.joinToString("\n\n")
+    }
+
+    /**
+     * Reports every concrete composable that no scanned preview covers.
+     *
+     * The message names the target and its location only; it never reproduces source. The wrapper
+     * example and the suppression contract are written out because the failure has to be fixable
+     * without opening this documentation.
+     */
+    private fun previewSection(analysis: WeftAnalysis): String = buildString {
+        val missing = analysis.missingPreviews
+        appendLine(
+            "Weft Compose preview verification failed: ${missing.size} composable(s) have no preview.",
+        )
+        missing.forEach { finding ->
+            appendLine()
+            appendLine("- `${finding.name}` at ${finding.location} has no @Preview coverage.")
+            appendLine(
+                "  Add @Preview @Composable fun ${finding.name}Preview() { ${finding.name}(...) } " +
+                    "with deterministic sample data, or, when the function cannot render in a preview,",
+            )
+            appendLine("  put `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` on the line directly above")
+            appendLine(
+                "  @Suppress(\"WEFT_MISSING_COMPOSE_PREVIEW\") on this function only. A blank line or " +
+                    "another comment before the suppression invalidates it.",
+            )
+        }
+    }
+
+    /**
+     * Reports source typealias annotations the structural scanner cannot resolve.
+     *
+     * External typealiases are outside the scanner's guarantee; a source-declared one that does not
+     * resolve to a Compose identity in the scanned tree is a finding rather than a silent skip.
+     */
+    private fun unsupportedAliasSection(analysis: WeftAnalysis): String = buildString {
+        val aliases = analysis.unsupportedAnnotationAliases
+        appendLine(
+            "Weft Compose preview verification failed: ${aliases.size} source typealias " +
+                "annotation${if (aliases.size == 1) " is" else "s are"} unsupported.",
+        )
+        aliases.forEach { finding ->
+            appendLine()
+            appendLine(
+                "- `${finding.alias}` at ${finding.location} is a source-declared typealias that " +
+                    "does not resolve to a supported Compose annotation identity.",
+            )
+        }
+        appendLine()
+        append(
+            "Use canonical Compose annotation imports instead: `androidx.compose.runtime.Composable` " +
+                "and `androidx.compose.ui.tooling.preview.Preview` (or " +
+                "`org.jetbrains.compose.ui.tooling.preview.Preview`).",
+        )
     }
 
     /**
@@ -102,6 +164,11 @@ internal object WeftReport {
         }
         return "Installed plugin types: $installed."
     }
+    /** The successful-run summary: what the scan covered, without reproducing any source. */
+    fun verificationSummary(fileCount: Int, analysis: WeftAnalysis): String =
+        "Weft plugins verified in $fileCount file(s): " +
+            "${analysis.installs.size} install(s), ${analysis.lookups.size} lookup(s), " +
+            "${analysis.composableCount} composable(s), ${analysis.previewCount} preview(s)."
 }
 
 /** Renders the health-check report of one `verifyWeftHealth` run. */

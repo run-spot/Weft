@@ -27,9 +27,15 @@ internal class WeftAnalysis(
     val credentialIssues: List<CredentialIssue>,
     val secretIssues: List<SecretIssue>,
     val healthChecks: List<DeclaredHealthCheck>,
+    val composableCount: Int,
+    val previewCount: Int,
+    val missingPreviews: List<MissingPreview>,
+    val unsupportedAnnotationAliases: List<UnsupportedAnnotationAlias>,
 ) {
     val isValid: Boolean
-        get() = missingLookups.isEmpty() && credentialIssues.isEmpty() && secretIssues.isEmpty()
+        get() = missingLookups.isEmpty() && credentialIssues.isEmpty() &&
+            secretIssues.isEmpty() && missingPreviews.isEmpty() &&
+            unsupportedAnnotationAliases.isEmpty()
 }
 
 /**
@@ -86,6 +92,7 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
         val detectedChecks = detectedHealthChecks(installs)
         val secretIssues = parsed.flatMap { it.secretIssues }
             .distinctBy { it.rule to it.location.path to it.location.line to it.property }
+        val previews = analyzePreviews(parsed)
 
         return WeftAnalysis(
             installedTypes = installedTypes,
@@ -95,7 +102,96 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
             credentialIssues = credentialIssues,
             secretIssues = secretIssues,
             healthChecks = (declaredChecks + detectedChecks).distinctBy { it.name to it.url },
+            composableCount = previews.composableCount,
+            previewCount = previews.previewCount,
+            missingPreviews = previews.missing,
+            unsupportedAnnotationAliases = previews.unsupportedAliases,
         )
+    }
+
+    /**
+     * Computes Compose preview coverage from the structural function model.
+     *
+     * Every concrete composable is preview-required unless it carries a valid function-level
+     * suppression. Coverage comes from the composable itself carrying `@Preview`, or from a scanned
+     * `@Preview @Composable` function that directly calls the target through an unambiguous
+     * unqualified name resolved by same-package visibility or a direct explicit import.
+     */
+    private fun analyzePreviews(files: List<ParsedFile>): PreviewAnalysis {
+        val contexts = files.map { FileContext(it) }
+        val resolver = ComposeAnnotationResolver(contexts)
+        val entries = files.mapIndexed { index, file ->
+            val context = contexts[index]
+            file.functions.map { function ->
+                FunctionEntry(
+                    declaration = function,
+                    context = context,
+                    kinds = function.annotations.map { annotation -> resolver.classify(annotation.name, context) },
+                )
+            }
+        }.flatten()
+        val functionsByName = entries.groupBy { it.declaration.name }
+
+        val unsupported = entries.asSequence()
+            .flatMap { entry ->
+                entry.declaration.annotations.zip(entry.kinds).asSequence()
+                    .filter { (_, kind) -> kind == AnnotationKind.UNSUPPORTED_ALIAS }
+                    .map { (annotation, _) -> UnsupportedAnnotationAlias(annotation.name, annotation.location) }
+            }
+            .distinctBy { it.alias to it.location.path to it.location.line }
+            .sortedWith(compareBy({ it.location.path }, { it.location.line }, { it.alias }))
+            .toList()
+
+        val composables = entries.filter {
+            it.declaration.isConcrete && AnnotationKind.COMPOSABLE in it.kinds
+        }
+        val previews = composables.filter { AnnotationKind.PREVIEW in it.kinds }
+
+        val missing = composables.asSequence()
+            .filter { target ->
+                AnnotationKind.PREVIEW !in target.kinds &&
+                    !target.declaration.isSuppressed &&
+                    previews.none { preview -> previewCovers(preview, target, functionsByName) }
+            }
+            .map { MissingPreview(it.declaration.name, it.declaration.location) }
+            .distinctBy { it.name to it.location.path to it.location.line }
+            .sortedWith(compareBy({ it.location.path }, { it.location.line }, { it.name }))
+            .toList()
+
+        return PreviewAnalysis(
+            composableCount = composables.size,
+            previewCount = previews.size,
+            missing = missing,
+            unsupportedAliases = unsupported,
+        )
+    }
+
+    private fun previewCovers(
+        preview: FunctionEntry,
+        target: FunctionEntry,
+        functionsByName: Map<String, List<FunctionEntry>>,
+    ): Boolean = preview.declaration.calls.any { call ->
+        !call.isQualified && callCovers(call.name, preview.context, target.declaration, functionsByName)
+    }
+
+    private fun callCovers(
+        name: String,
+        context: FileContext,
+        target: FunctionDeclaration,
+        functionsByName: Map<String, List<FunctionEntry>>,
+    ): Boolean {
+        val candidates = functionsByName[name] ?: return false
+        if (candidates.size != 1) return false
+        if (candidates.single().declaration !== target) return false
+
+        val imported = context.uniqueImport(name)
+        val targetName = qualifiedName(target.packageName, name)
+        return if (target.packageName == context.file.packageName) {
+            !context.hasAmbiguousImport(name) &&
+                (imported == null || (imported.alias == null && imported.qualifiedName == targetName))
+        } else {
+            imported != null && imported.alias == null && imported.qualifiedName == targetName
+        }
     }
 
     /**
@@ -161,6 +257,106 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
             "https://dapi.kakao.com/v2/local/search/address.json?query=%EC%84%9C%EC%9A%B8"
     }
 }
+
+/** One function with the file context and Compose annotation classes resolved for it. */
+private class FunctionEntry(
+    val declaration: FunctionDeclaration,
+    val context: FileContext,
+    val kinds: List<AnnotationKind>,
+)
+
+/** The preview part of an analysis result. */
+private class PreviewAnalysis(
+    val composableCount: Int,
+    val previewCount: Int,
+    val missing: List<MissingPreview>,
+    val unsupportedAliases: List<UnsupportedAnnotationAlias>,
+)
+
+/** One scanned file's imports, indexed by the simple name they introduce. */
+private class FileContext(val file: ParsedFile) {
+    private val directImports: Map<String, List<SourceImport>> = file.imports
+        .filterNot { it.isWildcard }
+        .groupBy { it.alias ?: it.qualifiedName.substringAfterLast('.') }
+
+    fun uniqueImport(simpleName: String): SourceImport? = directImports[simpleName]?.singleOrNull()
+
+    fun hasAmbiguousImport(simpleName: String): Boolean = directImports[simpleName].orEmpty().size > 1
+}
+
+/** Resolves annotation spellings to the Compose identities the rule recognizes. */
+private class ComposeAnnotationResolver(contexts: List<FileContext>) {
+    private val aliases: Map<String, AliasEntry> = contexts
+        .flatMap { context ->
+            context.file.typeAliases.map { alias ->
+                qualifiedName(alias.packageName, alias.name) to AliasEntry(alias, context)
+            }
+        }
+        .toMap()
+
+    private val declaredTypes: Set<String> = contexts
+        .flatMap { context ->
+            context.file.declaredTypes.map { type -> qualifiedName(type.packageName, type.name) }
+        }
+        .toSet()
+
+    fun classify(name: String, context: FileContext): AnnotationKind {
+        canonicalKind(name)?.let { return it }
+        if ('.' in name) return AnnotationKind.NON_COMPOSE
+
+        context.uniqueImport(name)?.let { imported ->
+            return canonicalKind(imported.qualifiedName) ?: AnnotationKind.NON_COMPOSE
+        }
+        if (context.hasAmbiguousImport(name)) return AnnotationKind.NON_COMPOSE
+
+        val alias = aliases[qualifiedName(context.file.packageName, name)] ?: return AnnotationKind.NON_COMPOSE
+        return resolveAlias(alias, mutableSetOf())
+    }
+
+    private fun resolveAlias(entry: AliasEntry, seen: MutableSet<String>): AnnotationKind {
+        val key = qualifiedName(entry.alias.packageName, entry.alias.name)
+        if (!seen.add(key)) return AnnotationKind.UNSUPPORTED_ALIAS
+
+        val target = entry.alias.target
+        canonicalKind(target)?.let { return it }
+        if ('.' in target) return AnnotationKind.NON_COMPOSE
+
+        entry.context.uniqueImport(target)?.let { imported ->
+            return canonicalKind(imported.qualifiedName) ?: AnnotationKind.NON_COMPOSE
+        }
+        if (entry.context.hasAmbiguousImport(target)) return AnnotationKind.NON_COMPOSE
+
+        aliases[qualifiedName(entry.alias.packageName, target)]?.let { next ->
+            return resolveAlias(next, seen)
+        }
+        if (qualifiedName(entry.alias.packageName, target) in declaredTypes) {
+            return AnnotationKind.NON_COMPOSE
+        }
+        return AnnotationKind.UNSUPPORTED_ALIAS
+    }
+
+    private fun canonicalKind(name: String): AnnotationKind? = when (name) {
+        "androidx.compose.runtime.Composable" -> AnnotationKind.COMPOSABLE
+        "androidx.compose.ui.tooling.preview.Preview",
+        "org.jetbrains.compose.ui.tooling.preview.Preview",
+        -> AnnotationKind.PREVIEW
+
+        else -> null
+    }
+
+    private class AliasEntry(val alias: SourceTypeAlias, val context: FileContext)
+}
+
+/** How a function annotation resolves against the Compose identities the rule recognizes. */
+private enum class AnnotationKind {
+    COMPOSABLE,
+    PREVIEW,
+    NON_COMPOSE,
+    UNSUPPORTED_ALIAS,
+}
+
+private fun qualifiedName(packageName: String, name: String): String =
+    if (packageName.isEmpty()) name else "$packageName.$name"
 
 /** Which properties hold a credential, and which literal values are clearly not one. */
 internal object CredentialRule {
