@@ -13,7 +13,7 @@ class WeftPluginAnalyzerTest {
     @Test
     fun failsWhenComposableHasNoPreview() {
         val analysis = analyze(
-            "src/commonMain/kotlin/Screen.kt" to """
+            "src/commonMain/kotlin/ComposablePreview.kt" to """
                 import androidx.compose.runtime.Composable
 
                 @Composable
@@ -24,7 +24,7 @@ class WeftPluginAnalyzerTest {
         )
         assertFalse(analysis.isValid)
         assertTrue(WeftReport.offline(analysis).contains("Screen"))
-        assertTrue(WeftReport.offline(analysis).contains("src/commonMain/kotlin/Screen.kt:4"))
+        assertTrue(WeftReport.offline(analysis).contains("src/commonMain/kotlin/ComposablePreview.kt:4"))
     }
 
     @Test
@@ -372,21 +372,18 @@ class WeftPluginAnalyzerTest {
     fun failsWithUnsupportedUnresolvedSourceTypealiasFunctionAnnotation() {
         val analysis = analyze(
             "src/commonMain/kotlin/UnresolvedTypealias.kt" to """
-                typealias UnresolvedComposableAlias = MissingComposableAlias
+                typealias LocalComposeMarker = MissingComposableAlias
 
-                @UnresolvedComposableAlias
+                @LocalComposeMarker
                 fun UnresolvedAliasScreen() {}
             """.trimIndent(),
         )
 
         assertFalse(analysis.isValid)
         val report = WeftReport.offline(analysis)
-        assertTrue(report.contains("UnresolvedComposableAlias"), report)
-        assertTrue(
-            report.contains("unsupported", ignoreCase = true) ||
-                report.contains("unresolved", ignoreCase = true),
-            report,
-        )
+        assertTrue(report.contains("LocalComposeMarker"), report)
+        assertTrue(report.contains("unsupported", ignoreCase = true), report)
+        assertTrue(report.contains("androidx.compose.runtime.Composable"), report)
     }
 
     @Test
@@ -450,15 +447,49 @@ class WeftPluginAnalyzerTest {
     }
 
     @Test
-    fun emptyReasonMarkerDoesNotSuppressMissingPreview() {
+    fun whitespaceOnlyReasonMarkerDoesNotSuppressMissingPreview() {
         val analysis = analyze(
-            "src/commonMain/kotlin/EmptyReason.kt" to """
+            "src/commonMain/kotlin/WhitespaceReason.kt" to """
                 import androidx.compose.runtime.Composable
 
-                // WEFT_MISSING_COMPOSE_PREVIEW:
+                // WEFT_MISSING_COMPOSE_PREVIEW:${"   "}
                 @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
                 @Composable
-                fun EmptyReasonScreen() {}
+                fun WhitespaceReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun blankLineBetweenReasonAndSuppressionDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/SeparatedReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW: intended to be a valid reason
+
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun SeparatedReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun interveningCommentBetweenReasonAndSuppressionDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/CommentedReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW: intended to be a valid reason
+                // This comment breaks adjacency.
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun CommentedReasonScreen() {}
             """.trimIndent(),
         )
 
