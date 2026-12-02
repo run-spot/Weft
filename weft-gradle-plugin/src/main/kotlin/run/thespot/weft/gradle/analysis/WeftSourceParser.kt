@@ -310,17 +310,16 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
     private fun startsSiblingStatement(from: Int, expressionStart: Int, lineEnd: Int): Boolean {
         if (from >= clean.length) return false
         if (isPendingIfCondition(expressionStart, lineEnd)) return false
+        if (lineContinuesExpression(lineEnd)) return false
 
         val word = identifierRegex.find(clean, from)?.takeIf { it.range.first == from }?.value
         if (word in siblingStatementKeywords) return true
 
         val call = callRegex.find(clean, from)?.takeIf { it.range.first == from }
-        if (call != null && call.groupValues[1] !in nonCallKeywords) {
-            return !lineContinuesExpression(lineEnd)
-        }
+        if (call != null && call.groupValues[1] !in nonCallKeywords) return true
 
         val assignment = assignmentStartRegex.find(clean, from)?.takeIf { it.range.first == from }
-        return assignment != null && !lineContinuesExpression(lineEnd)
+        return assignment != null
     }
 
     private fun isPendingIfCondition(expressionStart: Int, lineEnd: Int): Boolean {
