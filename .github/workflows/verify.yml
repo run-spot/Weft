@@ -1,5 +1,6 @@
 name: Verify Weft
 
+
 on:
   push:
   pull_request:
@@ -51,7 +52,7 @@ jobs:
           :weft-sensor:gps:compileKotlinIosArm64
           :weft-sensor:gps:compileKotlinIosSimulatorArm64
           :weft-bluetooth:compileKotlinIosArm64
-          :weft-bluetooth:compileKotlinIosSimulatorArm64
+          :weft-bluetooth:compileKotlinIosSimulatorArm64 :weft-navigation:compileKotlinIosArm64 :weft-navigation:compileKotlinIosSimulatorArm64
           :weft-push:linkDebugFrameworkIosArm64
           :weft-push:linkDebugFrameworkIosSimulatorArm64
           :weft-live:linkDebugFrameworkIosArm64
