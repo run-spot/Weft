@@ -215,6 +215,56 @@ class WeftPluginAnalyzerTest {
     }
 
     @Test
+    fun leavesFullyQualifiedCrossPackageWrapperCallsUncovered() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/sample/screen/PackageQualifiedScreen.kt" to """
+                package sample.screen
+
+                import androidx.compose.runtime.Composable
+
+                @Composable
+                fun PackageQualifiedScreen() {}
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/preview/PackageQualifiedScreenPreview.kt" to """
+                package sample.preview
+
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun PackageQualifiedScreenPreview() {
+                    sample.screen.PackageQualifiedScreen()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun previewableNearMatchDoesNotCountAsPreviewCoverage() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Previewable.kt" to """
+                import androidx.compose.runtime.Composable
+
+                annotation class Previewable
+
+                @Composable
+                fun NearMatchTarget() {}
+
+                @Previewable
+                @Composable
+                fun NearMatchTargetWrapper() {
+                    NearMatchTarget()
+                }
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
     fun leavesWildcardOnlyCrossPackageCallsUncovered() {
         val analysis = analyze(
             "src/commonMain/kotlin/sample/target/WildcardScreen.kt" to """
