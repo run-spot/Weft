@@ -369,17 +369,24 @@ class WeftPluginAnalyzerTest {
     }
 
     @Test
-    fun failsWhenUnresolvedSourceTypealiasIsUsedAsFunctionAnnotation() {
+    fun failsWithUnsupportedUnresolvedSourceTypealiasFunctionAnnotation() {
         val analysis = analyze(
             "src/commonMain/kotlin/UnresolvedTypealias.kt" to """
-                typealias ExternalComposableAlias = external.annotations.Composable
+                typealias UnresolvedComposableAlias = MissingComposableAlias
 
-                @ExternalComposableAlias
+                @UnresolvedComposableAlias
                 fun UnresolvedAliasScreen() {}
             """.trimIndent(),
         )
 
         assertFalse(analysis.isValid)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("UnresolvedComposableAlias"), report)
+        assertTrue(
+            report.contains("unsupported", ignoreCase = true) ||
+                report.contains("unresolved", ignoreCase = true),
+            report,
+        )
     }
 
     @Test
@@ -421,7 +428,7 @@ class WeftPluginAnalyzerTest {
     }
 
     @Test
-    fun acceptsFunctionSuppressionWithAdjacentReason() {
+    fun functionSuppressionOnlyExemptsAnnotatedFunction() {
         val analysis = analyze(
             "src/commonMain/kotlin/Embedded.kt" to """
                 import androidx.compose.runtime.Composable
@@ -430,6 +437,70 @@ class WeftPluginAnalyzerTest {
                 @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
                 @Composable
                 fun EmbeddedScreen() {}
+
+                @Composable
+                fun SiblingScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("SiblingScreen"), report)
+        assertFalse(report.contains("EmbeddedScreen"), report)
+    }
+
+    @Test
+    fun emptyReasonMarkerDoesNotSuppressMissingPreview() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/EmptyReason.kt" to """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW:
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun EmptyReasonScreen() {}
+            """.trimIndent(),
+        )
+
+        assertFalse(analysis.isValid)
+    }
+
+    @Test
+    fun ignoresDirectImportAliasOfNonComposeComposableAnnotation() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/foo/Annotations.kt" to """
+                package foo
+
+                annotation class Composable
+            """.trimIndent(),
+            "src/commonMain/kotlin/sample/ImportAlias.kt" to """
+                package sample
+
+                import foo.Composable as C
+
+                @C
+                fun NonComposeAliasScreen() {}
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun acceptsLegacyPreviewWrapper() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/LegacyPreview.kt" to """
+                import androidx.compose.runtime.Composable
+                import org.jetbrains.compose.ui.tooling.preview.Preview
+
+                @Composable
+                fun LegacyPreviewTarget() {}
+
+                @Preview
+                @Composable
+                fun LegacyPreviewTargetWrapper() {
+                    LegacyPreviewTarget()
+                }
             """.trimIndent(),
         )
 
