@@ -35,12 +35,14 @@ Select versions as one compatibility tuple from current official Kotlin, Gradle,
 
 ## Preview every UI composable
 
-Preview every UI composable as part of the definition of done. `verifyWeftPlugins` scans the project offline and fails when a concrete `@Composable` has no preview coverage.
+Preview every UI composable as part of the definition of done. Because the offline source scanner cannot infer whether a composable renders UI, it requires coverage for every concrete `@Composable` in scanned sources.
 
 - Add a `@Preview @Composable` function beside the composable, or in a `*Preview.kt` file in the same scanned source set, and call the target directly. A parameterized screen or component gets a wrapper that supplies deterministic fake state, fake Weft capabilities, and sample data; preview code never calls the network, reads production credentials, or depends on the current time or device state.
 - Use the canonical annotation imports `androidx.compose.runtime.Composable` and `androidx.compose.ui.tooling.preview.Preview` (or the Compose Multiplatform `org.jetbrains.compose.ui.tooling.preview.Preview`). The scanner understands those identities, direct import aliases of them, and source `typealias` chains that resolve to them; an external library typealias is outside its guarantee, so write the canonical import.
 - Put shared previews in `commonMain`. When the Compose tooling requires Android classes, keep that preview in `androidMain` or the Android test source set and keep preview-only dependencies out of `iosMain`.
 - A composable that cannot render in a preview, such as a platform adapter or an SDK bridge, carries `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` on that function only, with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` on the line directly above it. A blank line or another comment in between invalidates the suppression, and a file-level or class-level suppression never applies.
+
+The scanner verifies annotation and direct-call structure only. It does not prove that sample data is fake or that a preview avoids credentials, network, clock, or device state; enforce those rules during authoring and review.
 
 ## Validate the claim
 
