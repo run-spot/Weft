@@ -15,6 +15,7 @@ class WeftPluginAnalyzerTest {
         val analysis = analyze(
             "src/commonMain/kotlin/Screen.kt" to """
                 import androidx.compose.runtime.Composable
+
                 @Composable
                 fun Screen() {
                     Text("Hello")
@@ -23,7 +24,7 @@ class WeftPluginAnalyzerTest {
         )
         assertFalse(analysis.isValid)
         assertTrue(WeftReport.offline(analysis).contains("Screen"))
-        assertTrue(WeftReport.offline(analysis).contains("src/commonMain/kotlin/Screen.kt:3"))
+        assertTrue(WeftReport.offline(analysis).contains("src/commonMain/kotlin/Screen.kt:4"))
     }
 
     @Test
