@@ -16,7 +16,7 @@ kotlin {
             api(libs.compose.animation)
             api(libs.compose.runtime)
             api(libs.compose.ui)
-            implementation(libs.kotlinx.serialization.json)
+            api(libs.kotlinx.serialization.json)
         }
     }
 }
