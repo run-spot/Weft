@@ -5,6 +5,17 @@
 `weft-gps` provides a provider-neutral Kotlin `Flow` of OS location updates through `GpsPlugin`.
 Android uses `LocationManager`; Apple uses Core Location. The artifact has no vendor SDK dependency.
 
+## Entry points
+
+- `Gps.kt` exposes the location `Flow` and the `GpsPlugin` contract, and `GpsPlatform` is the native boundary.
+- `GpsPlatform.android.kt` (LocationManager) and `GpsPlatform.ios.kt` (Core Location) implement the streaming adapters.
+- `koin/` registers the contribution that installs `Gps`.
+
+## Dependencies
+
+- Depends on: `:weft-core` and Kotlin coroutines; it has no vendor SDK dependency.
+- Depended on by: apps that read location; features reach it through the app composition root.
+
 ## Milestones
 
 - **M0 — Build and publication skeleton:** added to the KMP conventions and Maven coordinates; compile and POM validation pending.

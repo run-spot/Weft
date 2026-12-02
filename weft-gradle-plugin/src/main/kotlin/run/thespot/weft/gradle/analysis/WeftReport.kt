@@ -164,6 +164,34 @@ internal object WeftReport {
         }
         return "Installed plugin types: $installed."
     }
+    /**
+     * Reports why a module cannot use its `AGENTS.md` as a landmark.
+     *
+     * The message names the module and every missing part, then restates the contract, because the
+     * failure has to be fixable by the agent that hit it without opening this documentation.
+     */
+    fun moduleAgents(modulePath: String, moduleDirectory: String, problems: List<String>): String = buildString {
+        val location = if (moduleDirectory.isBlank()) "this build" else moduleDirectory
+        appendLine(
+            "Weft module AGENTS.md verification failed for `$modulePath` ($location): " +
+                "${problems.size} issue${if (problems.size == 1) "" else "s"} in the module landmark.",
+        )
+        problems.forEach { problem ->
+            appendLine()
+            appendLine("- $problem")
+        }
+        appendLine()
+        appendLine(
+            "Every Weft-managed module keeps its own hierarchical AGENTS.md so an agent reads one module's map " +
+                "instead of the whole repository, which is what keeps its context and tokens on the work.",
+        )
+        append(
+            "The document names the module in its `# ` title and covers its role, its entry points and public API, " +
+                "its dependencies and hierarchy (a working relative link to the parent AGENTS.md counts), the rules " +
+                "that hold inside the module, and how to verify it.",
+        )
+    }
+
     /** The successful-run summary: what the scan covered, without reproducing any source. */
     fun verificationSummary(fileCount: Int, analysis: WeftAnalysis): String =
         "Weft plugins verified in $fileCount file(s): " +

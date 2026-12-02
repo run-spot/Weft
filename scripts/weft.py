@@ -35,6 +35,36 @@ PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,62}$")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)]+)\)")
 HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
 DEPENDENCY_POLICY_PATH = ROOT / "harness" / "dependency-policy.json"
+MODULE_AGENTS_FILE = "AGENTS.md"
+MODULE_LANDMARK_MIN_CHARACTERS = 200
+MODULE_LANDMARK_SECTIONS = (
+    ("role or responsibility", ("role", "purpose", "responsib", "owns", "overview", "what this")),
+    ("entry points or public API", ("entry", "api", "surface", "layout", "structure", "source", "map")),
+    (
+        "dependencies or hierarchy",
+        (
+            "depend",
+            "consum",
+            "upstream",
+            "provide",
+            "relation",
+            "parent",
+            "child",
+            "leaf",
+            "leaves",
+            "submodule",
+            "neighbor",
+            "hierarch",
+        ),
+    ),
+    ("module rules", ("rule", "constraint", "invariant", "policy", "must", "guard", "limit")),
+    ("verification commands", ("verif", "check", "test", "validation", "command")),
+)
+MODULE_AGENTS_LINK_RE = re.compile(r"(\.{1,2}/[A-Za-z0-9_./-]*AGENTS\.md)")
+MODULE_HEADING_RE = re.compile(r"^#{2,6}\s+(.+)$")
+MODULE_TITLE_RE = re.compile(r"^#\s+(.+)$")
+MODULE_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+MODULE_PLACEHOLDER_LINES = {"todo", "tbd", "wip", "placeholder", "coming soon", "-"}
 CODEX_PLUGIN_ROOT = ROOT / "plugins" / "weft-app-builder"
 CODEX_PLUGIN_MANIFEST_PATH = CODEX_PLUGIN_ROOT / "plugin.json"
 CODEX_PLUGIN_COMPAT_MANIFEST_PATH = CODEX_PLUGIN_ROOT / ".codex-plugin" / "plugin.json"
@@ -81,6 +111,8 @@ REQUIRED_SKILL_RULES = {
         "Preview every UI composable",
         "verifyWeftPlugins",
         "WEFT_MISSING_COMPOSE_PREVIEW",
+        "hierarchical AGENTS.md landmark",
+        "verifyWeftAgents",
     ),
     "weft-scaffold": (
         "dependency-policy.md",
@@ -101,6 +133,8 @@ REQUIRED_SKILL_RULES = {
         "Preview every UI composable",
         "verifyWeftPlugins",
         "WEFT_MISSING_COMPOSE_PREVIEW",
+        "hierarchical AGENTS.md landmark",
+        "verifyWeftAgents",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
@@ -129,6 +163,8 @@ REQUIRED_SKILL_RULES = {
         "Preview every UI composable",
         "verifyWeftPlugins",
         "WEFT_MISSING_COMPOSE_PREVIEW",
+        "hierarchical AGENTS.md landmark",
+        "verifyWeftAgents",
     ),
 }
 
@@ -346,6 +382,111 @@ def show_plan(profile: dict[str, Any]) -> None:
     print("This plan records the required build architecture. The current scaffold is still structural and needs validated build files.")
 
 
+MODULE_RELATIONS = {
+    "gradle-build-logic": (
+        "- Depends on: the Gradle, Kotlin, and version-catalog baseline only.",
+        "- Depended on by: every Gradle project in this build through the `weft.*` convention plugins.",
+    ),
+    "android-application": (
+        "- Depends on: the shared UI module (CMP profiles) and the `feature/<capability>` modules.",
+        "- Depended on by: nothing; this module is a product entry point.",
+    ),
+    "ios-application": (
+        "- Depends on: the Kotlin framework built by the shared UI module.",
+        "- Depended on by: nothing; this module is a product entry point.",
+    ),
+    "compose-multiplatform-app": (
+        "- Depends on: `core/<capability>` and `feature/<capability>` modules.",
+        "- Depended on by: `androidApp` and `iosApp`.",
+    ),
+    "kmp-library": (
+        "- Depends on: the platform and library baseline only; never on a feature module.",
+        "- Depended on by: the `feature/<capability>` modules and the app shells.",
+    ),
+    "kmp-feature": (
+        "- Depends on: `core/<capability>` modules.",
+        "- Depended on by: the composition root and the app shells.",
+    ),
+    "spring-boot-application": (
+        "- Depends on: `server/feature/<capability>` modules.",
+        "- Depended on by: nothing; this module is the server entry point.",
+    ),
+    "server-feature": (
+        "- Depends on: the server application configuration and JVM client contracts.",
+        "- Depended on by: `serverApp`.",
+    ),
+    "supabase-project": (
+        "- Depends on: nothing in the Gradle build; app modules reach it over HTTPS.",
+        "- Depended on by: the app modules that sign in or call application APIs.",
+    ),
+}
+UI_MODULE_KINDS = {"android-application", "compose-multiplatform-app", "kmp-feature"}
+
+
+def module_gradle_path(module_path: str) -> str:
+    return ":" + module_path.replace("/", ":")
+
+
+def module_agents_template(module: dict[str, Any]) -> str:
+    """The hierarchical landmark a generated module starts with."""
+    module_path = module["path"]
+    gradle_path = module_gradle_path(module_path)
+    parent_link = "../" * (module_path.count("/") + 1) + MODULE_AGENTS_FILE
+    lines = [
+        f"# `{gradle_path}` {module['kind']} module",
+        "",
+        f"Read the project map in [{parent_link}]({parent_link}) first; this file is the landmark for this module only.",
+        "",
+        "## Role",
+        "",
+        f"{module['responsibility']}",
+        "",
+        "## Entry points",
+        "",
+    ]
+    if module["sourceSets"]:
+        lines.extend(
+            f"- `src/{source_set}/` — planned source set; record the files an agent should read first."
+            for source_set in module["sourceSets"]
+        )
+    else:
+        lines.append("- Record the files an agent should read first in this module.")
+    lines.extend(
+        [
+            "- Public API: record the types and functions this module exposes to the rest of the app.",
+            "",
+            "## Dependencies",
+            "",
+            *MODULE_RELATIONS.get(
+                module["kind"],
+                (
+                    "- Depends on: record the modules this one calls.",
+                    "- Depended on by: record the modules that call this one.",
+                ),
+            ),
+            "",
+            "## Rules",
+            "",
+            "- Stay inside the required Weft stack and the direct-dependency allowlist in `harness/dependency-policy.json`.",
+        ]
+    )
+    if module["kind"] in UI_MODULE_KINDS:
+        lines.append(
+            "- Give every concrete `@Composable` a deterministic `@Preview`; `verifyWeftPlugins` fails without it."
+        )
+    lines.extend(
+        [
+            "- Update this landmark when the module's role, entry points, or dependencies change.",
+            "",
+            "## Verification",
+            "",
+            f"- `./gradlew {gradle_path}:check`",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def write_module(root: Path, module: dict[str, Any]) -> None:
     module_root = root / module["path"]
     module_root.mkdir(parents=True, exist_ok=True)
@@ -379,6 +520,55 @@ def write_module(root: Path, module: dict[str, Any]) -> None:
         for source_set in module["sourceSets"]:
             (module_root / "src" / source_set).mkdir(parents=True, exist_ok=True)
     (module_root / "README.md").write_text("\n".join(readme) + "\n", encoding="utf-8")
+    (module_root / MODULE_AGENTS_FILE).write_text(module_agents_template(module), encoding="utf-8")
+
+
+def project_agents_template(name: str, profile: dict[str, Any]) -> str:
+    """The root map that makes every module landmark hierarchical instead of isolated."""
+    lines = [
+        f"# `{name}` project map",
+        "",
+        f"Generated from Weft profile `{profile['id']}`. This is the root landmark: read it, then the "
+        "`AGENTS.md` of the module you are changing. Each module landmark is deliberately short so an "
+        "agent loads one module's map instead of the whole repository.",
+        "",
+        "## Role",
+        "",
+        f"{profile['description']}",
+        "",
+        "## Modules",
+        "",
+    ]
+    for module in profile["modules"]:
+        lines.append(
+            f"- `{module['path']}` (`{module_gradle_path(module['path'])}`) — {module['responsibility']}"
+        )
+    lines.extend(
+        [
+            "",
+            "## Entry points",
+            "",
+            "- WEFT.md records the selected architecture decisions and the build work still open.",
+            "- Each module's own `AGENTS.md` names the files to read first there.",
+            "",
+            "## Dependencies",
+            "",
+            "- Every Gradle project applies a `weft.*` convention plugin from `build-logic`.",
+            "- App shells depend on the shared UI module and the profile's `core/<capability>` and `feature/<capability>` modules.",
+            "",
+            "## Rules",
+            "",
+            "- Keep every module landmark present and current; `verifyWeftAgents` fails a build whose module document is missing or a placeholder.",
+            "- Keep the required Weft stack and the direct-dependency allowlist in every module.",
+            "",
+            "## Verification",
+            "",
+            "- `python3 scripts/weft.py verify --project .` from the Weft checkout.",
+            "- `./gradlew check` once the Gradle build exists.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
 
 
 def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
@@ -415,6 +605,7 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         "ui_sharing: " + profile["uiSharing"],
         "backend: " + profile["backend"],
         "module_layout: top-level-core-feature",
+        "module_agents: hierarchical-per-module",
         "auth_flow: oauth2-authorization-code-pkce",
         "app_stack: weft-standard",
         "networking: ktor-client-ktorfit-kotlinx-serialization",
@@ -441,6 +632,7 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         *module_lines,
     ]
     (target / "WEFT.md").write_text("\n".join(manifest) + "\n", encoding="utf-8")
+    (target / MODULE_AGENTS_FILE).write_text(project_agents_template(name, profile), encoding="utf-8")
     (target / "README.md").write_text(
         f"# {name}\n\nGenerated with Weft profile `{profile['id']}`.\n\n"
         "This is a structural scaffold, not a build-ready app. It records the mandatory Weft app stack; see WEFT.md for the build and validation work still required.\n",
@@ -588,6 +780,7 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
     errors.extend(verify_relative_markdown_links())
     errors.extend(verify_repository_language())
     errors.extend(verify_top_level_module_layout())
+    errors.extend(verify_repository_module_agents())
     required_profiles = {
         "kmp-core-supabase",
         "kmp-core-spring-service",
@@ -657,6 +850,164 @@ def verify_top_level_module_layout() -> list[str]:
     return errors
 
 
+def parse_module_landmark(text: str) -> tuple[str | None, list[str], str, list[str]]:
+    """Splits a module landmark into its title, headings, narrative, and AGENTS.md links."""
+    title: str | None = None
+    headings: list[str] = []
+    narrative: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if MODULE_FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        trimmed = line.strip()
+        if not trimmed:
+            continue
+        if title is None and not trimmed.startswith("##"):
+            match = MODULE_TITLE_RE.match(trimmed)
+            if match:
+                title = match.group(1).strip()
+                continue
+        heading = MODULE_HEADING_RE.match(trimmed)
+        if heading:
+            headings.append(heading.group(1).strip())
+            continue
+        if trimmed.startswith("#"):
+            continue
+        if trimmed.lower() in MODULE_PLACEHOLDER_LINES:
+            continue
+        narrative.append(trimmed)
+    links = sorted(set(MODULE_AGENTS_LINK_RE.findall(text)))
+    return title, headings, " ".join(narrative), links
+
+
+def normalize_module_name(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+def module_landmark_findings(
+    text: str, module_names: list[str], parent_doc_exists: bool
+) -> list[str]:
+    """Returns why a module document cannot serve as a landmark, or nothing when it passes.
+
+    The mirror of `ModuleLandmark.evaluate` in `:weft-gradle-plugin`, so a generated project and a
+    built app reject the same document for the same reason.
+    """
+    title, headings, narrative, links = parse_module_landmark(text)
+    findings: list[str] = []
+    names = [name for name in module_names if len(normalize_module_name(name)) >= 2]
+    if title is None:
+        findings.append(
+            "the first line is not a `# <module> ...` title, so the document does not announce which module it maps."
+        )
+    elif not any(normalize_module_name(name) in normalize_module_name(title) for name in names):
+        options = ", ".join(f"`{name}`" for name in module_names)
+        findings.append(
+            f'the title "{title}" does not name this module; use one of {options} so an agent knows which module it opened.'
+        )
+    if len(narrative) < MODULE_LANDMARK_MIN_CHARACTERS:
+        findings.append(
+            f"it describes the module in {len(narrative)} character(s) outside headings and code; "
+            f"a landmark needs at least {MODULE_LANDMARK_MIN_CHARACTERS}, otherwise it is a placeholder rather than a map."
+        )
+    if links and not parent_doc_exists:
+        findings.append(
+            "the relative AGENTS.md link(s) " + ", ".join(links) + " do not resolve to a file."
+        )
+    heading_text = "\n".join(headings).lower()
+    missing = [
+        label
+        for label, keywords in MODULE_LANDMARK_SECTIONS
+        if not any(keyword in heading_text for keyword in keywords)
+        and not (label == "dependencies or hierarchy" and parent_doc_exists)
+    ]
+    if missing:
+        findings.append(
+            "no heading covers "
+            + "; ".join(missing)
+            + ". Add one section per landmark so the document answers what an agent needs before reading code."
+        )
+    return findings
+
+
+def check_module_landmark(
+    module_root: Path, module_names: list[str], relative: str | None = None
+) -> list[str]:
+    """Checks one module's `AGENTS.md` landmark and prefixes findings with its path."""
+    label = relative or module_root.name
+    document = module_root / MODULE_AGENTS_FILE
+    if not document.is_file():
+        return [
+            f"{label}/{MODULE_AGENTS_FILE} does not exist. Add it with the module title, its role, "
+            "entry points and public API, dependencies and hierarchy, module rules, and verification commands."
+        ]
+    text = document.read_text(encoding="utf-8")
+    links = MODULE_AGENTS_LINK_RE.findall(text)
+    parent_doc_exists = any((document.parent / link).is_file() for link in links)
+    return [
+        f"{label}/{MODULE_AGENTS_FILE}: {finding}"
+        for finding in module_landmark_findings(text, module_names, parent_doc_exists)
+    ]
+
+
+def registered_module_directories(build_root: Path) -> list[str]:
+    """Module directories a Gradle build registers, from its settings script."""
+    settings = build_root / "settings.gradle.kts"
+    if not settings.is_file():
+        return []
+    text = settings.read_text(encoding="utf-8")
+    directories: list[str] = []
+    for match in re.finditer(r"\binclude\s*\(([^)]*)\)", text, re.DOTALL):
+        for quoted in re.findall(r"[\"']([^\"']+)[\"']", match.group(1)):
+            path = quoted.strip().strip(":")
+            if path:
+                directories.append(path.replace(":", "/"))
+    for match in re.finditer(r"\bincludeBuild\s*\(\s*[\"']([^\"']+)[\"']", text):
+        candidate = match.group(1).strip().strip("/")
+        if candidate and not candidate.startswith(".."):
+            directories.append(candidate)
+    unique = list(dict.fromkeys(directories))
+    return [directory for directory in unique if (build_root / directory).is_dir()]
+
+
+def verify_repository_module_agents() -> list[str]:
+    """Every Gradle project in this repository keeps a hierarchical module landmark."""
+    errors: list[str] = []
+    for directory in registered_module_directories(ROOT):
+        gradle_path = ":" + directory.replace("/", ":")
+        names = [gradle_path, directory, directory.rsplit("/", 1)[-1]]
+        errors.extend(check_module_landmark(ROOT / directory, names, relative=directory))
+    return errors
+
+
+def verify_project_module_agents(project: Path, project_name: str, profile: dict[str, Any]) -> list[str]:
+    """Checks the generated project's root map and every module landmark below it."""
+    errors: list[str] = []
+    root_document = project / MODULE_AGENTS_FILE
+    if not root_document.is_file():
+        errors.append(
+            f"missing project agent map: {MODULE_AGENTS_FILE} (the root landmark names the project and maps its modules)"
+        )
+    else:
+        text = root_document.read_text(encoding="utf-8")
+        links = MODULE_AGENTS_LINK_RE.findall(text)
+        parent_doc_exists = any((root_document.parent / link).is_file() for link in links)
+        for finding in module_landmark_findings(text, [project_name, project.name], parent_doc_exists):
+            errors.append(f"{MODULE_AGENTS_FILE}: {finding}")
+        for module in profile["modules"]:
+            if f"`{module['path']}`" not in text:
+                errors.append(f"{MODULE_AGENTS_FILE} must map module `{module['path']}`")
+    for module in profile["modules"]:
+        gradle_path = ":" + module["path"].replace("/", ":")
+        names = [gradle_path, module["path"], module["path"].rsplit("/", 1)[-1]]
+        errors.extend(
+            check_module_landmark(project / module["path"], names, relative=module["path"])
+        )
+    return errors
+
+
 def verify_repository_language() -> list[str]:
     errors: list[str] = []
     for path in ROOT.rglob("*"):
@@ -713,6 +1064,8 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
         errors.append("WEFT.md backend must match the selected profile")
     if not re.search(r"^module_layout: top-level-core-feature$", manifest, re.MULTILINE):
         errors.append("WEFT.md must record module_layout: top-level-core-feature")
+    if not re.search(r"^module_agents:\s*hierarchical-per-module\s*$", manifest, re.MULTILINE):
+        errors.append("WEFT.md must record module_agents: hierarchical-per-module")
     if not re.search(r"^auth_flow:\s*oauth2-authorization-code-pkce\s*$", manifest, re.MULTILINE):
         errors.append("WEFT.md must record OAuth 2.0 Authorization Code with PKCE")
     for module in profile["modules"]:
@@ -747,6 +1100,9 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
         errors.append("project README must state whether this scaffold is build-ready")
     errors.extend(verify_project_dependencies(project, profile))
     errors.extend(verify_gradle_structure(project, profile))
+    project_name_match = re.search(r"^project:\s*(\S+)\s*$", manifest, re.MULTILINE)
+    project_name = project_name_match.group(1) if project_name_match else project.name
+    errors.extend(verify_project_module_agents(project, project_name, profile))
     return errors
 
 

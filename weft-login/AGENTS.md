@@ -4,6 +4,17 @@
 
 `weft-login` publishes a Kotlin-first Supabase Auth capability at `run.thespot.weft:weft-login`, version-aligned by `:weft-bom`. It implements native OAuth Authorization Code with PKCE, protected session storage on Android and iOS, and Android Restore Credentials using Supabase's passkey endpoints.
 
+## Entry points
+
+- `WeftLogin.kt` exposes sign-in, callback exchange, refresh, and sign-out; `LoginModels.kt` holds the session, user, and typed-error models.
+- `AndroidLoginPlatform` and `IosLoginPlatform` implement protected storage and the Android Restore Credentials path.
+- `koin/` publishes the Supabase contribution and the named properties it reads.
+
+## Dependencies
+
+- Depends on: `:weft-core`, Ktor, and Kotlin Serialization; it does not depend on a Supabase SDK.
+- Depended on by: apps that sign users in; feature modules read the session through the app composition root.
+
 ## Milestones
 
 - **M0 — Build and publication skeleton:** complete.

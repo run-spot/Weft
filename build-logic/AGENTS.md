@@ -4,6 +4,16 @@
 
 `build-logic` owns the shared Gradle conventions for Weft's published KMP libraries and Gradle plugin.
 
+## Entry points
+
+- `weft.kmp-library.gradle.kts` sets the KMP targets, toolchain, and publication conventions every library module applies.
+- `weft.compose.gradle.kts`, `weft.koin.gradle.kts`, `weft.jvm.gradle.kts`, and `weft.maven-publish.gradle.kts` each add one convention; a module build file applies the ones it needs and never repeats their setup.
+
+## Dependencies
+
+- Depends on: the Gradle, Kotlin, Android, and version-catalog baseline only.
+- Depended on by: every Gradle project in this build; one convention change reaches all of them at once.
+
 ## Milestones
 
 - **M0 — Convention baseline:** pin Kotlin, AGP, and publishing plugin versions; configure Android and Apple targets; centralize Maven POM metadata and signing.

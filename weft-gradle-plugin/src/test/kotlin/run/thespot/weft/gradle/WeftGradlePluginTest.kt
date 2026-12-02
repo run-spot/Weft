@@ -58,7 +58,7 @@ class WeftGradlePluginTest {
     }
 
     private fun projectWithPlugin(): Project {
-        val project = ProjectBuilder.builder().withProjectDir(projectDir).build()
+        val project = ProjectBuilder.builder().withName("network").withProjectDir(projectDir).build()
         project.plugins.apply("base")
         project.plugins.apply(WeftGradlePlugin::class.java)
         return project
@@ -74,10 +74,104 @@ class WeftGradlePluginTest {
 
         assertNotNull(project.tasks.findByName("verifyWeftPlugins"))
         assertNotNull(project.tasks.findByName("verifyWeftHealth"))
+        assertNotNull(project.tasks.findByName("verifyWeftAgents"))
         val checkDependsOn = project.tasks.getByName("check").dependsOn.map { dependency ->
             if (dependency is org.gradle.api.tasks.TaskProvider<*>) dependency.name else dependency.toString()
         }
         assertTrue(checkDependsOn.contains("verifyWeftPlugins"), checkDependsOn.toString())
+        assertTrue(checkDependsOn.contains("verifyWeftAgents"), checkDependsOn.toString())
+    }
+
+    private fun Project.agentsVerification() = tasks.getByName("verifyWeftAgents") as WeftAgentsVerifyTask
+
+    private fun writeAgentDoc(relativePath: String, text: String) {
+        writeSource(relativePath, text)
+    }
+
+    @Test
+    fun agentsCheckFailsWhenTheModuleHasNoAgentDoc() {
+        val error = assertFailsWith<GradleException> {
+            projectWithPlugin().agentsVerification().verify()
+        }
+        val message = error.message.orEmpty()
+        assertTrue(message.contains("AGENTS.md"), message)
+        assertTrue(message.contains("does not exist"), message)
+        assertTrue(message.contains("entry points"), message)
+        assertTrue(message.contains("landmark"), message)
+    }
+
+    @Test
+    fun agentsCheckPassesWithEveryLandmarkSection() {
+        writeAgentDoc(
+            "AGENTS.md",
+            "# `:core:network` Library\n\n" +
+                "This module owns the shared Ktor and Ktorfit contracts every feature calls, and nothing about UI.\n\n" +
+                "## Role\n\nOwns request contracts and platform HTTP engines.\n\n" +
+                "## Entry points\n\nStart in `src/commonMain/kotlin/NetworkClient.kt`.\n\n" +
+                "## Dependencies\n\nDepends on `:weft-core`; `:feature:home` depends on this module.\n\n" +
+                "## Rules\n\nNever expose a vendor SDK type through a common contract.\n\n" +
+                "## Verification\n\nRun `./gradlew :core:network:check`.\n",
+        )
+
+        projectWithPlugin().agentsVerification().verify()
+    }
+
+    @Test
+    fun agentsCheckRejectsAPlaceholderDocument() {
+        writeAgentDoc("AGENTS.md", "# `:core:network`\n\n## Role\n\nTODO\n")
+
+        val error = assertFailsWith<GradleException> {
+            projectWithPlugin().agentsVerification().verify()
+        }
+        val message = error.message.orEmpty()
+        assertTrue(message.contains("placeholder"), message)
+        assertTrue(message.contains("entry points or public API"), message)
+        assertTrue(message.contains("verification commands"), message)
+    }
+
+    @Test
+    fun agentsCheckAcceptsAWorkingParentLinkAsTheHierarchySection() {
+        val nested = File(projectDir, "core/network").apply { mkdirs() }
+        File(projectDir, "core/AGENTS.md").writeText("# Core namespace\n")
+        File(nested, "AGENTS.md").writeText(
+            "# `:core:network` Library\n\n" +
+                "Owns the shared HTTP contracts. Read the parent map at [../AGENTS.md](../AGENTS.md) first.\n\n" +
+                "## Role\n\nShared Ktor and Ktorfit contracts for every feature.\n\n" +
+                "## Entry points\n\n`src/commonMain/kotlin/NetworkClient.kt`.\n\n" +
+                "## Rules\n\nNo vendor SDK types in common contracts.\n\n" +
+                "## Verification\n\n`./gradlew :core:network:check`.\n",
+        )
+
+        val project = ProjectBuilder.builder().withName("network").withProjectDir(nested).build()
+        project.plugins.apply("base")
+        project.plugins.apply(WeftGradlePlugin::class.java)
+
+        project.agentsVerification().verify()
+    }
+
+    @Test
+    fun agentsCheckRejectsALinkThatDoesNotResolve() {
+        writeAgentDoc(
+            "AGENTS.md",
+            "# `:core:network`\n\nSee [../AGENTS.md](../AGENTS.md) for the build map.\n\n" +
+                "## Role\n\nShared Ktor and Ktorfit contracts for every feature module in this build.\n\n" +
+                "## Entry points\n\n`src/commonMain/kotlin/NetworkClient.kt`.\n\n" +
+                "## Rules\n\nNo vendor SDK types in common contracts.\n\n" +
+                "## Verification\n\n`./gradlew :core:network:check`.\n",
+        )
+
+        val error = assertFailsWith<GradleException> {
+            projectWithPlugin().agentsVerification().verify()
+        }
+        assertTrue(error.message.orEmpty().contains("do not resolve"), error.message.orEmpty())
+    }
+
+    @Test
+    fun agentsCheckCanBeDisabledForAGeneratedModule() {
+        val project = projectWithPlugin()
+        project.extensions.getByType(WeftExtension::class.java).requireModuleAgents.set(false)
+
+        project.agentsVerification().verify()
     }
 
     @Test

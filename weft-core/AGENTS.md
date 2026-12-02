@@ -34,6 +34,17 @@ Two pieces of the contract reach beyond installation:
   probe that proves its configured credential works. `Weft.healthChecks()` only collects the
   descriptions; running them belongs to `:weft-gradle-plugin` (`verifyWeftHealth`) or an admin tool.
 
+## Entry points
+
+- `Weft.kt` and `WeftPlugin.kt` define the installation contract, and `WeftContribution.kt` is the modular entry point for a library that registers its own plugins.
+- `WeftApp.kt` and `LocalWeft` hand the runtime to Compose; `WeftHealthCheck.kt` describes the credential probes a leaf reports.
+- `map/` holds the provider-neutral map models and the Compose map content builder that every map leaf implements.
+
+## Dependencies
+
+- Depends on: the Kotlin standard library and Compose runtime, UI, and foundation; no vendor SDK and no Koin.
+- Depended on by: every capability leaf (`:weft-map:*`, `:weft-sensor:*`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-live`) and every consuming app.
+
 ## Milestones
 
 - **M0 — Build and publication skeleton:** active. KMP Android and iOS targets, shared conventions, Apache-2.0 POM metadata, and Central staging are configured.

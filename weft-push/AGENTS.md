@@ -4,6 +4,17 @@
 
 `weft-push` exposes a Kotlin-first API for push registration and notification events across Android and iOS. Its first provider is Firebase Cloud Messaging (FCM), and the shared registration identifier is Firebase's FID-based registration. It is published as `run.thespot.weft:weft-push` and version-aligned by `:weft-bom`.
 
+## Entry points
+
+- `PushPlugin.kt` defines the plugin contract and `FirebasePush` is the provider implementation.
+- `WeftFirebaseMessagingService` and `AndroidPushNotificationService` handle Android delivery; the iOS payload path normalizes APNs content into the same message model.
+- `PushMessageProcessor.kt` is the app-provided hook, and `koin/` registers the contribution.
+
+## Dependencies
+
+- Depends on: `:weft-core` and, in the platform source sets, the Firebase messaging SDK.
+- Depended on by: apps that receive push; no other library leaf depends on it.
+
 ## Milestones
 
 - **M0 — Build and publication skeleton:** complete. KMP Android and iOS targets, shared conventions, Apache-2.0 POM metadata, and Central staging are configured.

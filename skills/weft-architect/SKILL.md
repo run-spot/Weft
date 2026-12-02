@@ -32,6 +32,8 @@ Apply the dependency policy as a required stack plus hard allowlist. Every app u
 
 App client modules live in top-level `core/<capability>` and `feature/<capability>` namespaces, mapped to Gradle projects `:core:<capability>` and `:feature:<capability>`. Use `androidApp/`, `iosApp/`, optional `composeApp/`, and `build-logic/` as the app shells and included conventions. Do not add a `shared/` wrapper directory. CMP profiles put the UI and Koin graph in `composeApp`; KMP-core profiles put Kotlin UI and the graph in `feature/home`.
 
+Every module keeps a hierarchical AGENTS.md landmark. The project root `AGENTS.md` names the app and maps its modules, and each module directory keeps its own `AGENTS.md` that names the module and states its role, entry points and public API, dependencies and hierarchy, module rules, and verification commands. `verifyWeftAgents` fails a Weft build whose module document is missing or a placeholder. Plan one short document per module so an agent reads that module's map instead of the whole repository, and add a module only together with its landmark.
+
 Kotlin owns app startup and `UIApplicationDelegate`-level product behavior. Keep app UI, state, and business behavior in Kotlin. Keep Swift app code to Xcode bootstrap, except for Xcode widgets/extensions and the Objective-C-visible SwiftPM SDK façade defined by the Apple bridge policy. Preserve clear Kotlin/Swift ownership boundaries.
 
 ## Produce the architecture decision
