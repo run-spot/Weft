@@ -70,6 +70,49 @@ class WeftSourceParserTest {
     }
 
     @Test
+    fun expressionBodiedLocalHelperDoesNotConsumeSiblingTargetCall() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview() {
+                    fun helper() = Unit
+                    Target()
+                }
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        val helper = parsed.functions.single { it.name == "helper" }
+        assertTrue(preview.calls.any { it.name == "Target" }, preview.calls.toString())
+        assertFalse(helper.calls.any { it.name == "Target" }, helper.calls.toString())
+    }
+
+    @Test
+    fun multilineExpressionBodyKeepsCallChainContinuations() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview() =
+                    buildText()
+                        .plus("suffix")
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        assertTrue(preview.isConcrete)
+        assertTrue(preview.calls.any { it.name == "buildText" }, preview.calls.toString())
+        assertTrue(preview.calls.any { it.name == "plus" }, preview.calls.toString())
+    }
+
+    @Test
     fun ownerPathIdentifiesCompanionAndAnonymousObjects() {
         val parsed = parse(
             """
@@ -93,6 +136,39 @@ class WeftSourceParserTest {
         val anonymous = parsed.functions.single { it.name == "anonymousMarker" }
         assertTrue(companion.ownerPath.any { "companion" in it.lowercase() }, companion.ownerPath.toString())
         assertTrue(anonymous.ownerPath.any { "anonymous" in it.lowercase() }, anonymous.ownerPath.toString())
+    }
+
+    @Test
+    fun namedCompanionObjectAppearsOnceInOwnerPath() {
+        val parsed = parse(
+            """
+                class Container {
+                    companion object NamedOwner {
+                        fun namedCompanionMarker() {}
+                    }
+                }
+            """.trimIndent(),
+        )
+
+        val function = parsed.functions.single { it.name == "namedCompanionMarker" }
+        assertTrue(function.ownerPath.count { it == "NamedOwner" } == 1, function.ownerPath.toString())
+    }
+
+    @Test
+    fun exactFunctionSuppressionWithAdjacentReasonIsRecorded() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+
+                // WEFT_MISSING_COMPOSE_PREVIEW: delegated rendering in the host
+                @Suppress("WEFT_MISSING_COMPOSE_PREVIEW")
+                @Composable
+                fun Embedded() {}
+            """.trimIndent(),
+        )
+
+        val embedded = parsed.functions.single { it.name == "Embedded" }
+        assertTrue(embedded.isSuppressed)
     }
 
     private fun parse(source: String): ParsedFile =
