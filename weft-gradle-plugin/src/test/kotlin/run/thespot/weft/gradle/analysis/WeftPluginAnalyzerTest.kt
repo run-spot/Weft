@@ -546,6 +546,8 @@ class WeftPluginAnalyzerTest {
         val report = WeftReport.offline(analysis)
         assertTrue(report.contains("AliasCoverageTarget"), report)
         assertFalse(report.contains("NonComposeAliasScreen"), report)
+        assertFalse(report.contains("unsupported", ignoreCase = true), report)
+        assertFalse(report.contains("unresolved", ignoreCase = true), report)
     }
 
     @Test
