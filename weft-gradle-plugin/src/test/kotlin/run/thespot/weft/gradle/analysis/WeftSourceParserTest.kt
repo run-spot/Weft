@@ -242,6 +242,28 @@ class WeftSourceParserTest {
     }
 
     @Test
+    fun qualifiedTrailingLambdaSiblingDoesNotExtendLocalHelperExpressionBody() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview() {
+                    fun helper() = Unit
+                    Screens.Widget { Text("Hi") }
+                }
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        val helper = parsed.functions.single { it.name == "helper" }
+        assertTrue(preview.calls.any { it.name == "Widget" && it.isQualified }, preview.calls.toString())
+        assertFalse(helper.calls.any { it.name == "Widget" }, helper.calls.toString())
+    }
+
+    @Test
     fun ownerPathIdentifiesCompanionAndAnonymousObjects() {
         val parsed = parse(
             """
