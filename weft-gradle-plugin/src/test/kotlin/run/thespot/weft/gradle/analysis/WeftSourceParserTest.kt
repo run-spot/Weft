@@ -92,6 +92,50 @@ class WeftSourceParserTest {
     }
 
     @Test
+    fun expressionBodiedLocalHelperStopsBeforeSiblingIfStatement() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview(enabled: Boolean) {
+                    fun helper() = Unit
+                    if (enabled) Target()
+                }
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        val helper = parsed.functions.single { it.name == "helper" }
+        assertTrue(preview.calls.any { it.name == "Target" }, preview.calls.toString())
+        assertFalse(helper.calls.any { it.name == "Target" }, helper.calls.toString())
+    }
+
+    @Test
+    fun expressionBodiedLocalHelperStopsBeforeSiblingReturnStatement() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview() {
+                    fun helper() = Unit
+                    return Target()
+                }
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        val helper = parsed.functions.single { it.name == "helper" }
+        assertTrue(preview.calls.any { it.name == "Target" }, preview.calls.toString())
+        assertFalse(helper.calls.any { it.name == "Target" }, helper.calls.toString())
+    }
+
+    @Test
     fun multilineExpressionBodyKeepsCallChainContinuations() {
         val parsed = parse(
             """
