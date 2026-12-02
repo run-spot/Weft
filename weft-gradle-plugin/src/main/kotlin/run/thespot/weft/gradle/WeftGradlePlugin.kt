@@ -55,6 +55,8 @@ public class WeftGradlePlugin : Plugin<Project> {
             task.declaredDependencies.set(project.provider { collectDeclaredDependencies(project) })
             task.allowedDependencyGroups.set(extension.allowedDependencyGroups)
             task.allowedDependencies.set(extension.allowedDependencies)
+            task.requireMontageForComposeUi.set(extension.requireMontageForComposeUi)
+            task.requiredDesignSystem.set("run.thespot.montage:montage-kmp")
         }
 
         project.tasks.register("verifyWeftHealth", WeftHealthCheckTask::class.java) { task ->

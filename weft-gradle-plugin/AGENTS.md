@@ -84,6 +84,7 @@ weft {
 }
 ~~~
 
+- Direct `androidx.compose.material*` and `org.jetbrains.compose.material*` groups are forbidden, including Material, Material3, and material-icons. `requireMontageForComposeUi` defaults to true and requires `run.thespot.montage:montage-kmp` alongside Compose UI-layer coordinates. A legitimate Montage-free library may disable it explicitly; exact-coordinate exceptions use `allowedDependencies`.
 - The default groups include `run.thespot.montage` and `de.jensklingenberg.ktorfit` for the required
   Weft app stack, as well as the existing Weft and platform groups.
 - An `allowedDependencyGroups` entry approves its own group and any dotted child, so `io.ktor`

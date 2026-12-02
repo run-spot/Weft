@@ -97,6 +97,13 @@ public abstract class WeftExtension @Inject constructor(project: Project) {
     public val allowedDependencies: SetProperty<String> =
         objects.setProperty(String::class.java).convention(emptyList())
 
+    /**
+     * Requires Montage KMP when this module directly declares Compose UI-layer artifacts.
+     * Disable only for legitimate Montage-free libraries that expose Compose UI independently.
+     */
+    public val requireMontageForComposeUi: Property<Boolean> =
+        objects.property(Boolean::class.java).convention(true)
+
     /** Timeout applied to each health check request. */
     public val healthCheckTimeoutSeconds: Property<Int> =
         objects.property(Int::class.java).convention(15)

@@ -21,6 +21,12 @@ The Kotlin compatibility guide lists Kotlin 2.4.20–2.4.21 with Gradle 7.6.3–
 
 The initial bridge-library build pins Kotlin 2.4.21, Gradle 9.7.0, and AGP 9.3.1, with Android compile SDK 37, min SDK 24, and JVM target 17. Compose 1.12 requires compileSdk 37, and AGP 9.3 supports API 37. Keep the tuple **candidate** until repository CI builds the Android and Apple targets and separate consumers validate the publications. The Kakao leaf is the first implemented provider; local checks are not a full platform compatibility claim.
 
+## Montage compatibility observation (2026-12-02)
+
+Measured on macOS x86_64 with AGP 9.3.1 and Gradle 9.7.0: `montage-kmp:0.0.12` `DesignSystemTheme` and `WantedButton` compiled on Kotlin 2.4.21 / Compose Multiplatform 1.12.1 when Compose runtime/UI 1.12.1 were explicit dependencies.
+Measured module metadata declares Compose runtime, UI, foundation, and Material3 dependencies with `implementation` scope only; consumer compile visibility is not exported by those declarations.
+Unverified: iOS target consumption and the Kotlin 2.2.20 / Compose Multiplatform 1.10.0 tuple.
+
 ## SwiftPM import compatibility gate
 
 Kotlin's SwiftPM import guide labels the feature Alpha and currently documents KGP 2.5.0-RC. Weft's Kakao pilot nevertheless demonstrated a local import on the baseline tuple (KGP 2.4.21, Gradle 9.7.0, AGP 9.3.1, Xcode 26.3, KakaoMapsSDK-SPM 2.12.19): device and simulator framework compilation/linking and an Xcode simulator consumer build passed, and the built frameworks/consumer target report iOS 13.0. The Xcode fixture also verified the SDK resource bundle. This is **observed**, not officially-supported: the implementation overrides Kotlin 2.4's default iOS 15 minimum for this leaf, test sources compile but simulator runtime tests are unavailable on the Intel build host, and remote Maven-consumer plus Apple Silicon CI validation remain release gates. Keep SwiftPM-backed libraries as candidates until those gates pass.
