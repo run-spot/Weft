@@ -6,6 +6,9 @@ snapshots or changing their Maven coordinates.
 
 ## What it exercises
 
+- `weft-navigation`: renders the app with Navigation 3. Each tab is a `@Serializable` route and a
+  Koin `@Factory` `WeftNavEntry`, and the shell collects every entry with `koin.getAll<WeftNavEntry>()`
+  before rendering `WeftNavHost`, so the navigation host names no tab.
 - `weft-core`: creates the app runtime, provides it with `WeftApp`, resolves `MapPlugin` through
   `LocalWeft`, and displays plugin health-check descriptions.
 - `weft-kakaomap`: lets you enter a Kakao native app key, installs `KakaoMap`, and renders a marker,

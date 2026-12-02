@@ -113,6 +113,11 @@ REQUIRED_SKILL_RULES = {
         "WEFT_MISSING_COMPOSE_PREVIEW",
         "hierarchical AGENTS.md landmark",
         "verifyWeftAgents",
+        "Navigation 3",
+        "WeftNavEntry",
+        "@Factory",
+        "getAll<WeftNavEntry>()",
+        "WeftNavTransitions",
     ),
     "weft-scaffold": (
         "dependency-policy.md",
@@ -135,6 +140,11 @@ REQUIRED_SKILL_RULES = {
         "WEFT_MISSING_COMPOSE_PREVIEW",
         "hierarchical AGENTS.md landmark",
         "verifyWeftAgents",
+        "Navigation 3",
+        "weft-navigation",
+        "@Factory",
+        "getAll<WeftNavEntry>()",
+        "nav3-koin-getall",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
@@ -165,6 +175,11 @@ REQUIRED_SKILL_RULES = {
         "WEFT_MISSING_COMPOSE_PREVIEW",
         "hierarchical AGENTS.md landmark",
         "verifyWeftAgents",
+        "Navigation 3",
+        "WeftNavEntry",
+        "@Factory",
+        "getAll<WeftNavEntry>()",
+        "predictive",
     ),
 }
 
@@ -366,6 +381,7 @@ def show_plan(profile: dict[str, Any]) -> None:
     else:
         print("- Authentication: OAuth 2.0 Authorization Code with PKCE")
     print("- Required stack: Ktor Client + Ktorfit + Kotlin Serialization; Koin Annotations; Montage")
+    print("- Navigation: Navigation 3 (nav3) with weft-navigation, feature @Factory entries, and getAll<WeftNavEntry>()")
     print("- Gradle: multi-project build with included build-logic and weft.* convention plugins")
     print("- Dependency policy: required stack plus strict direct-dependency allowlist")
     print("- iOS implementation: Kotlin-first; Swift is limited to Xcode bootstrap, widgets/extensions, and SDK façades")
@@ -611,6 +627,7 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         "networking: ktor-client-ktorfit-kotlinx-serialization",
         "design_system: montage-kmp",
         "dependency_injection: koin-annotations",
+        "navigation: nav3-koin-getall",
         "gradle_structure: multi-project-with-build-logic",
         "dependency_policy: required-stack-and-strict-allowlist",
         "ios_implementation: kotlin-first",
@@ -620,6 +637,7 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         "",
         "- Select an exact Kotlin/Gradle/AGP/Compose/Xcode tuple using the Weft toolchain policy.",
         "- Implement the required core network Ktor/Ktorfit stack, profile-owned Montage/Koin composition root, and platform HTTP engines.",
+        "- Implement the Navigation 3 host: weft-navigation, a WeftNavEntry @Factory in every feature module, and getAll<WeftNavEntry>() in the presentation module.",
         "- Add build-logic convention plugins, apply a weft.* convention in every Gradle project, and enforce dependency verification by default.",
         "- Add build scripts and CI, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
         *backend_decisions,
@@ -1085,6 +1103,7 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
         "networking": "ktor-client-ktorfit-kotlinx-serialization",
         "design_system": "montage-kmp",
         "dependency_injection": "koin-annotations",
+        "navigation": "nav3-koin-getall",
         "gradle_structure": "multi-project-with-build-logic",
         "dependency_policy": "required-stack-and-strict-allowlist",
     }
@@ -1099,6 +1118,7 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     elif "structural scaffold" not in project_readme.read_text(encoding="utf-8"):
         errors.append("project README must state whether this scaffold is build-ready")
     errors.extend(verify_project_dependencies(project, profile))
+    errors.extend(verify_navigation_layout(project, profile))
     errors.extend(verify_gradle_structure(project, profile))
     project_name_match = re.search(r"^project:\s*(\S+)\s*$", manifest, re.MULTILINE)
     project_name = project_name_match.group(1) if project_name_match else project.name
@@ -1461,6 +1481,57 @@ def verify_gradle_structure(project: Path, profile: dict[str, Any]) -> list[str]
         if annotation not in source_text:
             errors.append(
                 f"{profile['standardModules']['compositionRoot']} must declare the annotated Koin app graph ({annotation})"
+            )
+    return errors
+
+
+def verify_navigation_layout(project: Path, profile: dict[str, Any]) -> list[str]:
+    """Checks that an implemented app follows the Navigation 3 + Koin entry policy.
+
+    Structural scaffolds have no Kotlin sources and skip this check. Once the presentation module
+    has code, it must collect feature contributions with `getAll<WeftNavEntry>()`, and a feature
+    module that declares `NavKey` routes must contribute a `@Factory` `WeftNavEntry`.
+    """
+    errors: list[str] = []
+    kotlin_sources = [
+        path
+        for path in project.rglob("*.kt")
+        if not any(part in GENERATED_PATH_PARTS for part in path.relative_to(project).parts)
+    ]
+    if not kotlin_sources:
+        return errors
+
+    presentation_path = profile["standardModules"]["presentation"]
+    presentation = project / presentation_path
+    presentation_text = "\n".join(
+        path.read_text(encoding="utf-8") for path in presentation.rglob("*.kt")
+    ) if presentation.is_dir() else ""
+    if "WeftNavEntry" not in presentation_text or not re.search(
+        r"getAll\s*<\s*WeftNavEntry\s*>\s*\(", presentation_text
+    ):
+        errors.append(
+            f"{presentation_path} must collect feature navigation entries with "
+            "`koin.getAll<WeftNavEntry>()` and render them with `WeftNavHost`"
+        )
+
+    for feature in sorted(
+        Path(module["path"]) for module in profile["modules"] if module["kind"] == "kmp-feature"
+    ):
+        feature_sources = [
+            path
+            for path in (project / feature).rglob("*.kt")
+            if project / feature in path.parents
+            and not any(part in GENERATED_PATH_PARTS for part in path.relative_to(project).parts)
+        ]
+        if not feature_sources:
+            continue
+        text = "\n".join(path.read_text(encoding="utf-8") for path in feature_sources)
+        if not re.search(r":\s*NavKey\b", text):
+            continue
+        if "WeftNavEntry" not in text or "@Factory" not in text:
+            errors.append(
+                f"{feature} declares NavKey routes but no @Factory WeftNavEntry contribution; "
+                "register the feature's entries with Koin and implement WeftNavEntry"
             )
     return errors
 

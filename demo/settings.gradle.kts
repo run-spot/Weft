@@ -32,5 +32,6 @@ includeBuild("..") {
         substitute(module("run.thespot.weft:weft-kakaomap")).using(project(":weft-map:kakaomap"))
         substitute(module("run.thespot.weft:weft-login")).using(project(":weft-login"))
         substitute(module("run.thespot.weft:weft-push")).using(project(":weft-push"))
+        substitute(module("run.thespot.weft:weft-navigation")).using(project(":weft-navigation"))
     }
 }
