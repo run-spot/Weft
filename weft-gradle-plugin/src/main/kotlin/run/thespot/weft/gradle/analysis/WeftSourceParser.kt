@@ -86,7 +86,9 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
                 ownerPath = owners,
                 isConcrete = body.hasBody && "abstract" !in prefix.modifiers && "expect" !in prefix.modifiers,
                 isSuppressed = prefix.annotations.any { annotation ->
-                    annotation.name == "Suppress" && annotation.arguments == WEFT_PREVIEW_SUPPRESSION &&
+                    annotation.name == "Suppress" &&
+                        annotation.arguments?.let { KotlinStringLiterals.decode(it.trim())?.value } ==
+                        WEFT_PREVIEW_SUPPRESSION &&
                         hasAdjacentSuppressionReason(annotation.start)
                 },
                 annotations = prefix.annotations.map { annotation ->
@@ -125,13 +127,18 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
 
     private fun parseOwnerRanges(): List<OwnerRange> {
         val owners = mutableListOf<OwnerRange>()
+        val companionMatches = companionObjectRegex.findAll(clean).toList()
+        val companionOffsets = companionMatches.mapTo(hashSetOf()) { match ->
+            clean.indexOf("object", match.range.first)
+        }
+
         for (match in declarationRegex.findAll(clean)) {
+            if (match.groupValues[1] == "object" && match.range.first in companionOffsets) continue
             val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
             val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
             owners += OwnerRange(name = match.groupValues[2], bodyOpen = bodyOpen, bodyClose = bodyClose)
         }
 
-        val companionMatches = companionObjectRegex.findAll(clean).toList()
         for (match in companionMatches) {
             val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
             val bodyClose = SourceText.findMatching(clean, bodyOpen, '{', '}') ?: continue
@@ -139,9 +146,6 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             owners += OwnerRange(name = name, bodyOpen = bodyOpen, bodyClose = bodyClose)
         }
 
-        val companionOffsets = companionMatches.mapTo(hashSetOf()) { match ->
-            clean.indexOf("object", match.range.first)
-        }
         for (match in anonymousObjectRegex.findAll(clean)) {
             if (match.range.first in companionOffsets) continue
             val bodyOpen = findOwnerBodyOpen(match.range.last + 1) ?: continue
@@ -269,6 +273,7 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         var parenDepth = 0
         var bracketDepth = 0
         var braceDepth = 0
+        var hasExpressionToken = false
         var index = start
         while (index < clean.length) {
             when (clean[index]) {
@@ -284,12 +289,20 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
 
                 '\n' -> if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0) {
                     val next = skipBlanks(index + 1)
-                    if (startsNewDeclaration(next)) return index
+                    if (startsNewDeclaration(next) || (hasExpressionToken && startsSiblingCall(next))) return index
                 }
             }
+            if (!clean[index].isWhitespace()) hasExpressionToken = true
             index++
         }
         return clean.length
+    }
+
+    /** An unqualified call at the start of a new line is a sibling statement, not a body continuation. */
+    private fun startsSiblingCall(from: Int): Boolean {
+        if (from >= clean.length) return false
+        val match = callRegex.find(clean, from)?.takeIf { it.range.first == from } ?: return false
+        return match.groupValues[1] !in nonCallKeywords
     }
 
     private fun findMatchingAngleBackward(value: String, closeIndex: Int): Int? {
