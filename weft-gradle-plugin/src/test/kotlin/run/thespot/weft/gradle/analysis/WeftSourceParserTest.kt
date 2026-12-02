@@ -175,6 +175,73 @@ class WeftSourceParserTest {
     }
 
     @Test
+    fun unqualifiedTrailingLambdaCallIsRecordedAndControlKeywordsAreFiltered() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview() {
+                    when {
+                        true -> Widget { Text("Hi") }
+                    }
+                }
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        assertTrue(preview.calls.any { it.name == "Widget" && !it.isQualified }, preview.calls.toString())
+        assertFalse(preview.calls.any { it.name == "when" }, preview.calls.toString())
+    }
+
+    @Test
+    fun qualifiedTrailingLambdaCallIsRecordedAsQualified() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                object Screens {
+                    fun Widget(content: () -> Unit) {}
+                }
+
+                @Preview
+                @Composable
+                fun Preview() {
+                    Screens.Widget { Text("Hi") }
+                }
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        assertTrue(preview.calls.any { it.name == "Widget" && it.isQualified }, preview.calls.toString())
+    }
+
+    @Test
+    fun trailingLambdaSiblingDoesNotExtendLocalHelperExpressionBody() {
+        val parsed = parse(
+            """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview
+                @Composable
+                fun Preview() {
+                    fun helper() = Unit
+                    Widget { Target() }
+                }
+            """.trimIndent(),
+        )
+
+        val preview = parsed.functions.single { it.name == "Preview" }
+        val helper = parsed.functions.single { it.name == "helper" }
+        assertTrue(preview.calls.any { it.name == "Widget" }, preview.calls.toString())
+        assertFalse(helper.calls.any { it.name == "Widget" }, helper.calls.toString())
+    }
+
+    @Test
     fun ownerPathIdentifiesCompanionAndAnonymousObjects() {
         val parsed = parse(
             """
