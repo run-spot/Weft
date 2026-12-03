@@ -100,6 +100,15 @@ class KakaoMapWeftContribution(
 class KakaoMapKoinModule
 ~~~
 
+Every contribution class above is keyed by its own type, so a graph can hold several of them. An
+app that writes its own definitions must do the same: return the concrete contribution type and add
+the interface with `@Single(binds = [WeftContribution::class])`. Two `@Single` definitions that both
+return `WeftContribution` without a qualifier collide in Koin's registry, the later one overwrites
+the earlier one, and the app fails at first use with `MissingWeftPluginException` even though Koin's
+compile-time graph check passes. A contribution bound only under its own type is also invisible to
+`getAll<WeftContribution>()`. `verifyWeftPlugins` rejects both mistakes and resolves
+`weft.get(XPlugin::class)` against the contribution artifacts listed in its capability registry.
+
 The Koin Compiler Plugin generates module DSL code that uses `koin-core`. Each capability leaf
 with annotated modules declares `koin-core` as an implementation dependency and exposes
 `koin-annotations` to consumers; the Kakao leaf follows that contract. An app module that declares

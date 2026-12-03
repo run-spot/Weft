@@ -129,6 +129,11 @@ REQUIRED_SKILL_RULES = {
         "@Single",
         "Koin DSL",
         "WEFT_ALLOW_MANUAL_WEFT_INSTALL",
+        "distinct concrete type",
+        "binds = [WeftContribution::class]",
+        "WEFT_ALLOW_SHARED_BINDING",
+        "weft.get(XPlugin::class)",
+        "startup smoke test",
     ),
     "weft-ui": (
         "Weft design system",
@@ -187,6 +192,11 @@ REQUIRED_SKILL_RULES = {
         "@ComponentScan",
         "Koin DSL",
         "WEFT_ALLOW_MANUAL_WEFT_INSTALL",
+        "distinct concrete type",
+        "binds = [WeftContribution::class]",
+        "WEFT_ALLOW_SHARED_BINDING",
+        "WEFT_ALLOW_DETACHED_CONTRIBUTION",
+        "startup smoke test",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
@@ -232,6 +242,10 @@ REQUIRED_SKILL_RULES = {
         "@ComponentScan",
         "Koin DSL",
         "WEFT_ALLOW_MANUAL_WEFT_INSTALL",
+        "distinct concrete type",
+        "WEFT_ALLOW_SHARED_BINDING",
+        "weft.get(XPlugin::class)",
+        "startup smoke test",
     ),
 }
 
@@ -249,6 +263,45 @@ WEFT_FACTORY_RE = re.compile(r"(?<![\w.])Weft[ \t]*\{")
 WEFT_INSTALL_CALL_RE = re.compile(r"\binstall[ \t]*\(")
 DI_ALLOW_KOIN_DSL_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_MANUAL_KOIN_DSL[ \t]*:[ \t]*\S")
 DI_ALLOW_WEFT_INSTALL_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_MANUAL_WEFT_INSTALL[ \t]*:[ \t]*\S")
+# Keep this artifact registry in sync with CapabilityRegistry.kt in weft-gradle-plugin.
+CAPABILITY_PLUGIN_TYPES: dict[str, str] = {
+    "GpsWeftContribution": "GpsPlugin",
+    "GpsKoinModule": "GpsPlugin",
+    "BluetoothWeftContribution": "BluetoothPlugin",
+    "BluetoothKoinModule": "BluetoothPlugin",
+    "WeftLiveWeftContribution": "LiveActivityPlugin",
+    "WeftLiveKoinModule": "LiveActivityPlugin",
+    "KakaoMapWeftContribution": "MapPlugin",
+    "KakaoMapKoinModule": "MapPlugin",
+    "NaverMapWeftContribution": "MapPlugin",
+    "SupabaseLoginWeftContribution": "LoginPlugin",
+    "SupabaseLoginKoinModule": "LoginPlugin",
+    "FirebasePushWeftContribution": "PushPlugin",
+    "FirebasePushKoinModule": "PushPlugin",
+    "MontageDesignSystemWeftContribution": "WeftDesignSystem",
+    "MontageDesignSystemKoinModule": "WeftDesignSystem",
+    "Material3DesignSystemWeftContribution": "WeftDesignSystem",
+    "Material3DesignSystemKoinModule": "WeftDesignSystem",
+    "MiuixDesignSystemWeftContribution": "WeftDesignSystem",
+    "MiuixDesignSystemKoinModule": "WeftDesignSystem",
+}
+SHARED_BINDING_TYPES = ("WeftContribution", "WeftNavEntry")
+DESIGN_SYSTEM_TYPE = "WeftDesignSystem"
+# Plugin symbols written in `install(...)` blocks, mapped to the capability they provide.
+PLUGIN_SYMBOL_TYPES: dict[str, str] = {
+    "Gps": "GpsPlugin",
+    "Bluetooth": "BluetoothPlugin",
+    "WeftLive": "LiveActivityPlugin",
+    "KakaoMap": "MapPlugin",
+    "NaverMap": "MapPlugin",
+    "WeftLogin": "LoginPlugin",
+    "WeftPush": "PushPlugin",
+    "MontageDesignSystem": DESIGN_SYSTEM_TYPE,
+    "Material3DesignSystem": DESIGN_SYSTEM_TYPE,
+    "MiuixDesignSystem": DESIGN_SYSTEM_TYPE,
+}
+DI_ALLOW_SHARED_BINDING_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_SHARED_BINDING[ \t]*:[ \t]*\S")
+DI_ALLOW_DETACHED_CONTRIBUTION_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_DETACHED_CONTRIBUTION[ \t]*:[ \t]*\S")
 
 
 def strip_kotlin_source(source: str) -> str:
@@ -322,6 +375,128 @@ def strip_kotlin_source(source: str) -> str:
         else:
             index += 1
     return "".join(output)
+
+
+def _balanced_end(source: str, start: int, opening: str = "(", closing: str = ")") -> int | None:
+    depth = 0
+    for index in range(start, len(source)):
+        if source[index] == opening:
+            depth += 1
+        elif source[index] == closing:
+            depth -= 1
+            if depth == 0:
+                return index
+    return None
+
+
+def _simple_type_names(type_text: str) -> list[str]:
+    return [
+        name for match in re.finditer(r"((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)", type_text)
+        if (name := match.group(1).split(".")[-1]) != "class"
+    ]
+
+
+def _split_kotlin_arguments(value: str) -> list[str]:
+    parts: list[str] = []
+    start = depth = 0
+    for index, character in enumerate(value):
+        if character in "<([":
+            depth += 1
+        elif character in ">)]":
+            depth = max(0, depth - 1)
+        elif character == "," and depth == 0:
+            parts.append(value[start:index].strip())
+            start = index + 1
+    if value[start:].strip():
+        parts.append(value[start:].strip())
+    return parts
+
+
+def koin_definitions(source: str) -> list[dict[str, Any]]:
+    """Read the statically obvious annotated Koin declarations from Kotlin source."""
+    clean = strip_kotlin_source(source)
+    annotation_re = re.compile(r"@(?:[A-Za-z_][\w]*\.)*(Single|Factory|KoinViewModel|KoinWorker)\b")
+    declarations: list[dict[str, Any]] = []
+    for annotation in annotation_re.finditer(clean):
+        annotation_end = annotation.end()
+        args = ""
+        cursor = annotation_end
+        while cursor < len(clean) and clean[cursor].isspace():
+            cursor += 1
+        if cursor < len(clean) and clean[cursor] == "(":
+            end = _balanced_end(clean, cursor)
+            if end is None:
+                continue
+            args = clean[cursor + 1:end]
+            annotation_end = end + 1
+        declaration_re = re.compile(
+            r"(?:(?:@[A-Za-z_][\w.]*\s*(?:\([^\n]*?\))?\s*)|"
+            r"(?:(?:public|private|internal|protected|open|final|abstract|override|data|sealed|enum|value|inline|suspend|operator|infix|tailrec|external|actual|expect|lateinit|const)\s+))*"
+            r"(fun|class|object)\s+(?:<[^>]*>\s*)?([A-Za-z_][\w]*)"
+        )
+        declaration = declaration_re.search(clean, annotation_end, min(len(clean), annotation_end + 1200))
+        if not declaration:
+            continue
+        between = clean[annotation_end:declaration.start()]
+        if re.search(r"\b(?:fun|class|object)\s+[A-Za-z_]", between):
+            continue
+        kind, name = declaration.groups()
+        annotation_prefix = clean[max(0, declaration.start() - 300):declaration.end()]
+        qualifier = "named" if re.search(r"@[\w.]*?(?:Named|Qualifier)\b", annotation_prefix) else None
+        binds_match = re.search(r"\bbinds\s*=\s*\[([^]]*)\]", args)
+        binds = _simple_type_names(binds_match.group(1)) if binds_match else []
+        supertypes: list[str] = []
+        parameters: list[str] = []
+        if kind == "fun":
+            open_paren = clean.find("(", declaration.end())
+            if open_paren < 0:
+                continue
+            close_paren = _balanced_end(clean, open_paren)
+            if close_paren is None:
+                continue
+            for parameter in _split_kotlin_arguments(clean[open_paren + 1:close_paren]):
+                if ":" in parameter:
+                    parameters.extend(_simple_type_names(parameter.split(":", 1)[1].split("=", 1)[0]))
+            tail = clean[close_paren + 1:]
+            return_match = re.match(r"\s*:\s*([^={\n]+)", tail)
+            if not return_match:
+                continue
+            return_type = return_match.group(1).strip()
+            bind_type = _simple_type_names(return_type)[0] if _simple_type_names(return_type) else ""
+        else:
+            bind_type = name
+            header_end = clean.find("{", declaration.end())
+            if header_end < 0:
+                header_end = clean.find("\n", declaration.end())
+            header = clean[declaration.end():header_end if header_end >= 0 else len(clean)]
+            constructor_open = clean.find("(", declaration.end())
+            if constructor_open >= 0 and (header_end < 0 or constructor_open < header_end):
+                constructor_close = _balanced_end(clean, constructor_open)
+                if constructor_close is not None:
+                    header = clean[constructor_close + 1:header_end if header_end >= 0 else len(clean)]
+            colon = header.find(":")
+            if colon >= 0:
+                supertypes = _simple_type_names(header[colon + 1:])
+            if kind == "class":
+                open_paren = clean.find("(", declaration.end())
+                if open_paren >= 0 and (header_end < 0 or open_paren < header_end):
+                    close_paren = _balanced_end(clean, open_paren)
+                    if close_paren is not None:
+                        for parameter in _split_kotlin_arguments(clean[open_paren + 1:close_paren]):
+                            if ":" in parameter:
+                                parameters.extend(_simple_type_names(parameter.split(":", 1)[1].split("=", 1)[0]))
+        if not bind_type:
+            continue
+        declarations.append({
+            "name": name,
+            "bind_type": bind_type,
+            "qualifier": qualifier,
+            "binds": binds,
+            "supertypes": supertypes,
+            "parameters": parameters,
+            "line": clean.count("\n", 0, annotation.start()) + 1,
+        })
+    return declarations
 
 
 def load_dependency_policy() -> dict[str, Any]:
@@ -610,7 +785,7 @@ def module_gradle_path(module_path: str) -> str:
     return ":" + module_path.replace("/", ":")
 
 
-def module_agents_template(module: dict[str, Any]) -> str:
+def module_agents_template(module: dict[str, Any], composition_root: bool = False) -> str:
     """The hierarchical landmark a generated module starts with."""
     module_path = module["path"]
     gradle_path = module_gradle_path(module_path)
@@ -657,6 +832,13 @@ def module_agents_template(module: dict[str, Any]) -> str:
         lines.append(
             "- Give every concrete `@Composable` a deterministic `@Preview`; `verifyWeftPlugins` fails without it."
         )
+        lines.append(
+            "- Never declare two unqualified definitions of one shared type (`WeftContribution`, `WeftNavEntry`)."
+        )
+    if composition_root:
+        lines.append(
+            "- Contributions keep a distinct concrete type and `binds = [WeftContribution::class]`; this module ships the startup smoke test."
+        )
     lines.extend(
         [
             "- Update this landmark when the module's role, entry points, or dependencies change.",
@@ -670,7 +852,7 @@ def module_agents_template(module: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def write_module(root: Path, module: dict[str, Any]) -> None:
+def write_module(root: Path, module: dict[str, Any], composition_root: bool = False) -> None:
     module_root = root / module["path"]
     module_root.mkdir(parents=True, exist_ok=True)
     readme = [
@@ -703,7 +885,9 @@ def write_module(root: Path, module: dict[str, Any]) -> None:
         for source_set in module["sourceSets"]:
             (module_root / "src" / source_set).mkdir(parents=True, exist_ok=True)
     (module_root / "README.md").write_text("\n".join(readme) + "\n", encoding="utf-8")
-    (module_root / MODULE_AGENTS_FILE).write_text(module_agents_template(module), encoding="utf-8")
+    (module_root / MODULE_AGENTS_FILE).write_text(
+        module_agents_template(module, composition_root), encoding="utf-8"
+    )
 
 
 def project_agents_template(name: str, profile: dict[str, Any]) -> str:
@@ -776,8 +960,9 @@ def scaffold(
         raise WeftError(f"output directory is not empty: {target}")
 
     target.mkdir(parents=True, exist_ok=True)
+    composition_root_path = profile["standardModules"]["compositionRoot"]
     for module in profile["modules"]:
-        write_module(target, module)
+        write_module(target, module, module["path"] == composition_root_path)
 
     module_lines = [f"- `{module['path']}`: {module['responsibility']}" for module in profile["modules"]]
     if profile["backend"] == "none":
@@ -819,6 +1004,7 @@ def scaffold(
         "- Implement the Navigation 3 host: weft-navigation, a WeftNavEntry @Factory in every feature module, and getAll<WeftNavEntry>() in the presentation module.",
         "- Add build-logic convention plugins, apply a weft.* convention in every Gradle project, and enforce dependency verification by default.",
         "- Add build scripts and CI, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
+        "- Write the startup smoke test: start the real Koin application, resolve `Weft`, and resolve every installed plugin type and `WeftNavEntry`, so a Koin registry overwrite or a detached contribution fails in CI instead of at first launch.",
         *backend_decisions,
         "- Keep app startup, UIApplicationDelegate-level behavior, app UI, and business logic in Kotlin; limit Swift app code to an Xcode bootstrap/forwarder.",
         "- Record any Swift widget/extension or Objective-C-visible SwiftPM SDK façade as a narrow platform exception.",
@@ -1310,6 +1496,7 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     errors.extend(verify_project_dependencies(project, profile))
     errors.extend(verify_navigation_layout(project, profile))
     errors.extend(verify_di_layout(project))
+    errors.extend(verify_capability_installations(project))
     errors.extend(verify_gradle_structure(project, profile))
     project_name_match = re.search(r"^project:\s*(\S+)\s*$", manifest, re.MULTILINE)
     project_name = project_name_match.group(1) if project_name_match else project.name
@@ -1881,14 +2068,159 @@ def di_layout_findings(source: str, relative: Path) -> list[str]:
     return errors
 
 
-def verify_di_layout(project: Path) -> list[str]:
-    """Checks that an implemented app wires Koin Annotations and a contribution-built runtime."""
-    errors: list[str] = []
+def shared_binding_findings(sources: list[tuple[Path, str]]) -> list[str]:
+    groups: dict[str, list[tuple[Path, dict[str, Any]]]] = {name: [] for name in SHARED_BINDING_TYPES}
+    for relative, source in sources:
+        if DI_ALLOW_SHARED_BINDING_RE.search(source):
+            continue
+        for definition in koin_definitions(source):
+            if definition["bind_type"] in groups and definition["qualifier"] is None:
+                groups[definition["bind_type"]].append((relative, definition))
+    findings: list[str] = []
+    for bind_type, definitions in groups.items():
+        if len(definitions) < 2:
+            continue
+        locations = [f"{path}:{definition['line']}" for path, definition in definitions]
+        collision_list = ", ".join(locations)
+        for location in locations:
+            findings.append(
+                f"{location} declares an unqualified {bind_type} binding that collides with {collision_list}; "
+                "use a distinct concrete type plus `binds = [WeftContribution::class]`, one merged "
+                "`@Module(includes = [...])`, or `@Named`"
+            )
+    return findings
+
+
+def detached_contribution_findings(sources: list[tuple[Path, str]]) -> list[str]:
+    aggregate_types: set[str] = set()
+    cleaned_sources = [(relative, source, strip_kotlin_source(source)) for relative, source in sources]
+    for _, _, clean in cleaned_sources:
+        for match in re.finditer(r"\bgetAll\s*<\s*(WeftContribution|WeftNavEntry)\s*>", clean):
+            aggregate_types.add(match.group(1))
+        for definition in koin_definitions(clean):
+            if "List" in definition["parameters"] or "Iterable" in definition["parameters"]:
+                aggregate_types.update(name for name in SHARED_BINDING_TYPES if name in definition["parameters"])
+    if not aggregate_types:
+        return []
+    findings: list[str] = []
+    for relative, source, _ in cleaned_sources:
+        if DI_ALLOW_DETACHED_CONTRIBUTION_RE.search(source):
+            continue
+        for definition in koin_definitions(source):
+            bind_type = definition["bind_type"]
+            for aggregate_type in sorted(aggregate_types):
+                if aggregate_type == "WeftContribution":
+                    provides = (
+                        bind_type == aggregate_type
+                        or aggregate_type in definition["binds"]
+                        or aggregate_type in definition["supertypes"]
+                        or bind_type.endswith("WeftContribution")
+                    )
+                else:
+                    provides = (
+                        bind_type == aggregate_type
+                        or aggregate_type in definition["binds"]
+                        or aggregate_type in definition["supertypes"]
+                    )
+                if provides and bind_type != aggregate_type and aggregate_type not in definition["binds"]:
+                    findings.append(
+                        f"{relative}:{definition['line']} defines {bind_type}, which is detached from "
+                        f"{aggregate_type} aggregation; add `binds = [{aggregate_type}::class]`"
+                    )
+                    break
+    return findings
+
+
+def _kotlin_sources(project: Path) -> list[tuple[Path, str]]:
+    sources: list[tuple[Path, str]] = []
     for source in sorted(project.rglob("*.kt")):
         relative = source.relative_to(project)
         if any(part in GENERATED_PATH_PARTS for part in relative.parts):
             continue
-        errors.extend(di_layout_findings(source.read_text(encoding="utf-8"), relative))
+        sources.append((relative, source.read_text(encoding="utf-8")))
+    return sources
+
+
+def verify_di_layout(project: Path) -> list[str]:
+    """Checks that an implemented app wires Koin Annotations and a contribution-built runtime."""
+    errors: list[str] = []
+    sources = _kotlin_sources(project)
+    errors.extend(
+        finding
+        for relative, source in sources
+        for finding in di_layout_findings(source, relative)
+    )
+    errors.extend(shared_binding_findings(sources))
+    errors.extend(detached_contribution_findings(sources))
+    return errors
+
+
+def verify_capability_installations(project: Path) -> list[str]:
+    """Checks plugin installations against capability artifacts and class-literal lookups.
+
+    A published contribution or Koin module counts as installing its plugin type, so an app that
+    aggregates contributions does not need a manual ``install(...)`` for every capability. A
+    required ``weft.get(X::class)`` with no installation fails, and two design-system
+    installations fail before the runtime rejects them with ``DuplicateWeftPluginException``.
+    """
+    sources = _kotlin_sources(project)
+    installed: dict[str, list[str]] = {}
+    design_system_sites: list[str] = []
+    seen_design_artifacts: set[str] = set()
+
+    for relative, source in sources:
+        clean = strip_kotlin_source(source)
+        import_lines = {
+            index for index, line in enumerate(clean.splitlines(), start=1)
+            if re.match(r"\s*import\b", line)
+        }
+
+        def line_of(offset: int) -> int:
+            return clean.count("\n", 0, offset) + 1
+
+        for match in re.finditer(r"\binstall\s*\(([^)]*)\)", clean):
+            identifier = re.match(r"\s*(?:[A-Za-z_]\w*\.)*([A-Za-z_]\w*)", match.group(1))
+            if identifier is None:
+                continue
+            symbol = identifier.group(1)
+            plugin_type = PLUGIN_SYMBOL_TYPES.get(symbol) or CAPABILITY_PLUGIN_TYPES.get(symbol)
+            if plugin_type is None:
+                continue
+            location = f"{relative}:{line_of(match.start())}"
+            installed.setdefault(plugin_type, []).append(location)
+            if plugin_type == DESIGN_SYSTEM_TYPE:
+                design_system_sites.append(location)
+
+        for artifact, plugin_type in CAPABILITY_PLUGIN_TYPES.items():
+            for match in re.finditer(rf"\b{re.escape(artifact)}\b", clean):
+                if line_of(match.start()) in import_lines:
+                    continue
+                location = f"{relative}:{line_of(match.start())}"
+                installed.setdefault(plugin_type, []).append(location)
+                if plugin_type == DESIGN_SYSTEM_TYPE and artifact not in seen_design_artifacts:
+                    seen_design_artifacts.add(artifact)
+                    design_system_sites.append(location)
+
+    errors: list[str] = []
+    for relative, source in sources:
+        clean = strip_kotlin_source(source)
+        for match in re.finditer(
+            r"(?:\bweft|\bLocalWeft\s*\.\s*current(?:\s*\.\s*[A-Za-z_]\w*)*)"
+            r"\s*\.\s*get\s*\(\s*([A-Za-z_]\w*)\s*::\s*class\s*\)",
+            clean,
+        ):
+            plugin_type = match.group(1)
+            if plugin_type not in installed:
+                line = clean.count("\n", 0, match.start()) + 1
+                errors.append(
+                    f"{relative}:{line} looks up uninstalled {plugin_type}; install a plugin or a "
+                    f"capability contribution that provides it, or use "
+                    f"`getOrNull<{plugin_type}>()` when the capability is optional"
+                )
+    if len(design_system_sites) > 1:
+        errors.append(
+            "multiple design-system installations: " + ", ".join(dict.fromkeys(design_system_sites))
+        )
     return errors
 
 

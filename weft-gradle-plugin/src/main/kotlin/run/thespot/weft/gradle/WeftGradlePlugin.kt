@@ -24,7 +24,7 @@ import run.thespot.weft.gradle.analysis.ModuleLandmark
  * - `verifyWeftAgents` checks that the module keeps a hierarchical `AGENTS.md` landmark and runs
  *   with `check` unless the module opts out with `weft { requireModuleAgents = false }`.
   *
- * The offline scan also fails builds that wire the graph with the Koin DSL or build the Weft runtime by enumerating `install(...)`; runtime-only cases require the documented reason-marked file-level opt-outs.
+ * The offline scan also fails a build that wires the graph with the Koin DSL, enumerates `install(...)` instead of aggregating contributions, declares two unqualified definitions of one shared binding (`WeftContribution`, `WeftNavEntry`), leaves a contribution detached from container aggregation, resolves a plugin type nothing installs, or installs two design systems; each case has a documented reason-marked file-level opt-out.
  */
 public class WeftGradlePlugin : Plugin<Project> {
     override fun apply(project: Project) {

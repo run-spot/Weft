@@ -53,6 +53,9 @@ Use this app composition root:
 class AppWeftModule {
     @Single
     fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+
+    @Single(binds = [WeftContribution::class])
+    fun gpsContribution(): GpsWeftContribution = GpsWeftContribution()
 }
 
 @KoinApplication
@@ -68,6 +71,12 @@ Koin Annotations is the only accepted dependency injection graph: annotate the m
 A hand-written Koin DSL module is a policy violation. Never use `module { single { ... } }`, `factory { ... }`, `singleOf(...)`, `factoryOf(...)`, `scoped(...)`, or `startKoin { modules(module { ... }) }`. The Koin Compiler Plugin assembles annotated modules, so a DSL module loses the compile-time graph check and `verifyWeftPlugins` fails the build.
 
 Build the Weft runtime from capability contributions with `Weft(getAll<WeftContribution>())` in a Koin definition, as in the `@Single` example above. Each capability module owns its plugin registration and reads credentials from Koin properties. Enumerating plugins with `Weft { install(Gps); install(Bluetooth) }` in app code duplicates capability registration and is a policy violation.
+
+A `List<WeftContribution>` parameter and `getAll<WeftContribution>()` are the same aggregation: the Koin Compiler Plugin emits `getAll`. It only sees contributions registered under `WeftContribution`, so give each contribution its own distinct concrete type and expose the interface with `binds = [WeftContribution::class]`, or merge the capability Koin modules with `@Module(includes = [...])`. Never declare two `@Single` or `@Factory` definitions that both return `WeftContribution` without a qualifier: Koin keys definitions by type and qualifier, the later definition overwrites the earlier one in `InstanceRegistry`, Koin's compile-time graph check stays quiet, and the app dies at first use with `MissingWeftPluginException`. The same rule holds for `WeftNavEntry` entries. `verifyWeftPlugins` fails both mistakes with `file:line`, and `// WEFT_ALLOW_SHARED_BINDING: <reason>` or `// WEFT_ALLOW_DETACHED_CONTRIBUTION: <reason>` is the file-level opt-out with a written reason.
+
+Resolve plugins with `weft.get<XPlugin>()` or `weft.get(XPlugin::class)`. `verifyWeftPlugins` resolves both spellings against the installed plugins and the published capability artifacts such as `GpsWeftContribution` and `KakaoMapKoinModule`, so a lookup with no matching install fails the build. Installing two design systems fails the same way, whether the second one arrives as an `install(...)` call or as a second design-system contribution.
+
+Add one startup smoke test to the composition root: start the real Koin application, resolve `Weft`, and call `weft.get(type)` for every installed plugin type plus the collected `WeftNavEntry` list. The structural checks cannot see the assembled graph, and this test is what proves a contribution actually reached `Weft(...)`.
 
 The only exception is configuration that genuinely exists only at runtime, such as a native app key taken from the active session. Keep that `Weft { install(...) }` in one factory and write `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>` in the file. A DSL module with no annotation equivalent uses `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both markers are file-level, need a written reason, and are accepted by `verifyWeftPlugins`.
 

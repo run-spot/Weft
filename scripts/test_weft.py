@@ -548,6 +548,142 @@ class DependencyInjectionLayoutTests(unittest.TestCase):
 
         self.assertTrue(any("WeftContribution" in error for error in errors), errors)
 
+    def test_shared_return_bindings_are_reported_across_files(self) -> None:
+        project, _ = self._project_with_source(
+            "val entries = koin.getAll<WeftContribution>()\n"
+            "@Single fun runtime(contributions: List<WeftContribution>): Runtime = TODO()\n"
+        )
+        source_dir = project / "feature" / "home" / "src" / "commonMain" / "kotlin"
+        source_dir.mkdir(parents=True, exist_ok=True)
+        for index in range(4):
+            (source_dir / f"Contribution{index}.kt").write_text(
+                f"@Single\nfun contribution{index}(): WeftContribution = TODO()\n",
+                encoding="utf-8",
+            )
+        errors = weft.verify_di_layout(project)
+        shared = [error for error in errors if "unqualified WeftContribution binding" in error]
+        self.assertEqual(len(shared), 4, errors)
+        self.assertTrue(all(":1" in error for error in shared), shared)
+
+    def test_distinct_concrete_return_types_bound_as_contributions_pass(self) -> None:
+        project, _ = self._project_with_source(
+            "val entries = koin.getAll<WeftContribution>()\n"
+            "fun aggregate(contributions: List<WeftContribution>) = Unit\n"
+        )
+        source_dir = project / "feature" / "home" / "src" / "commonMain" / "kotlin"
+        source_dir.mkdir(parents=True, exist_ok=True)
+        for index in range(4):
+            (source_dir / f"Contribution{index}.kt").write_text(
+                f"@Single(binds = [WeftContribution::class])\n"
+                f"fun contribution{index}(): Contribution{index} = TODO()\n",
+                encoding="utf-8",
+            )
+        self.assertEqual(weft.verify_di_layout(project), [])
+
+    def test_named_shared_binding_does_not_collide_with_unqualified_binding(self) -> None:
+        project, _ = self._project_with_source(
+            "@Single fun contribution(): WeftContribution = TODO()\n"
+            "@Single(binds = [WeftContribution::class])\n"
+            "@Named(\"gps\") fun namedContribution(): WeftContribution = TODO()\n"
+        )
+        self.assertFalse(
+            any("unqualified WeftContribution binding" in error for error in weft.verify_di_layout(project)),
+            weft.verify_di_layout(project),
+        )
+
+    def test_detached_contribution_requires_binding(self) -> None:
+        project, _ = self._project_with_source(
+            "@Single fun aggregate(values: List<WeftContribution>): Runtime = TODO()\n"
+            "@Single fun gps(): GpsWeftContribution = TODO()\n"
+        )
+        errors = weft.verify_di_layout(project)
+        detached = [error for error in errors if "detached from WeftContribution aggregation" in error]
+        self.assertEqual(len(detached), 1, errors)
+        source = next(project.rglob("DependencyInjection.kt"))
+        source.write_text(
+            "@Single fun aggregate(values: List<WeftContribution>): Runtime = TODO()\n"
+            "@Single(binds = [WeftContribution::class])\n"
+            "fun gps(): GpsWeftContribution = TODO()\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(weft.verify_di_layout(project), [])
+
+    def test_nav_entry_class_requires_aggregation_binding(self) -> None:
+        project, _ = self._project_with_source(
+            "val entries = koin.getAll<WeftNavEntry>()\n"
+            "@Factory(binds = [WeftNavEntry::class]) class A : WeftNavEntry\n"
+        )
+        self.assertEqual(weft.verify_di_layout(project), [])
+        source = next(project.rglob("DependencyInjection.kt"))
+        source.write_text(
+            "val entries = koin.getAll<WeftNavEntry>()\n"
+            "@Factory class A : WeftNavEntry\n",
+            encoding="utf-8",
+        )
+        errors = weft.verify_di_layout(project)
+        self.assertEqual(sum("detached from WeftNavEntry aggregation" in error for error in errors), 1, errors)
+
+    def test_shared_binding_allow_marker_requires_a_reason(self) -> None:
+        allowed, _ = self._project_with_source(
+            "// WEFT_ALLOW_SHARED_BINDING: generated test registry\n"
+            "@Single fun first(): WeftContribution = TODO()\n"
+            "@Single fun second(): WeftContribution = TODO()\n"
+        )
+        no_reason, _ = self._project_with_source(
+            "// WEFT_ALLOW_SHARED_BINDING:\n"
+            "@Single fun first(): WeftContribution = TODO()\n"
+            "@Single fun second(): WeftContribution = TODO()\n"
+        )
+        self.assertFalse(any("unqualified WeftContribution binding" in e for e in weft.verify_di_layout(allowed)))
+        self.assertTrue(any("unqualified WeftContribution binding" in e for e in weft.verify_di_layout(no_reason)))
+
+    def test_capability_lookup_requires_an_installation_and_supports_artifacts(self) -> None:
+        project, _ = self._project_with_source("val gps = weft.get(GpsPlugin::class)\n")
+        errors = weft.verify_capability_installations(project)
+        self.assertTrue(any(":1" in error and "getOrNull<GpsPlugin>" in error for error in errors), errors)
+        source = next(project.rglob("DependencyInjection.kt"))
+        source.write_text("val contribution = GpsWeftContribution()\nval gps = weft.get(GpsPlugin::class)\n", encoding="utf-8")
+        self.assertEqual(weft.verify_capability_installations(project), [])
+        source.write_text(
+            "@Module(includes = [GpsKoinModule::class])\nclass AppModule\n"
+            "val gps = weft.get(GpsPlugin::class)\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(weft.verify_capability_installations(project), [])
+        source.write_text("val gps = weft.getOrNull(GpsPlugin::class)\n", encoding="utf-8")
+        self.assertEqual(weft.verify_capability_installations(project), [])
+
+    def test_install_symbol_provides_its_plugin_type(self) -> None:
+        project, _ = self._project_with_source(
+            "// WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for install lookup analysis\n"
+            "val weft = Weft { install(Gps) }\n"
+            "val gps = weft.get(GpsPlugin::class)\n"
+        )
+        self.assertEqual(weft.verify_capability_installations(project), [])
+
+    def test_two_design_system_artifacts_report_both_locations(self) -> None:
+        project, _ = self._project_with_source(
+            "val montage = MontageDesignSystemWeftContribution()\n"
+            "val material = Material3DesignSystemWeftContribution()\n"
+        )
+        errors = weft.verify_capability_installations(project)
+        finding = next((error for error in errors if "multiple design-system installations" in error), "")
+        self.assertIn("DependencyInjection.kt:1", finding)
+        self.assertIn("DependencyInjection.kt:2", finding)
+
+    def test_scaffold_includes_startup_smoke_test_guidance(self) -> None:
+        project, profiles = self._project_with_source("// seed\n")
+        manifest = (project / "WEFT.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "Write the startup smoke test: start the real Koin application, resolve `Weft`, and resolve every installed plugin type and `WeftNavEntry`",
+            manifest,
+        )
+        composition_root = profiles["cmp-client-only"]["standardModules"]["compositionRoot"]
+        agents = (project / composition_root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("distinct concrete type", agents)
+        self.assertIn("binds = [WeftContribution::class]", agents)
+        self.assertIn("startup smoke test", agents)
+
 
 if __name__ == "__main__":
     unittest.main()

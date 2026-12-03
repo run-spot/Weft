@@ -33,7 +33,7 @@ Every concrete `@Composable` in scanned Weft sources is preview-required because
 
 ## Dependency injection and Weft runtime wiring
 
-The offline checks report two blocked patterns: a hand-written Koin DSL graph and an app-owned `Weft { install(...) }` runtime factory. Each finding reports only `file:line`; the report does not reproduce source. It includes the accepted pattern and the reason-marked file-level opt-outs.
+The offline checks report the wiring patterns Weft does not accept: a hand-written Koin DSL graph, an app-owned `Weft { install(...) }` runtime factory, two definitions that share one unqualified binding, and a contribution that container aggregation never sees. Each finding reports only `file:line`; the report does not reproduce source. It includes the accepted pattern and the reason-marked file-level opt-outs.
 
 Koin Annotations builds the graph, and capability contributions build the Weft runtime:
 
@@ -44,6 +44,9 @@ Koin Annotations builds the graph, and capability contributions build the Weft r
 class AppWeftModule {
     @Single
     fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+
+    @Single(binds = [WeftContribution::class])
+    fun gpsContribution(): GpsWeftContribution = GpsWeftContribution()
 }
 
 @KoinApplication
@@ -54,7 +57,13 @@ startKoin<AppKoinApplication> {
 }
 ```
 
-A runtime-only Weft factory may use `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only Koin DSL module with no annotation equivalent may use `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Each marker is file-level and requires a written reason. `verifyWeftPlugins` runs inside `check`, and `python3 scripts/weft.py verify` applies the same wiring checks to a generated project.
+A `List<WeftContribution>` parameter is the aggregation the Koin Compiler Plugin turns into `getAll<WeftContribution>()`, so it is correct only when every contribution is bound under `WeftContribution`. Give each contribution its own concrete primary type and add the interface with `binds = [WeftContribution::class]`; never declare two `@Single` definitions that both return `WeftContribution` without a qualifier. Koin keys definitions by type and qualifier, so the second definition overwrites the first in `InstanceRegistry`, Koin's compile-time graph check stays silent, and the app fails at first use with `MissingWeftPluginException`. The same rule holds for `WeftNavEntry`. The fix for a shared binding is one of: a distinct concrete type plus `binds`, one merged `@Module(includes = [...])` graph, or `@Named("<slot>")` when the type really is a single slot.
+
+`verifyWeftPlugins` also resolves `weft.get(XPlugin::class)` next to `weft.get<XPlugin>()`, and counts a capability artifact (`GpsWeftContribution`, `KakaoMapKoinModule`, and the rest of the published contributions and modules) as installing its plugin type. A required lookup with no install and no contribution in the scanned sources fails with `file:line`. Two design-system installations fail as well, whether they are second `install(...)` calls or two design-system contributions in one graph.
+
+A runtime-only Weft factory may use `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only Koin DSL module with no annotation equivalent may use `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. A deliberate shared binding may use `// WEFT_ALLOW_SHARED_BINDING: <reason>`, and a contribution intentionally outside aggregation may use `// WEFT_ALLOW_DETACHED_CONTRIBUTION: <reason>`. Each marker is file-level and requires a written reason. `verifyWeftPlugins` runs inside `check`, and `python3 scripts/weft.py verify` applies the same wiring checks to a generated project.
+
+The static scan reads source structure, not the assembled object graph, so a referenced contribution counts as registered even when it never reaches `Weft(...)`. Every app also ships a startup smoke test that starts the real Koin application and resolves each installed plugin, which is the runtime guarantee; the scaffold template is in [startup-smoke-test.md](../skills/weft-scaffold/references/startup-smoke-test.md).
 
 ## Codex plugin
 

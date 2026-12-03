@@ -34,6 +34,9 @@ Use the annotated composition root and contribution-built runtime:
 class AppWeftModule {
     @Single
     fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+
+    @Single(binds = [WeftContribution::class])
+    fun gpsContribution(): GpsWeftContribution = GpsWeftContribution()
 }
 
 @KoinApplication
@@ -46,7 +49,9 @@ startKoin<AppKoinApplication> {
 
 Koin Annotations is the only accepted graph: use `@Module`, `@ComponentScan`, and `@Configuration` on module classes, `@Single` or `@Factory` on definitions, and constructor injection. Do not build a graph with `module { ... }`, `singleOf(...)`, `factoryOf(...)`, or `startKoin { modules(...) }`; the Koin Compiler Plugin assembles the annotated graph.
 
-Build `Weft` from capability contributions with `Weft(getAll<WeftContribution>())` or the `@Single` definition above. Capability modules own plugin registration and read credentials from Koin properties. A runtime-only configuration may keep one `Weft { install(...) }` factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent requires `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both file-level markers need a written reason and are accepted by `verifyWeftPlugins`.
+Build `Weft` from capability contributions with `Weft(getAll<WeftContribution>())` or the `@Single` definition above. Capability modules own plugin registration and read credentials from Koin properties. Give every contribution its own distinct concrete type and expose `WeftContribution` with `binds = [WeftContribution::class]`; two `@Single` definitions that both return `WeftContribution` without a qualifier overwrite each other in Koin's registry and crash the app at first use, and `verifyWeftPlugins` rejects it. A runtime-only configuration may keep one `Weft { install(...) }` factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent requires `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. A deliberate shared binding or a contribution kept outside aggregation needs `// WEFT_ALLOW_SHARED_BINDING: <reason>` or `// WEFT_ALLOW_DETACHED_CONTRIBUTION: <reason>`. These file-level markers need a written reason and are accepted by `verifyWeftPlugins`.
+
+Add the startup smoke test to the composition root as part of the scaffold work: start the real Koin application, resolve `Weft`, and resolve every installed plugin type and `WeftNavEntry`. It is the only check that proves the contributions reached `Weft(...)`; the source scan cannot. The template is in [startup-smoke-test.md](references/startup-smoke-test.md).
 
 The `build-logic` conventions apply `io.insert-koin.compiler.plugin` (not the deprecated KSP processor) and the `weft.*` conventions. Product Koin coordinates stay in the presentation module, and the `gradle/libs.versions.toml` `koin-*` aliases are the only source of versions.
 
