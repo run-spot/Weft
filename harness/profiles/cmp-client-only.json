@@ -5,6 +5,7 @@
   "description": "Client-only Compose Multiplatform app with device-local state; no Weft-operated backend is generated.",
   "uiSharing": "compose",
   "backend": "none",
+  "defaultTargets": ["android", "ios"],
   "standardModules": {
     "network": "core/network",
     "presentation": "composeApp",

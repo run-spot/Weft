@@ -5,6 +5,7 @@
   "description": "Client-only KMP core app with Kotlin platform UI and device-local state; no Weft-operated backend is generated.",
   "uiSharing": "kotlin-platform",
   "backend": "none",
+  "defaultTargets": ["android", "ios"],
   "standardModules": {
     "network": "core/network",
     "presentation": "feature/home",

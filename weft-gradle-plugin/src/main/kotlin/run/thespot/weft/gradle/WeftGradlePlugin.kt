@@ -3,6 +3,7 @@ package run.thespot.weft.gradle
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import run.thespot.weft.gradle.analysis.ModuleLandmark
+import java.io.File
 
 /**
  * Registers Weft's verification tasks and its `weft { }` extension.
@@ -23,6 +24,9 @@ import run.thespot.weft.gradle.analysis.ModuleLandmark
  *   sets `weft { enforceDependencyWhitelist = true }`.
  * - `verifyWeftAgents` checks that the module keeps a hierarchical `AGENTS.md` landmark and runs
  *   with `check` unless the module opts out with `weft { requireModuleAgents = false }`.
+ * - `verifyWeftTargets` checks the module's declared platform targets, conventions, source sets,
+ *   entry points, `AGENTS.md` coverage, and HTTP engine placement, and runs with `check` (skipping
+ *   when `weft { targets }` is empty).
   *
  * The offline scan also fails a build that wires the graph with the Koin DSL, enumerates `install(...)` instead of aggregating contributions, declares two unqualified definitions of one shared binding (`WeftContribution`, `WeftNavEntry`), leaves a contribution detached from container aggregation, resolves a plugin type nothing installs, or installs two design systems; each case has a documented reason-marked file-level opt-out.
  */
@@ -78,6 +82,42 @@ public class WeftGradlePlugin : Plugin<Project> {
             checkTask.dependsOn(verifyAgents)
         }
 
+        val verifyTargets = project.tasks.register("verifyWeftTargets", WeftTargetsVerifyTask::class.java) { task ->
+            task.group = "verification"
+            task.description =
+                "Checks the declared platform targets and their entry points against the module build and AGENTS.md."
+            task.targets.set(extension.targets)
+            task.appTargets.set(extension.appTargets)
+            task.modulePath.set(project.path)
+            task.moduleDirectory.set(moduleDirectory)
+            if (project.buildFile.isFile) {
+                task.buildFile.set(project.buildFile)
+            }
+            val rootDir = project.rootProject.projectDir
+            listOf("build-logic", "buildSrc")
+                .map { File(rootDir, it) }
+                .filter { it.isDirectory }
+                .forEach { directory ->
+                    task.conventionSources.from(
+                        project.fileTree(directory) { tree -> tree.include("**/*.gradle.kts") },
+                    )
+                }
+            val srcDir = project.layout.projectDirectory.dir("src")
+            if (srcDir.asFile.isDirectory) {
+                task.sourceRoot.set(srcDir)
+            }
+            val agentDoc = project.layout.projectDirectory.file(ModuleLandmark.FILE_NAME)
+            if (agentDoc.asFile.isFile) {
+                task.agentDoc.set(agentDoc)
+            }
+            task.multiplatform.set(project.provider { project.plugins.hasPlugin("org.jetbrains.kotlin.multiplatform") })
+            task.availableCompileTasks.set(project.provider { project.tasks.names.toSet() })
+        }
+
+        project.tasks.matching { it.name == "check" }.configureEach { checkTask ->
+            checkTask.dependsOn(verifyTargets)
+        }
+
         project.tasks.register("verifyWeftDependencies", WeftDependenciesVerifyTask::class.java) { task ->
             task.group = "verification"
             task.description =
@@ -113,6 +153,19 @@ public class WeftGradlePlugin : Plugin<Project> {
             if (extension.enforceDependencyWhitelist.getOrElse(false)) {
                 project.tasks.matching { it.name == "check" }.configureEach { checkTask ->
                     checkTask.dependsOn(verifyDependencies)
+                }
+            }
+            val declaredTargets = extension.targets.getOrElse(emptySet())
+            if (declaredTargets.isNotEmpty() && project.plugins.hasPlugin("org.jetbrains.kotlin.multiplatform")) {
+                val compileTaskNames = declaredTargets
+                    .mapNotNull { WeftTargetSpec.normalize(it) }
+                    .distinct()
+                    .flatMap { id -> WeftTargetSpec.byId.getValue(id).compileTasks }
+                    .filter { taskName -> taskName in project.tasks.names }
+                if (compileTaskNames.isNotEmpty()) {
+                    verifyTargets.configure { task ->
+                        compileTaskNames.forEach { task.dependsOn(it) }
+                    }
                 }
             }
         }

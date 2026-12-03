@@ -56,11 +56,86 @@
     "rule": "A Weft app installs exactly one design system: :weft-designsystem:montage (the default when the choice is unspecified), :weft-designsystem:material3, or :weft-designsystem:miuix. App and feature modules never depend on or import an underlying library (montage-kmp, Compose Material/Material3, MIUIX) directly; screens use the Weft* components and WeftTheme tokens from :weft-core."
   },
   "mode": "strict-direct-dependency-allowlist",
+  "targets": {
+    "order": ["android", "ios", "desktop", "wasm"],
+    "default": ["android", "ios"],
+    "entries": [
+      {
+        "id": "android",
+        "title": "Android",
+        "sourceSet": "androidMain",
+        "gradleTarget": "androidTarget(",
+        "convention": "weft.target-android",
+        "kotlinTargets": ["androidJvm"],
+        "compileTasks": ["compileDebugKotlinAndroid", "compileKotlinAndroid"],
+        "engine": { "group": "io.ktor", "artifact": "ktor-client-okhttp" },
+        "entrypoints": [
+          { "path": "androidApp/src/main/AndroidManifest.xml" },
+          { "path": "androidApp/src/main/kotlin", "glob": "**/*.kt", "contains": "setContent" }
+        ]
+      },
+      {
+        "id": "ios",
+        "title": "iOS",
+        "sourceSet": "iosMain",
+        "gradleTarget": "iosArm64(",
+        "convention": "weft.target-ios",
+        "kotlinTargets": ["iosArm64", "iosSimulatorArm64"],
+        "compileTasks": ["compileKotlinIosArm64"],
+        "engine": { "group": "io.ktor", "artifact": "ktor-client-darwin" },
+        "entrypoints": [
+          { "path": "iosApp/iosApp/iOSApp.swift", "contains": "ComposeUIViewController" }
+        ]
+      },
+      {
+        "id": "desktop",
+        "title": "Desktop JVM",
+        "sourceSet": "jvmMain",
+        "gradleTarget": "jvm(",
+        "convention": "weft.target-desktop",
+        "kotlinTargets": ["jvm"],
+        "compileTasks": ["compileKotlinJvm"],
+        "engine": { "group": "io.ktor", "artifact": "ktor-client-cio" },
+        "appModule": {
+          "path": "desktopApp",
+          "kind": "jvm-application",
+          "responsibility": "Desktop JVM entry point: Compose for Desktop window host, application main class, and desktop packaging.",
+          "sourceSets": ["jvmMain"]
+        },
+        "entrypoints": [
+          { "path": "desktopApp/build.gradle.kts", "contains": "mainClass" },
+          { "path": "desktopApp/src/jvmMain/kotlin", "glob": "**/*.kt", "contains": "fun main(" }
+        ]
+      },
+      {
+        "id": "wasm",
+        "title": "Web Wasm",
+        "sourceSet": "wasmJsMain",
+        "gradleTarget": "wasmJs(",
+        "convention": "weft.target-wasm",
+        "kotlinTargets": ["wasmJs"],
+        "compileTasks": ["compileKotlinWasmJs"],
+        "engine": { "group": "io.ktor", "artifact": "ktor-client-js" },
+        "appModule": {
+          "path": "webApp",
+          "kind": "wasm-application",
+          "responsibility": "Web Wasm entry point: browser host page, ComposeViewport bootstrap, and static asset packaging.",
+          "sourceSets": ["wasmJsMain"]
+        },
+        "entrypoints": [
+          { "path": "webApp/src/wasmJsMain/resources/index.html" },
+          { "path": "webApp/src/wasmJsMain/kotlin", "glob": "**/*.kt", "contains": "ComposeViewport" }
+        ]
+      }
+    ]
+  },
   "requiredApplicationStack": {
     "dependencies": [
       { "role": "network", "group": "io.ktor", "artifact": "ktor-client-core" },
-      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-okhttp" },
-      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-darwin" },
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-okhttp", "target": "android" },
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-darwin", "target": "ios" },
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-cio", "target": "desktop" },
+      { "role": "network", "group": "io.ktor", "artifact": "ktor-client-js", "target": "wasm" },
       { "role": "network", "group": "io.ktor", "artifact": "ktor-serialization-kotlinx-json" },
       { "role": "network", "group": "de.jensklingenberg.ktorfit", "artifactPrefix": "ktorfit-lib" },
       { "role": "presentation", "anyDesignSystem": true },

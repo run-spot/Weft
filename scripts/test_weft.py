@@ -164,7 +164,8 @@ class RequiredAppStackTests(unittest.TestCase):
             project = Path(directory) / "sample-app"
             weft.scaffold(profile, "sample-app", project)
             app = project / profile["standardModules"]["presentation"]
-            app.mkdir(parents=True, exist_ok=True)
+            for generated in app.rglob("*.kt"):
+                generated.unlink()
             navigation = app / "Navigation.kt"
             navigation.write_text("fun App() = Unit\n", encoding="utf-8")
 
@@ -185,13 +186,15 @@ class RequiredAppStackTests(unittest.TestCase):
             project = Path(directory) / "sample-app"
             weft.scaffold(profile, "sample-app", project)
             app = project / profile["standardModules"]["presentation"]
-            app.mkdir(parents=True, exist_ok=True)
+            for generated in app.rglob("*.kt"):
+                generated.unlink()
             (app / "Navigation.kt").write_text(
                 "val entries = koin.getAll<WeftNavEntry>()\n",
                 encoding="utf-8",
             )
             feature = project / "feature" / "home"
-            feature.mkdir(parents=True, exist_ok=True)
+            for generated in feature.rglob("*.kt"):
+                generated.unlink()
             route = feature / "HomeRoute.kt"
             route.write_text("data object HomeRoute : NavKey\n", encoding="utf-8")
 
@@ -476,6 +479,8 @@ class DependencyInjectionLayoutTests(unittest.TestCase):
         project = Path(temporary.name) / "sample-app"
         profiles = weft.load_profiles()
         weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+        for generated in project.rglob("DependencyInjection.kt"):
+            generated.unlink()
         presentation = project / "composeApp" / "src" / "commonMain" / "kotlin" / "run" / "thespot" / "app"
         presentation.mkdir(parents=True, exist_ok=True)
         (presentation / "DependencyInjection.kt").write_text(source, encoding="utf-8")
@@ -683,6 +688,186 @@ class DependencyInjectionLayoutTests(unittest.TestCase):
         self.assertIn("distinct concrete type", agents)
         self.assertIn("binds = [WeftContribution::class]", agents)
         self.assertIn("startup smoke test", agents)
+
+
+class TargetSelectionTests(unittest.TestCase):
+    def test_parse_targets_normalizes_order_aliases_and_duplicates(self) -> None:
+        policy = weft.load_dependency_policy()
+        self.assertEqual(
+            weft.parse_targets(["web", "android", "jvm", "android"], policy),
+            ["android", "desktop", "wasm"],
+        )
+        self.assertEqual(
+            weft.parse_targets("WEB, JVM android", policy),
+            ["android", "desktop", "wasm"],
+        )
+        with self.assertRaisesRegex(weft.WeftError, "unknown target 'toaster'"):
+            weft.parse_targets("android,toaster", policy)
+
+    def test_profiles_default_to_android_and_ios(self) -> None:
+        policy = weft.load_dependency_policy()
+        for profile in weft.load_profiles().values():
+            self.assertEqual(profile["defaultTargets"], ["android", "ios"], profile["id"])
+            self.assertEqual(weft.profile_targets(profile, policy), ["android", "ios"], profile["id"])
+
+    def test_mobile_only_scaffold_has_no_desktop_or_web_shell(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "mobile-app"
+            weft.scaffold(profiles["cmp-client-only"], "mobile-app", project)
+            self.assertEqual(weft.verify_project(project, profiles), [])
+            self.assertFalse((project / "desktopApp").exists())
+            self.assertFalse((project / "webApp").exists())
+            for module in ("composeApp", "core/network", "feature/home"):
+                self.assertFalse((project / module / "src" / "jvmMain").exists(), module)
+                self.assertFalse((project / module / "src" / "wasmJsMain").exists(), module)
+            manifest = (project / "WEFT.md").read_text(encoding="utf-8")
+            self.assertIn("targets: android, ios", manifest)
+            settings = (project / "settings.gradle.kts").read_text(encoding="utf-8")
+            self.assertIn('include(":androidApp")', settings)
+            self.assertNotIn('include(":desktopApp")', settings)
+            self.assertNotIn('include(":webApp")', settings)
+
+    def test_desktop_and_web_scaffold_writes_entrypoints(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "multi-app"
+            weft.scaffold(
+                profiles["cmp-client-only"],
+                "multi-app",
+                project,
+                targets="android,desktop,wasm",
+            )
+            self.assertEqual(weft.verify_project(project, profiles), [])
+            desktop_main = next((project / "desktopApp" / "src" / "jvmMain" / "kotlin").rglob("Main.kt"))
+            self.assertIn("fun main(", desktop_main.read_text(encoding="utf-8"))
+            self.assertIn(
+                "mainClass",
+                (project / "desktopApp" / "build.gradle.kts").read_text(encoding="utf-8"),
+            )
+            self.assertTrue((project / "webApp" / "src" / "wasmJsMain" / "resources" / "index.html").is_file())
+            web_main = next((project / "webApp" / "src" / "wasmJsMain" / "kotlin").rglob("Main.kt"))
+            self.assertIn("ComposeViewport", web_main.read_text(encoding="utf-8"))
+            for module in ("composeApp", "core/network", "feature/home"):
+                self.assertTrue((project / module / "src" / "jvmMain").is_dir(), module)
+                self.assertTrue((project / module / "src" / "wasmJsMain").is_dir(), module)
+                self.assertFalse((project / module / "src" / "iosMain").exists(), module)
+
+    def test_android_only_scaffold_omits_ios_and_desktop(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "android-only"
+            weft.scaffold(
+                profiles["cmp-client-only"],
+                "android-only",
+                project,
+                targets="android",
+            )
+            self.assertFalse((project / "iosApp").exists())
+            self.assertFalse((project / "desktopApp").exists())
+            self.assertFalse((project / "webApp").exists())
+            for module in ("composeApp", "core/network", "feature/home"):
+                self.assertFalse((project / module / "src" / "iosMain").exists(), module)
+            self.assertEqual(weft.verify_project(project, profiles), [])
+
+    def test_verify_rejects_missing_desktop_entrypoint(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "desktop-app"
+            weft.scaffold(profiles["cmp-client-only"], "desktop-app", project, targets="desktop")
+            desktop_main = next((project / "desktopApp" / "src" / "jvmMain" / "kotlin").rglob("Main.kt"))
+            desktop_main.unlink()
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("desktopApp/src/jvmMain/kotlin" in e and "fun main(" in e for e in errors),
+                errors,
+            )
+
+    def test_verify_rejects_missing_wasm_index_html(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "web-app"
+            weft.scaffold(profiles["cmp-client-only"], "web-app", project, targets="wasm")
+            (project / "webApp" / "src" / "wasmJsMain" / "resources" / "index.html").unlink()
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("webApp/src/wasmJsMain/resources/index.html" in e for e in errors),
+                errors,
+            )
+
+    def test_verify_rejects_stale_android_shell_when_android_unselected(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "desktop-only"
+            weft.scaffold(profiles["cmp-client-only"], "desktop-only", project, targets="desktop")
+            (project / "androidApp").mkdir()
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("androidApp exists but android is not a selected target" in e for e in errors),
+                errors,
+            )
+
+    def test_verify_rejects_module_without_target_convention(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "web-app"
+            weft.scaffold(profiles["cmp-client-only"], "web-app", project, targets="wasm")
+            compose_build = project / "composeApp" / "build.gradle.kts"
+            compose_build.write_text(
+                compose_build.read_text(encoding="utf-8").replace('    id("weft.target-wasm")\n', ""),
+                encoding="utf-8",
+            )
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any('composeApp/build.gradle.kts must apply id("weft.target-wasm")' in e for e in errors),
+                errors,
+            )
+
+    def test_verify_rejects_unknown_target_line(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            manifest_path = project / "WEFT.md"
+            manifest_path.write_text(
+                manifest_path.read_text(encoding="utf-8").replace(
+                    "targets: android, ios\n",
+                    "targets: android, toaster\n",
+                ),
+                encoding="utf-8",
+            )
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(any("unknown target 'toaster'" in e for e in errors), errors)
+
+    def test_verify_requires_engine_for_each_selected_target(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "desktop-app"
+            weft.scaffold(profiles["cmp-client-only"], "desktop-app", project, targets="desktop")
+            network_build = project / "core" / "network" / "build.gradle.kts"
+            network_build.write_text(
+                network_build.read_text(encoding="utf-8").replace(
+                    "implementation(libs.ktor.client.cio)\n", ""
+                ),
+                encoding="utf-8",
+            )
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("missing required Weft app dependency" in e and "ktor-client-cio" in e for e in errors),
+                errors,
+            )
+
+    def test_verify_keeps_engine_requirements_per_target(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "mobile-app"
+            weft.scaffold(profiles["cmp-client-only"], "mobile-app", project, targets="android,ios")
+            network_build = (project / "core" / "network" / "build.gradle.kts").read_text(encoding="utf-8")
+            self.assertNotIn("ktor.client.cio", network_build)
+            self.assertNotIn("ktor.client.js", network_build)
+            errors = weft.verify_project(project, profiles)
+            self.assertEqual(errors, [])
+            self.assertFalse(any("ktor-client-cio" in e for e in errors), errors)
 
 
 if __name__ == "__main__":

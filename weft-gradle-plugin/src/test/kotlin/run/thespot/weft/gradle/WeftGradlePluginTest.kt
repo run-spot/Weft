@@ -75,11 +75,13 @@ class WeftGradlePluginTest {
         assertNotNull(project.tasks.findByName("verifyWeftPlugins"))
         assertNotNull(project.tasks.findByName("verifyWeftHealth"))
         assertNotNull(project.tasks.findByName("verifyWeftAgents"))
+        assertNotNull(project.tasks.findByName("verifyWeftTargets"))
         val checkDependsOn = project.tasks.getByName("check").dependsOn.map { dependency ->
             if (dependency is org.gradle.api.tasks.TaskProvider<*>) dependency.name else dependency.toString()
         }
         assertTrue(checkDependsOn.contains("verifyWeftPlugins"), checkDependsOn.toString())
         assertTrue(checkDependsOn.contains("verifyWeftAgents"), checkDependsOn.toString())
+        assertTrue(checkDependsOn.contains("verifyWeftTargets"), checkDependsOn.toString())
     }
 
     private fun Project.agentsVerification() = tasks.getByName("verifyWeftAgents") as WeftAgentsVerifyTask

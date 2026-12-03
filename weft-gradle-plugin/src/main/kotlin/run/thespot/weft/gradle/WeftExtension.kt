@@ -11,7 +11,7 @@ import run.thespot.weft.gradle.analysis.DependencyWhitelist
 import javax.inject.Inject
 
 /**
- * Configuration for the three Weft verification tasks.
+ * Configuration for the Weft verification tasks.
  *
  * ```kotlin
  * plugins {
@@ -29,6 +29,11 @@ import javax.inject.Inject
  *     // Apply the direct-dependency allowlist in `check` as well.
  *     enforceDependencyWhitelist = true
  *     allowedDependencyGroups.add("com.example")
+ *
+ *     // Declare the platform targets this module ships (`android`, `ios`, `desktop`, `wasm`;
+ *     // aliases `jvm`, `web`). Set `appTargets = true` on product entry-point shells.
+ *     targets.set(setOf("android", "ios", "desktop", "wasm"))
+ *     appTargets = false
  *
  *     // Endpoints the plugin modules report; the task runs them all in one pass.
  *     healthCheck("supabase") {
@@ -129,6 +134,22 @@ public abstract class WeftExtension @Inject constructor(project: Project) {
     /** Timeout applied to each health check request. */
     public val healthCheckTimeoutSeconds: Property<Int> =
         objects.property(Int::class.java).convention(15)
+
+    /**
+     * Platforms this module ships; empty means the module does not declare targets.
+     *
+     * Allowed ids: `android`, `ios`, `desktop`, `wasm` (aliases: `jvm` for `desktop`, `web` for `wasm`).
+     */
+    public val targets: SetProperty<String> = objects.setProperty(String::class.java).convention(emptyList())
+
+    /**
+     * Marks this module as a product entry point shell for its declared targets.
+     *
+     * When enabled, `verifyWeftTargets` also verifies the shell entry points (`AndroidManifest.xml`
+     * and `setContent` for Android, `mainClass` and `fun main(` for Desktop JVM, `index.html` and
+     * `ComposeViewport` for Web Wasm).
+     */
+    public val appTargets: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
 
     init {
         sourceDirectories.from(project.layout.projectDirectory.dir("src"))

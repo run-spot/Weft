@@ -10,10 +10,24 @@ Use the Weft CLI after the UI-sharing shape, backend path, and output location a
 If the checkout is available, consult docs/harness.md, docs/architecture/module-layout.md, and docs/architecture/dependency-policy.md, then:
 
 1. List profiles with `python3 scripts/weft.py profiles`.
-2. Print the selected plan with `python3 scripts/weft.py plan --profile <profile-id>`.
-3. Choose exactly one design system and pass it to the generator: `montage`, `material3`, or `miuix`. When the choice is unspecified, the design system defaults to Montage (`:weft-designsystem:montage`).
-4. Generate with `python3 scripts/weft.py scaffold --profile <profile-id> --name <kebab-case-name> --output <empty-or-new-path> --design-system <montage|material3|miuix>`.
-5. Validate with `python3 scripts/weft.py verify --project <generated-path>`, then report generated modules and unresolved choices.
+2. Choose which platforms the app ships: **Android**, **iOS**, **Desktop JVM**, and/or **Web Wasm** (multi-select; aliases `jvm` for `desktop` and `web` for `wasm`). Default to Android and iOS (`android,ios`) when the user does not choose, and still record the choice in WEFT.md.
+3. Print the selected plan with `python3 scripts/weft.py plan --profile <profile-id>` (or `python3 scripts/weft.py plan --profile <profile-id> --targets android,ios,desktop,wasm` to inspect the resolved target plan).
+4. Choose exactly one design system and pass it to the generator: `montage`, `material3`, or `miuix`. When the choice is unspecified, the design system defaults to Montage (`:weft-designsystem:montage`).
+5. Generate with `python3 scripts/weft.py scaffold --profile <profile-id> --name <kebab-case-name> --output <empty-or-new-path> --design-system <montage|material3|miuix> [--targets android,ios,desktop,wasm]`.
+6. Validate with `python3 scripts/weft.py verify --project <generated-path>`, then report generated modules, selected targets, and unresolved choices.
+
+## Target selection
+
+Select the platform targets explicitly before running `scaffold`:
+
+- **Android** (`android`): adds `androidApp/` (`AndroidManifest.xml`, `MainActivity.kt` with `setContent`), `androidMain` source sets, `weft.target-android`, and `ktor-client-okhttp` in `core/network`.
+- **iOS** (`ios`): adds the `iosApp/` Swift bootstrap (`iOSApp.swift` with `ComposeUIViewController` and `ContentView.swift`), `iosMain` source sets, `weft.target-ios`, and `ktor-client-darwin` in `core/network`.
+- **Desktop JVM** (`desktop`, alias `jvm`): adds `desktopApp/` (Compose for Desktop `application { mainClass }` and `fun main(`), `jvmMain` source sets, `weft.target-desktop`, and `ktor-client-cio` in `core/network`.
+- **Web Wasm** (`wasm`, alias `web`): adds `webApp/` (`ComposeViewport` in `Main.kt` and `index.html`), `wasmJsMain` source sets, `weft.target-wasm`, and `ktor-client-js` in `core/network`.
+
+For Web Wasm, keep `wasmJs()` without a browser test environment (`browser()`/`nodejs()`), because enabling one injects project repositories and fails `FAIL_ON_PROJECT_REPOS`.
+
+A project scaffolded for one target set is extended by scaffolding the missing platform separately: the scaffold refuses a non-empty output directory, so extend the existing module tree by hand or scaffold the new shell into the existing build before adding it to `settings.gradle.kts` and updating `targets:` in `WEFT.md`.
 
 The generated client layout uses top-level `core/<capability>` and `feature/<capability>` modules without a shared/ wrapper. It includes the app shells `androidApp/`, `iosApp/`, and `build-logic/`; CMP profiles use `composeApp/`, while KMP-core profiles use `feature/home` as the presentation module and composition root.
 

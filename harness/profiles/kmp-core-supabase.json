@@ -5,6 +5,7 @@
   "description": "Share Kotlin domain and data behavior, keep app UI in Kotlin, and use Supabase Auth and managed backend services.",
   "uiSharing": "kotlin-platform",
   "backend": "supabase",
+  "defaultTargets": ["android", "ios"],
   "standardModules": {
     "network": "core/network",
     "presentation": "feature/home",
