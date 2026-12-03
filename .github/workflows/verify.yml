@@ -3,7 +3,14 @@ name: Verify Weft
 
 on:
   push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+      - '[0-9]*'
+      - 'weft-v*'
   pull_request:
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -27,6 +34,9 @@ jobs:
         run: ./gradlew verify
 
   verify-apple:
+    # Apple framework links take ~20 minutes on macOS runners, so pull requests gate on
+    # the Linux verify job only; main pushes, release tags, and manual runs cover Apple.
+    if: github.event_name != 'pull_request'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
