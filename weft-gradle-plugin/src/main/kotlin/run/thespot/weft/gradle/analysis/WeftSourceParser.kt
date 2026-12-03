@@ -30,6 +30,8 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             imports = imports,
             typeAliases = parseTypeAliases(packageName),
             declaredTypes = parseDeclaredTypes(packageName),
+            koinDefinitions = parseKoinDefinitions(),
+            pluginLookups = parsePluginLookups(),
         )
     }
 
@@ -386,10 +388,15 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         return null
     }
 
-    private fun parseFunctionPrefix(functionStart: Int): FunctionPrefix {
+    private fun parseFunctionPrefix(functionStart: Int): FunctionPrefix = parseDeclarationPrefix(
+        functionStart,
+        functionModifiers,
+    )
+
+    private fun parseDeclarationPrefix(start: Int, allowedModifiers: Set<String>): FunctionPrefix {
         val annotations = mutableListOf<ParsedAnnotation>()
         val modifiers = linkedSetOf<String>()
-        var cursor = functionStart
+        var cursor = start
 
         while (cursor > 0) {
             cursor = skipWhitespaceBackward(cursor)
@@ -403,13 +410,197 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             }
 
             val word = trailingIdentifier(cursor) ?: break
-            if (word.value !in functionModifiers) break
+            if (word.value !in allowedModifiers) break
             modifiers += word.value
             cursor = word.start
         }
 
         return FunctionPrefix(annotations = annotations.reversed(), modifiers = modifiers)
     }
+
+    /**
+     * Scans only structurally recognizable Koin Annotations definitions. Unresolved signatures and
+     * source typealiases are deliberately omitted rather than inferred.
+     */
+    private fun parseKoinDefinitions(): List<KoinDefinition> {
+        val definitions = mutableListOf<KoinDefinition>()
+        val qualifierAnnotationTypes = Regex(
+            """@(?:[A-Za-z_][A-Za-z0-9_]*\.)*Qualifier\s+annotation\s+class\s+([A-Za-z_][A-Za-z0-9_]*)""",
+            RegexOption.IGNORE_CASE,
+        ).findAll(clean).map { it.groupValues[1] }.toSet()
+
+        for (match in functionKeywordRegex.findAll(clean)) {
+            val paramsOpen = findFunctionParametersOpen(match.range.last + 1) ?: continue
+            val header = clean.substring(match.range.last + 1, paramsOpen)
+            val name = parseFunctionName(header)?.first ?: continue
+            val paramsClose = SourceText.findMatching(clean, paramsOpen, '(', ')') ?: continue
+            val prefix = parseFunctionPrefix(match.range.first)
+            val annotations = prefix.annotations.filter { it.name.substringAfterLast('.') in koinDefinitionAnnotations }
+            if (annotations.isEmpty()) continue
+            val returnType = functionReturnType(paramsClose + 1) ?: continue
+            definitions += KoinDefinition(
+                name = name,
+                kind = KoinDefinitionKind.FUNCTION,
+                bindType = SourceText.simpleName(returnType),
+                annotationNames = prefix.annotations.map { it.name.substringAfterLast('.') },
+                qualifier = qualifier(prefix.annotations, qualifierAnnotationTypes),
+                binds = parseBinds(prefix.annotations),
+                supertypes = emptyList(),
+                parameters = parseKoinParameters(paramsOpen + 1, paramsClose),
+                location = file.locationAt(match.range.first),
+            )
+        }
+
+        for (match in declarationRegex.findAll(clean)) {
+            if (match.groupValues[1] != "class") continue
+            val name = match.groupValues[2]
+            val prefix = parseDeclarationPrefix(match.range.first, classModifiers)
+            val annotations = prefix.annotations.filter { it.name.substringAfterLast('.') in koinDefinitionAnnotations }
+            if (annotations.isEmpty()) continue
+            val header = declarationHeader(match.range.last + 1) ?: continue
+            val supers = splitTypeNames(header.supertypes)
+            definitions += KoinDefinition(
+                name = name,
+                kind = KoinDefinitionKind.CLASS,
+                bindType = name,
+                annotationNames = prefix.annotations.map { it.name.substringAfterLast('.') },
+                qualifier = qualifier(prefix.annotations, qualifierAnnotationTypes),
+                binds = parseBinds(prefix.annotations),
+                supertypes = supers,
+                parameters = parseKoinParameters(header.parametersStart, header.parametersEnd),
+                location = file.locationAt(match.range.first),
+            )
+        }
+        return definitions.sortedWith(compareBy({ it.location.path }, { it.location.line }, { it.location.column }))
+    }
+
+    private fun functionReturnType(start: Int): String? {
+        var index = skipBlanks(start)
+        var colon = -1
+        var angle = 0
+        var paren = 0
+        var bracket = 0
+        while (index < clean.length) {
+            when (clean[index]) {
+                '<' -> angle++
+                '>' -> angle = (angle - 1).coerceAtLeast(0)
+                '(' -> paren++
+                ')' -> paren = (paren - 1).coerceAtLeast(0)
+                '[' -> bracket++
+                ']' -> bracket = (bracket - 1).coerceAtLeast(0)
+                ':' -> if (angle == 0 && paren == 0 && bracket == 0 && colon < 0) colon = index
+                '=', '{', ';' -> if (angle == 0 && paren == 0 && bracket == 0) break
+                '\n' -> if (angle == 0 && paren == 0 && bracket == 0 && colon < 0 &&
+                    clean.substring(start, index).contains("where")
+                ) break
+            }
+            if (angle == 0 && paren == 0 && bracket == 0 && clean.startsWith("where", index) &&
+                isWordEnd(index + "where".length)
+            ) break
+            index++
+        }
+        if (colon < 0) return null
+        val end = index
+        return clean.substring(colon + 1, end).trim().takeIf { it.isNotEmpty() }
+    }
+
+    private fun parseKoinParameters(start: Int, end: Int): List<KoinParameter> =
+        SourceText.splitTopLevel(clean, start, end).mapNotNull { span ->
+            var value = clean.substring(span.start, span.end).trim()
+            value = value.replace(Regex("\\b(vararg|val|var|noinline|crossinline)\\b"), " ").trim()
+            val colon = topLevelCharacter(value, ':') ?: return@mapNotNull null
+            val default = topLevelCharacter(value, '=')
+            val type = value.substring(colon + 1, default ?: value.length).trim()
+            if (type.isEmpty()) return@mapNotNull null
+            val open = type.indexOf('<')
+            val outer = SourceText.simpleName(if (open >= 0) type.substring(0, open) else type) ?: return@mapNotNull null
+            val arguments = if (open >= 0) {
+                val close = type.lastIndexOf('>')
+                if (close <= open) emptyList() else SourceText.splitTopLevel(type, open + 1, close)
+                    .mapNotNull { SourceText.simpleName(type.substring(it.start, it.end)) }
+            } else emptyList()
+            KoinParameter(outer, arguments)
+        }
+
+    private fun topLevelCharacter(value: String, target: Char): Int? {
+        var depth = 0
+        value.forEachIndexed { index, character ->
+            when (character) {
+                '<', '(', '[', '{' -> depth++
+                '>', ')', ']', '}' -> depth--
+                target -> if (depth == 0) return index
+            }
+        }
+        return null
+    }
+
+    private fun qualifier(annotations: List<ParsedAnnotation>, declaredQualifiers: Set<String>): String? =
+        annotations.firstNotNullOfOrNull { annotation ->
+            val simple = annotation.name.substringAfterLast('.')
+            when {
+                simple == "Named" -> annotation.arguments?.let { namedArgumentRegex.find(it)?.let { m -> KotlinStringLiterals.decode(it.substring(m.range.last + 1).trim())?.value } }
+                    ?: annotation.arguments?.trim()?.let { KotlinStringLiterals.decode(it)?.value }
+                simple.endsWith("Qualifier", ignoreCase = true) || simple in declaredQualifiers -> simple
+                else -> null
+            }
+        }
+
+    private fun parseBinds(annotations: List<ParsedAnnotation>): List<String> = annotations.flatMap { annotation ->
+        val args = annotation.arguments ?: return@flatMap emptyList()
+        val match = Regex("\\bbinds\\s*=\\s*(\\[[^]]*]|arrayOf\\s*\\([^)]*\\))").find(args) ?: return@flatMap emptyList()
+        Regex("([A-Za-z_][A-Za-z0-9_.]*)\\s*::\\s*class").findAll(match.groupValues[1])
+            .mapNotNull { SourceText.simpleName(it.groupValues[1]) }.toList()
+    }
+
+    private fun splitTypeNames(supertypes: String): List<String> =
+        SourceText.splitTopLevel(supertypes, 0, supertypes.length).mapNotNull { span ->
+            SourceText.simpleName(supertypes.substring(span.start, span.end))
+        }
+
+    /** Matches only the class header and primary constructor; body text is not part of supertypes. */
+    private fun declarationHeader(start: Int): DeclarationHeader? {
+        var index = skipBlanks(start)
+        if (index < clean.length && clean[index] == '<') {
+            index = SourceText.findMatching(clean, index, '<', '>')?.plus(1) ?: return null
+        }
+        var paramsStart = -1
+        var paramsEnd = -1
+        if (index < clean.length && clean[index] == '(') {
+            paramsStart = index + 1
+            paramsEnd = SourceText.findMatching(clean, index, '(', ')') ?: return null
+            index = paramsEnd + 1
+        }
+        var depth = 0
+        var superStart = -1
+        val headerEnd: Int
+        while (index < clean.length) {
+            when (clean[index]) {
+                '(', '[', '<' -> depth++
+                ')', ']', '>' -> depth--
+                ':' -> if (depth == 0 && superStart < 0) superStart = index + 1
+                '{', ';' -> if (depth == 0) break
+                '\n' -> if (depth == 0 && startsNewDeclaration(index + 1)) break
+            }
+            index++
+        }
+        headerEnd = index
+        val supers = if (superStart >= 0) clean.substring(superStart, headerEnd) else ""
+        return DeclarationHeader(supers, paramsStart, paramsEnd)
+    }
+
+    /**
+     * Finds direct class-token plugin resolutions. Generic `get<T>()`, value arguments, and other
+     * unresolved call shapes are intentionally omitted.
+     */
+    private fun parsePluginLookups(): List<PluginLookupSite> = pluginLookupRegex.findAll(clean).mapNotNull { match ->
+        val type = SourceText.simpleName(match.groupValues[2]) ?: return@mapNotNull null
+        PluginLookupSite(
+            type = type,
+            receiver = receiverBefore(match.range.first),
+            optional = match.groupValues[1] == "getOrNull",
+            location = file.locationAt(match.range.first),
+        )
+    }.toList()
 
     private fun parseAnnotationEndingAt(end: Int): ParsedAnnotation? {
         var tokenEnd = end
@@ -551,6 +742,12 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val name: String,
         val arguments: String?,
         val start: Int,
+    )
+
+    private data class DeclarationHeader(
+        val supertypes: String,
+        val parametersStart: Int,
+        val parametersEnd: Int,
     )
 
     private data class TrailingIdentifier(
@@ -940,6 +1137,11 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
             "abstract", "override", "lateinit", "tailrec", "operator", "infix", "inline", "external",
             "suspend", "const", "data", "sealed", "annotation", "enum", "inner", "value", "companion",
         )
+        val classModifiers = setOf(
+            "data", "sealed", "value", "annotation", "enum", "inner", "companion", "expect", "actual",
+            "open", "abstract", "public", "private", "internal", "protected", "suspend", "inline", "fun",
+        )
+        val koinDefinitionAnnotations = setOf("Single", "Factory", "KoinViewModel", "KoinWorker")
         val nonCallKeywords = setOf(
             "if", "for", "while", "when", "catch", "synchronized", "try", "finally", "else", "do",
             "return", "throw", "break", "continue", "object",
@@ -949,6 +1151,9 @@ internal class WeftSourceParser(private val file: KotlinSourceFile) {
         val expressionContinuationCharacters = setOf('.', '?', '+', '-', '*', '/', '%', '&', '|', '=', '<', '>', ',', ':')
         val installRegex = Regex("""\binstall\s*\(""")
         val lookupRegex = Regex("""\.\s*get\s*<""")
+        val pluginLookupRegex = Regex(
+            """\.\s*(getOrNull|get)\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*::\s*class\b""",
+        )
         val healthCheckRegex = Regex("""\bWeftHealthCheck\s*\(""")
         val assignmentRegex = Regex("""([A-Za-z_][A-Za-z0-9_]*)\s*=""")
         val namedArgumentRegex = Regex("""^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=""")

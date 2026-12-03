@@ -28,6 +28,37 @@ internal data class LookupSite(
     val location: SourceLocation,
 )
 
+internal enum class KoinDefinitionKind { FUNCTION, CLASS }
+
+/** A Koin Annotations definition: an annotated factory function or an annotated class. */
+internal data class KoinDefinition(
+    val name: String,
+    val kind: KoinDefinitionKind,
+    /** Simple name of the declared return type (function) or of the class itself. */
+    val bindType: String?,
+    /** Simple names of annotations written on the definition, e.g. "Single", "Named". */
+    val annotationNames: List<String>,
+    /** Non-null when qualified: the @Named argument value or the qualifier annotation's name. */
+    val qualifier: String?,
+    /** Simple names named by `binds = [...]`. */
+    val binds: List<String>,
+    /** Simple names of a class's supertypes; empty for functions. */
+    val supertypes: List<String>,
+    val parameters: List<KoinParameter>,
+    val location: SourceLocation,
+)
+
+/** One declared parameter type split into its outer name and generic arguments. */
+internal data class KoinParameter(val name: String, val arguments: List<String>)
+
+/** A `weft.get(X::class)` / `weft.getOrNull(X::class)` plugin resolution. */
+internal data class PluginLookupSite(
+    val type: String,
+    val receiver: String,
+    val optional: Boolean,
+    val location: SourceLocation,
+)
+
 /** A credential configured as an empty or placeholder value. */
 internal data class CredentialIssue(
     val plugin: String,
@@ -119,4 +150,6 @@ internal data class ParsedFile(
     val imports: List<SourceImport> = emptyList(),
     val typeAliases: List<SourceTypeAlias> = emptyList(),
     val declaredTypes: List<SourceDeclaredType> = emptyList(),
+    val koinDefinitions: List<KoinDefinition> = emptyList(),
+    val pluginLookups: List<PluginLookupSite> = emptyList(),
 )

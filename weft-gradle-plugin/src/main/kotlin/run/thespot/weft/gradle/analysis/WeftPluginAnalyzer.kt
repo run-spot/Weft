@@ -33,6 +33,8 @@ internal class WeftAnalysis(
     val unsupportedAnnotationAliases: List<UnsupportedAnnotationAlias>,
     val diIssues: List<DiIssue>,
     val duplicateDesignSystemInstalls: List<InstallSite>,
+    /** The one accepted design-system installation, when the scan found any. */
+    val designSystemInstall: InstallSite? = null,
 ) {
     val isValid: Boolean
         get() = missingLookups.isEmpty() && credentialIssues.isEmpty() &&
@@ -66,11 +68,24 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
         options.installedTypes.forEach { installedTypes[it] = null }
         installs.forEach { site -> site.capabilityType?.let { installedTypes.putIfAbsent(it, site.location) } }
 
-        val lookups = parsed.flatMap { it.lookups }.filter { lookup ->
-            options.lookupReceivers.any { receiver ->
-                lookup.receiver == receiver || lookup.receiver.endsWith(".$receiver")
+        // References to a known contribution or module are treated as registrations. The scanner
+        // cannot prove that the definition reaches Weft(...), so the app startup smoke test remains
+        // the runtime guarantee.
+        val artifactSites = capabilityArtifactSites(files, parsed)
+        artifactSites.forEach { site ->
+            site.capabilityType?.let { installedTypes.putIfAbsent(it, site.location) }
+        }
+
+        val receiverMatches: (String) -> Boolean = { receiver ->
+            options.lookupReceivers.any { lookupReceiver ->
+                receiver == lookupReceiver || receiver.endsWith(".$lookupReceiver")
             }
         }
+        val lookups = (parsed.flatMap { it.lookups } + parsed.flatMap { file ->
+            file.pluginLookups.filterNot { it.optional }.map { lookup ->
+                LookupSite(lookup.type, lookup.receiver, lookup.location)
+            }
+        }).filter { receiverMatches(it.receiver) }
         val missingLookups = lookups.filter { it.type !in installedTypes }
 
         val credentialIssues = installs.flatMap { site ->
@@ -100,8 +115,13 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
         val diIssues = WeftDiAnalyzer.analyze(files)
         // Every design system installs under the same plugin type, so a second installation is a
         // configuration Weft rejects at runtime; the offline scan reports it before that build runs.
-        val duplicateDesignSystems = installs
-            .filter { it.capabilityType == DESIGN_SYSTEM_TYPE }
+        val designSystemSites = installs.filter { it.capabilityType == CapabilityRegistry.DESIGN_SYSTEM_TYPE } +
+            artifactSites
+                .filter { it.capabilityType == CapabilityRegistry.DESIGN_SYSTEM_TYPE }
+                .distinctBy { it.symbol }
+        val sortedDesignSystemSites = designSystemSites
+            .sortedWith(compareBy({ it.location.path }, { it.location.line }))
+        val duplicateDesignSystems = sortedDesignSystemSites
             .drop(1)
 
         return WeftAnalysis(
@@ -118,6 +138,7 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
             unsupportedAnnotationAliases = previews.unsupportedAliases,
             diIssues = diIssues,
             duplicateDesignSystemInstalls = duplicateDesignSystems,
+            designSystemInstall = sortedDesignSystemSites.firstOrNull(),
         )
     }
 
@@ -264,13 +285,72 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
     }
 
     private companion object {
-        /** The plugin type every design system installs under. */
-        const val DESIGN_SYSTEM_TYPE = "WeftDesignSystem"
-
         /** A Kakao Local API search that answers 200 only for a valid REST API key. */
         const val KAKAO_LOCAL_API_PROBE =
             "https://dapi.kakao.com/v2/local/search/address.json?query=%EC%84%9C%EC%9A%B8"
+        val IMPORT_LINE_REGEX = Regex("(?m)^[ \t]*import\b.*$")
     }
+
+    /**
+     * Finds references to registered capability contribution and module types.
+     *
+     * This is deliberately conservative: a reference counts as registration, but the scanner
+     * cannot prove that the definition reaches `Weft(...)`. The app startup smoke test remains the
+     * runtime guarantee.
+     */
+    private fun capabilityArtifactSites(
+        files: List<KotlinSourceFile>,
+        parsed: List<ParsedFile>,
+    ): List<InstallSite> {
+        val firstByArtifact = linkedMapOf<String, InstallSite>()
+        files.forEachIndexed { index, file ->
+            val cleanWithoutImports = file.clean.replace(IMPORT_LINE_REGEX) { match ->
+                match.value.map { character -> if (character == '\n') '\n' else ' ' }.joinToString("")
+            }
+            CapabilityRegistry.artifactPlugins.keys.forEach { artifact ->
+                val regex = Regex("\\b${Regex.escape(artifact)}\\b")
+                regex.find(cleanWithoutImports)?.let { match ->
+                    firstByArtifact.putIfAbsent(
+                        artifact,
+                        InstallSite(
+                            symbol = artifact,
+                            location = file.locationAt(match.range.first),
+                            capabilityType = CapabilityRegistry.pluginType(artifact),
+                            literals = emptyMap(),
+                            literalLocations = emptyMap(),
+                        ),
+                    )
+                }
+            }
+
+            parsed[index].koinDefinitions.forEach { definition ->
+                val referencedTypes = buildList {
+                    definition.bindType?.let(::add)
+                    addAll(definition.binds)
+                    addAll(definition.supertypes)
+                    definition.parameters.forEach { addAll(it.arguments) }
+                }
+                referencedTypes.forEach { artifact ->
+                    if (CapabilityRegistry.pluginType(artifact) != null) {
+                        firstByArtifact.putIfAbsent(
+                            artifact,
+                            InstallSite(
+                                symbol = artifact,
+                                location = definition.location,
+                                capabilityType = CapabilityRegistry.pluginType(artifact),
+                                literals = emptyMap(),
+                                literalLocations = emptyMap(),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return firstByArtifact.values.sortedWith(
+            compareBy({ it.location.path }, { it.location.line }, { it.location.column }),
+        )
+    }
+
 }
 
 /** One function with the file context and Compose annotation classes resolved for it. */

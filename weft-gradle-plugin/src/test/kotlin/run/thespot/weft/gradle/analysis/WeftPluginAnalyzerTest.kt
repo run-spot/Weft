@@ -1057,6 +1057,131 @@ class WeftPluginAnalyzerTest {
         assertEquals(setOf("PushPlugin", "LoginPlugin"), analysis.missingLookups.map { it.type }.toSet())
     }
 
+    @Test
+    fun classLiteralLookupResolvesFromContributionDefinition() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/App.kt" to """
+                @Module
+                @ComponentScan
+                @Configuration
+                class AppModule {
+                    @Single
+                    fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+                }
+
+                @Single(binds = [WeftContribution::class])
+                class GpsWeftContribution : WeftContribution
+
+                fun locate(weft: Weft) = weft.get(GpsPlugin::class)
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+
+        val missing = analyze(
+            "src/commonMain/kotlin/Lookup.kt" to """
+                fun locate(weft: Weft) = weft.get(GpsPlugin::class)
+            """.trimIndent(),
+        )
+        assertEquals(1, missing.missingLookups.size)
+        assertEquals("src/commonMain/kotlin/Lookup.kt", missing.missingLookups.single().location.path)
+        assertEquals(1, missing.missingLookups.single().location.line)
+        val report = WeftReport.offline(missing)
+        assertTrue(report.contains("src/commonMain/kotlin/Lookup.kt:1"), report)
+        assertTrue(report.contains("getOrNull<GpsPlugin>"), report)
+    }
+
+    @Test
+    fun moduleIncludingCapabilityKoinModuleInstallsItsPluginType() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/App.kt" to """
+                @Module(includes = [GpsKoinModule::class])
+                class AppModule
+
+                fun locate(weft: Weft) = weft.get(GpsPlugin::class)
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
+    @Test
+    fun classLiteralOptionalLookupNeverFailsTheBuild() {
+        val analysis = analyze(
+            "src/commonMain/kotlin/Lookup.kt" to """
+                fun locate(weft: Weft) = weft.getOrNull(GpsPlugin::class)
+            """.trimIndent(),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+        assertTrue(analysis.lookups.isEmpty())
+    }
+
+    @Test
+    fun designSystemContributionsAreCountedAsInstallations() {
+        val duplicate = analyze(
+            "src/commonMain/kotlin/App.kt" to """
+                val montage = MontageDesignSystemWeftContribution()
+                val material = Material3DesignSystemWeftContribution()
+            """.trimIndent(),
+        )
+
+        assertFalse(duplicate.isValid)
+        assertEquals(1, duplicate.duplicateDesignSystemInstalls.size)
+        val report = WeftReport.offline(duplicate)
+        assertTrue(report.contains("src/commonMain/kotlin/App.kt:1"), report)
+        assertTrue(report.contains("src/commonMain/kotlin/App.kt:2"), report)
+        assertTrue(report.contains("MontageDesignSystemWeftContribution"), report)
+        assertTrue(report.contains("Material3DesignSystemWeftContribution"), report)
+
+        val single = analyze(
+            "src/commonMain/kotlin/App.kt" to """
+                val montage = MontageDesignSystemWeftContribution()
+            """.trimIndent(),
+        )
+        assertTrue(single.isValid, WeftReport.offline(single))
+    }
+
+    @Test
+    fun designSystemInstallAndContributionReferenceAreBothCounted() {
+        val analysis = WeftPluginAnalyzer(
+            WeftAnalysisOptions(pluginTypes = mapOf("MontageDesignSystem" to "WeftDesignSystem")),
+        ).analyze(
+            listOf(
+                KotlinSourceFile(
+                    "src/commonMain/kotlin/App.kt",
+                    """
+                        // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for design-system installation analysis
+                        val weft = Weft { install(MontageDesignSystem) }
+                        val contribution = MontageDesignSystemWeftContribution()
+                    """.trimIndent(),
+                ),
+            ),
+        )
+
+        assertEquals(1, analysis.duplicateDesignSystemInstalls.size)
+    }
+
+    @Test
+    fun classLiteralLookupResolvesFromExistingInstallPath() {
+        val analysis = WeftPluginAnalyzer(
+            WeftAnalysisOptions(pluginTypes = mapOf("Bluetooth" to "BluetoothPlugin")),
+        ).analyze(
+            listOf(
+                KotlinSourceFile(
+                    "src/commonMain/kotlin/App.kt",
+                    """
+                        // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for install lookup analysis
+                        val weft = Weft { install(Bluetooth) }
+                        fun locate() = weft.get(BluetoothPlugin::class)
+                    """.trimIndent(),
+                ),
+            ),
+        )
+
+        assertTrue(analysis.isValid, WeftReport.offline(analysis))
+    }
+
     private fun analyze(vararg files: Pair<String, String>): WeftAnalysis {
         val sources = files.map { (path, text) -> KotlinSourceFile(path, text) }
         return WeftPluginAnalyzer(WeftAnalysisOptions()).analyze(sources)

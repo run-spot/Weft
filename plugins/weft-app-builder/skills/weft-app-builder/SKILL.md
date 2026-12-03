@@ -34,6 +34,9 @@ Use the module ownership and library baseline in [the required stack reference](
   class AppWeftModule {
       @Single
       fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+
+      @Single(binds = [WeftContribution::class])
+      fun gpsContribution(): GpsWeftContribution = GpsWeftContribution()
   }
 
   @KoinApplication
@@ -46,7 +49,9 @@ Use the module ownership and library baseline in [the required stack reference](
 
   Use `@Module`, `@ComponentScan`, and `@Configuration` on the module class, `@Single` or `@Factory` on definitions, and constructor injection. Never build the graph with `module { single { ... } }`, `factory { ... }`, `singleOf(...)`, `factoryOf(...)`, `scoped(...)`, or `startKoin { modules(module { ... }) }`. Never enumerate plugins in app code with `Weft { install(...) }`; use `Weft(getAll<WeftContribution>())` or the `@Single` definition above.
 
-  A configuration that genuinely exists only at runtime may keep one manual factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent requires `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both markers are file-level and need a written reason; they are the only accepted opt-outs.
+  Give every contribution its own distinct concrete type bound with `binds = [WeftContribution::class]`. Two definitions that both return `WeftContribution` without a qualifier overwrite each other in Koin's registry: the app compiles, Koin's graph check stays quiet, and the app dies at first use with `MissingWeftPluginException`. Resolve plugins with `weft.get<XPlugin>()` or `weft.get(XPlugin::class)` and make sure an install or a published contribution backs every type; `verifyWeftPlugins` reports a shared binding, a detached contribution, and a lookup with no installation. Add a startup smoke test that starts the real Koin application and resolves every installed plugin and `WeftNavEntry`.
+
+  A configuration that genuinely exists only at runtime may keep one manual factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent requires `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. An intentional shared binding or a contribution kept outside aggregation needs `// WEFT_ALLOW_SHARED_BINDING: <reason>` or `// WEFT_ALLOW_DETACHED_CONTRIBUTION: <reason>`. These markers are file-level and need a written reason; they are the only accepted opt-outs.
 - Install exactly one Weft design system: `:weft-designsystem:montage` (the default when the choice is unspecified), `:weft-designsystem:material3`, or `:weft-designsystem:miuix`. Two leaves or a second `install(...)` fail the dependency and plugin checks and the runtime rejects it with `DuplicateWeftPluginException`. Write screens against the `Weft*` components and `WeftTheme` tokens from `:weft-core`; declaring or importing montage-kmp, Compose Material/Material3, or MIUIX directly in an app or feature module is a policy violation. Add a missing component to `:weft-core` and every design-system leaf through a policy change, never an app workaround.
 - Use Navigation 3 (`nav3`) with `run.thespot.weft:weft-navigation`: each feature module declares `@Serializable` `NavKey` routes and a `@Factory` `WeftNavEntry`, and the presentation module collects them with `koin.getAll<WeftNavEntry>()` before rendering `WeftNavHost`. Keep the `WeftNavTransitions` push, pop, and predictive defaults; do not add a second navigation library.
 - Use a Gradle multi-project build, a central `gradle/libs.versions.toml`, an included `build-logic`, and a `weft.*` convention plugin for every Gradle project module.

@@ -40,6 +40,9 @@ Build the Weft runtime from capability contributions:
 class AppWeftModule {
     @Single
     fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+
+    @Single(binds = [WeftContribution::class])
+    fun gpsContribution(): GpsWeftContribution = GpsWeftContribution()
 }
 
 @KoinApplication
@@ -51,6 +54,10 @@ startKoin<AppKoinApplication> {
 ```
 
 Use `Weft(getAll<WeftContribution>())` in a Koin definition or the `@Single` definition above. Capability modules own plugin registration and read credentials from Koin properties. Do not use `module { single { ... } }`, `factory { ... }`, `singleOf(...)`, `factoryOf(...)`, `scoped(...)`, or `startKoin { modules(module { ... }) }`. Do not enumerate plugins in app code with `Weft { install(...) }`.
+
+Each contribution keeps a distinct concrete type and adds the interface with `binds = [WeftContribution::class]`; two unqualified `WeftContribution` definitions collapse into one in Koin's registry and the app fails at first use with `MissingWeftPluginException`. A contribution registered only under its own type is invisible to `getAll<WeftContribution>()`. `verifyWeftPlugins` reports both, resolves `weft.get(XPlugin::class)` against the installed plugins and published contributions, and fails a second design-system installation.
+
+Every app keeps a startup smoke test that starts the real Koin application, resolves `Weft`, and resolves every installed plugin type and `WeftNavEntry`; the source scan cannot prove that a contribution reached `Weft(...)`.
 
 A configuration that genuinely exists only at runtime may keep one `Weft { install(...) }` factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent may use `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both markers are file-level, need a written reason, and are accepted by `verifyWeftPlugins`.
 

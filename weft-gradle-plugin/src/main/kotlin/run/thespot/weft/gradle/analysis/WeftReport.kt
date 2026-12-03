@@ -28,6 +28,7 @@ internal object WeftReport {
                             byType.keys.first()
                         }>()` when the capability is optional.",
                 )
+                appendLine("Both `get<T>()` and `get(X::class)` lookups are checked.")
             }
         }
 
@@ -70,7 +71,14 @@ internal object WeftReport {
             sections += unsupportedAliasSection(analysis)
         }
 
-        if (analysis.diIssues.isNotEmpty()) sections += diSection(analysis)
+        val existingDiIssues = analysis.diIssues.filter {
+            it.kind == DiIssueKind.MANUAL_KOIN_DSL || it.kind == DiIssueKind.MANUAL_WEFT_INSTALL
+        }
+        if (existingDiIssues.isNotEmpty()) sections += diSection(existingDiIssues)
+        val sharedBindingIssues = analysis.diIssues.filter { it.kind == DiIssueKind.SHARED_BINDING_OVERWRITE }
+        if (sharedBindingIssues.isNotEmpty()) sections += sharedBindingSection(sharedBindingIssues)
+        val detachedIssues = analysis.diIssues.filter { it.kind == DiIssueKind.DETACHED_CONTRIBUTION }
+        if (detachedIssues.isNotEmpty()) sections += detachedContributionSection(detachedIssues)
 
         if (analysis.duplicateDesignSystemInstalls.isNotEmpty()) sections += designSystemSection(analysis)
 
@@ -138,8 +146,7 @@ internal object WeftReport {
      * The failure has to be fixable from the message alone, so it names the accepted pattern and the
      * documented file-level opt-out instead of pointing at the documentation.
      */
-    private fun diSection(analysis: WeftAnalysis): String = buildString {
-        val issues = analysis.diIssues
+    private fun diSection(issues: List<DiIssue>): String = buildString {
         appendLine(
             "Weft dependency-injection verification failed: ${issues.size} wiring " +
                 "finding(s) in the scanned sources.",
@@ -168,6 +175,7 @@ internal object WeftReport {
                             "Weft(contributions)`, or `Weft(getAll<WeftContribution>())`.",
                     )
                 }
+                else -> Unit
             }
         }
         appendLine()
@@ -178,6 +186,52 @@ internal object WeftReport {
                 "needs a written reason.",
         )
     }
+
+    private fun sharedBindingSection(issues: List<DiIssue>): String = buildString {
+        appendLine(
+            "Weft dependency-injection verification failed: ${issues.size} definitions share one " +
+                "unqualified binding, so Koin keeps only the last one.",
+        )
+        issues.forEach { issue ->
+            appendLine()
+            append("- `${issueName(issue)}` at ${issue.location} returns `${issue.type}` without a qualifier")
+            if (issue.others.isNotEmpty()) append("; it collides with ${issue.others.joinToString(", ")}")
+            appendLine(".")
+        }
+        appendLine()
+        appendLine(
+            "Give each contribution its own concrete type and expose the shared type with " +
+                "`@Single(binds = [WeftContribution::class]) fun gpsContribution(): GpsWeftContribution`; " +
+                "or keep one definition and merge the capability modules with " +
+                "`@Module(includes = [GpsKoinModule::class, ...])`; or add `@Named(\"gps\")` when the type really is one slot.",
+        )
+        appendLine(
+            "Koin's compile-time graph check does not catch this; the app fails at first use with " +
+                "`MissingWeftPluginException`.",
+        )
+        append("Allow an intentional shared binding with `// ${WeftDiAnalyzer.ALLOW_SHARED_BINDING}: <reason>`.")
+    }
+
+    private fun detachedContributionSection(issues: List<DiIssue>): String = buildString {
+        val type = issues.firstOrNull()?.type ?: "WeftContribution"
+        appendLine(
+            "Weft dependency-injection verification failed: ${issues.size} contribution(s) are not " +
+                "reachable through `getAll<$type>()`.",
+        )
+        issues.forEach { issue ->
+            appendLine()
+            appendLine("- `${issueName(issue)}` at ${issue.location} provides `${issue.type}` outside the aggregate binding.")
+            appendLine(
+                "  Add `binds = [${issue.type}::class]`, register the module with `@Module(includes = [...])`, " +
+                    "or aggregate the concrete types explicitly in the composition root.",
+            )
+        }
+        appendLine()
+        append("Allow an intentional detached contribution with `// ${WeftDiAnalyzer.ALLOW_DETACHED_CONTRIBUTION}: <reason>`.")
+    }
+
+    private fun issueName(issue: DiIssue): String =
+        issue.name ?: issue.type ?: "definition"
 
     /**
      * Reports a second design-system installation with the `file:line` of each rejected site.
@@ -193,7 +247,17 @@ internal object WeftReport {
                 "installed, but a runtime allows exactly one.",
         )
         appendLine()
-        appendLine("- The first installation is accepted; these are rejected:")
+        val first = analysis.designSystemInstall
+            ?: analysis.installs
+                .filter { it.capabilityType == CapabilityRegistry.DESIGN_SYSTEM_TYPE }
+                .plus(rejected)
+                .minWithOrNull(compareBy({ it.location.path }, { it.location.line }))
+        val firstLocation = first?.location ?: analysis.installedTypes[CapabilityRegistry.DESIGN_SYSTEM_TYPE]
+        appendLine(
+            "- The first installation is accepted" +
+                (first?.let { " (`install(${it.symbol})` at ${it.location})" } ?: firstLocation?.let { " at $it" }.orEmpty()) +
+                "; these are rejected:",
+        )
         rejected.forEach { site ->
             appendLine("  - `install(${site.symbol})` at ${site.location}")
         }
