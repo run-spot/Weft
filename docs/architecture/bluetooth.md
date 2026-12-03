@@ -76,6 +76,13 @@ results can repeat and use the platform device address as an opaque ID. iOS repo
 peripheral UUID, which does not expose a Bluetooth MAC address. Do not rely on these IDs matching
 between platforms or remaining stable after a reinstall.
 
+On Desktop (`jvm`) and Web (`wasmJs`), `weft-bluetooth` keeps shared composition roots compiling
+without shipping a Desktop BLE adapter or a Web Bluetooth client. Both targets report
+`BluetoothAdapterState.UNSUPPORTED` on `state` and fail `scan()` and `connect()` with
+`BluetoothException(BluetoothFailureReason.OPERATION_NOT_SUPPORTED, ...)`. Web Bluetooth requires a
+Chromium secure context and a `navigator.bluetooth.requestDevice()` call from a user gesture, so
+`weft-bluetooth` does not start BLE scans or GATT connections from a background flow.
+
 ## GATT behavior and limits
 
 `BluetoothConnection.services` lists the services and characteristic properties discovered on the
