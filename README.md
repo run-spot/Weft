@@ -1,86 +1,214 @@
 # Weft
 
-**Weft is an architecture and project harness for Kotlin Multiplatform (KMP) and Compose Multiplatform (CMP).**
+**Weft is an agent-first Kotlin Multiplatform (KMP) and Compose Multiplatform (CMP) app toolkit — designed to be read, scaffolded, and verified by AI coding agents (Claude Code, Codex, Antigravity/Gemini, and the rest), not wired by hand.**
 
-Weft helps a team answer four questions before generating project code:
+A person picks a project shape, a design system, and the platforms. An agent reads the harness, generates the module tree, and keeps the build honest. Everything in this repository exists to shorten that loop and make it checkable without a human in the middle:
 
-1. What should this product share across Android and iOS?
-2. How should shared and native code communicate?
-3. Which backend path fits: a team-operated Spring Boot service, Supabase, or client-only with no backend?
-4. Which modules should own each responsibility?
+- **Architecture docs** are the source of truth, so an agent can decide from written rules instead of guessing at conventions.
+- **Skills** route an agent through those docs for one job at a time — scaffold, architect, UI, review, Apple bridge.
+- **A scaffold CLI** turns a profile into a reviewable directory skeleton with a recorded decision file (`WEFT.md`).
+- **Offline Gradle verification** fails the build when an agent drifts: uninstalled plugin lookups, leaked credentials, missing previews, a second design system, a hand-written Koin graph, a missing module landmark.
 
-Weft combines architecture guidance, focused Codex skills, project profiles, and a scaffold CLI. Every app profile requires the same Ktor Client/Ktorfit/Kotlin Serialization network stack, Koin Annotations composition root, one interchangeable Weft design system (Montage by default), multi-module layout, and included Gradle convention build.
+A human who wants the same thing gets it too: the CLI and the docs do not depend on any particular agent.
 
-## Current status
+- **Humans** → [Quick start](#quick-start) · [Documentation](#documentation)
+- **Agents** → [For Agents](#for-agents) — start there; it is the entry point this repository is written for.
 
-Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, the interchangeable design-system contract (`WeftDesignSystem`, `WeftTheme` tokens, and the `Weft*` components), and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). Weft also ships the standard Navigation 3 host (`nav3` + Koin `@Factory` + `getAll()` + RunTheSpot-style transitions). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves; the `:weft-designsystem` namespace contains the `montage` (default), `material3`, and `miuix` UI leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; Bluetooth, live activity, navigation, and the Gradle verification plugin join the coordinated release set. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` now ships in the coordinated release and BOM; remote SwiftPM and external Apple consumer validation remain open. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
+## What the harness guarantees
 
-## Start here
+Weft apps are the same shape by construction. Every profile requires Ktor Client + Ktorfit + Kotlin Serialization, Koin Annotations (Koin Compiler Plugin) as the composition root, exactly one Weft design system, Navigation 3 through `:weft-navigation`, a multi-project Gradle build with an included `build-logic`, and top-level `core/<capability>` / `feature/<capability>` modules with no `shared/` wrapper.
 
-- [Direction and delivery plan](docs/direction.md)
-- [Project shapes](docs/architecture/project-shapes.md)
-- [Module layout](docs/architecture/module-layout.md)
-- [Navigation 3 and transition policy](docs/architecture/navigation.md)
-- [Apple interop and distribution](docs/architecture/apple-interop.md)
-- [Bridge library contract](docs/architecture/bridge-library.md)
-- [Bridge library modules](docs/architecture/library-modules.md)
-- [Sensor capabilities](docs/architecture/sensors.md)
-- [Bluetooth capability](docs/architecture/bluetooth.md)
-- [Maven Central publishing](docs/architecture/maven-central-publishing.md)
-- [Backend choices](docs/architecture/backend.md)
-- [Application dependency policy](docs/architecture/dependency-policy.md)
-- [Toolchain policy](docs/architecture/toolchain-policy.md)
-- [Harness design and profiles](docs/harness.md)
-- [Open questions](docs/open-questions.md)
+The verifier is what makes those rules real:
 
-## Try the harness
+| Guardrail | What it rejects |
+| --- | --- |
+| `verifyWeftPlugins` | `weft.get<T>()` with no installed plugin, empty or placeholder credentials, shippable secrets (`sk-`, `ghp_`, `AKIA…`, `xox[baprs]-`, private keys, a Supabase `service_role` JWT, `serviceRoleKey`), a second design-system install, a hand-written Koin DSL module, and any `@Composable` without `@Preview` coverage |
+| `verifyWeftAgents` | A module without its hierarchical `AGENTS.md` landmark, or with a placeholder/misnamed one |
+| `verifyWeftTargets` | A declared platform target with no `weft.target-*` convention, source set, app entry point, or with a platform HTTP engine in `commonMain` |
+| `verifyWeftDependencies` | A direct dependency outside `harness/dependency-policy.json`, or an app/feature module importing `montage-kmp`, Compose Material/Material3, or MIUIX instead of the `Weft*` components |
+| `verifyWeftHealth` | A blank credential, a rejected one (401/403), or an unreachable endpoint — network, run on request only |
+
+`verifyWeftPlugins`, `verifyWeftAgents`, and `verifyWeftTargets` run inside `check`. Findings name the category and `file:line`; a detected secret value is never printed.
+
+## Quick start
 
 ```bash
+git clone https://github.com/run-spot/Weft.git
+cd Weft
+
 python3 scripts/weft.py profiles
-python3 scripts/weft.py plan --profile cmp-supabase --targets android,ios,desktop,wasm
-python3 scripts/weft.py scaffold --profile cmp-supabase --name sample-app --output /tmp/sample-app --design-system montage --targets android,ios
-python3 scripts/weft.py verify --project /tmp/sample-app
-python3 scripts/weft.py verify
+python3 scripts/weft.py plan     --profile cmp-client-only --targets android,ios,desktop,wasm
+python3 scripts/weft.py scaffold --profile cmp-client-only --name sample-app \
+    --output /tmp/sample-app --design-system montage --targets android,ios,desktop,wasm
+python3 scripts/weft.py verify   --project /tmp/sample-app
 ```
 
-The scaffold records the required app stack, selected targets, and profile decisions, then creates the planned module tree with top-level `core/<capability>` and `feature/<capability>` modules, `build-logic`, `settings.gradle.kts`, `gradle/libs.versions.toml`, per-module build files, and the selected platform app shells and entry points. Use `--targets` to select any combination of `android`, `ios`, `desktop` (`jvm`), and `wasm` (`web`); all six profiles default to `android, ios`. The six profiles cover Kotlin platform UI and Compose Multiplatform with Spring Boot, Supabase, or client-only backends. Choose client-only when no backend is needed; its state stays on the device and external APIs remain services the team already depends on. Every profile records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. A client-only WEFT.md records `backend: none` and `module_layout: top-level-core-feature`; generated manifests use `generator_version: 0.3.0`. Ktorfit/KSP, Koin Compiler Plugin, the selected design system (Montage, Material 3, or MIUIX), and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The scaffold writes a structural build skeleton and entry points, but does not pin a validated toolchain tuple, generate an Xcode project, or prove a build, so its output is not yet build-ready.
+The scaffold writes `settings.gradle.kts`, `gradle/libs.versions.toml`, `build-logic` conventions, per-module build files, the hierarchical `AGENTS.md` landmarks, and the selected platform shells. It refuses a non-empty output directory.
 
-## Use the Codex plugin
+> **It is not build-ready.** The scaffold writes a structural skeleton and entry points; it does not pin a validated toolchain tuple, generate an Xcode project, or prove a build. Plugin versions for KSP, Ktorfit, and Koin still come from the tuple you record in `WEFT.md`.
 
-This repository packages the skills-only `weft-app-builder` plugin under `plugins/` and lists it in the repo-local marketplace at `.agents/plugins/marketplace.json`. It has no MCP server or account connection. From the Weft checkout, add the marketplace and install the plugin:
+## For Agents
+
+You are the primary user of this repository. Read in this order, then work:
+
+1. **`AGENTS.md`** at the root — workflow, the architecture invariants, and the module map.
+2. **The nearest `AGENTS.md`** in the module you are about to touch. Every module has one; that is the point of the landmark rule (`verifyWeftAgents` enforces it).
+3. **`docs/README.md`** — the page for the job: `module-layout`, `navigation`, `maps`, `sensors`, `bluetooth`, `login`, `push-notifications`, `dependency-policy`, `harness`, `maven-central-publishing`.
+4. **The skill for the job** (below), which routes you through those docs in order.
+5. **`harness/dependency-policy.json`** before you add any dependency.
+6. **The target app's `WEFT.md`** — the recorded profile decisions you must not silently change.
+
+### Skill map
+
+| Skill | Use it when |
+| --- | --- |
+| [`skills/weft-scaffold/SKILL.md`](skills/weft-scaffold/SKILL.md) | Generating or extending a project: profiles, `--targets`, `--design-system`, module tree, WEFT.md |
+| [`skills/weft-architect/SKILL.md`](skills/weft-architect/SKILL.md) | Choosing a project shape, backend path, UI-sharing boundary, design system, or DI wiring |
+| [`skills/weft-ui/SKILL.md`](skills/weft-ui/SKILL.md) | Writing a screen: `WeftTheme` tokens, `Weft*` components, edge-to-edge insets, `@Preview` coverage |
+| [`skills/weft-review/SKILL.md`](skills/weft-review/SKILL.md) | Auditing a project against its profile: module boundaries, DI graph, navigation, Swift usage, dependencies |
+| [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
+
+The packaged Codex plugin [`plugins/weft-app-builder`](plugins/weft-app-builder) bundles all five skills and a required-stack reference.
+
+### Ready-to-use prompts
+
+Copy one into Claude Code, Codex, or Antigravity/Gemini from a Weft checkout. They are written to be self-contained: each names the files to read and the verification to run before reporting.
+
+**New app, four targets, Montage:**
+
+```text
+Read AGENTS.md, then skills/weft-scaffold/SKILL.md and skills/weft-architect/SKILL.md.
+Scaffold a new Weft app named drive-log with profile cmp-client-only, design system montage,
+and targets android,ios,desktop,wasm. Run python3 scripts/weft.py verify --project <path>.
+Then implement the build skeleton, start the app on all four targets, and report anything you
+could not resolve instead of calling it build-ready.
+```
+
+**Add a feature module with Navigation 3 and Koin Annotations:**
+
+```text
+Use skills/weft-architect and skills/weft-scaffold. Add a feature/settings module to this Weft app:
+a @Serializable NavKey route, a @Factory(binds = [WeftNavEntry::class]) WeftNavEntry, screens built
+from Weft* components, and no edits to the nav host beyond the @ComponentScan list. The presentation
+module must collect koin.getAll<WeftNavEntry>() and render WeftNavHost. Run ./gradlew check.
+```
+
+**Add a screen that follows the design system:**
+
+```text
+Use skills/weft-ui. Add a settings screen using WeftScaffold, WeftTopBar, WeftText, and WeftButton,
+reading colours, spacing, shapes, and typography from LocalWeftTheme only — no literal colours,
+no androidx.compose.material or montage imports. Handle insets with WeftScaffold's safeDrawing
+defaults. Give every composable a @Preview with deterministic state. Run ./gradlew verifyWeftDependencies
+verifyWeftPlugins.
+```
+
+**Add a map screen with camera and markers:**
+
+```text
+Use skills/weft-ui and docs/architecture/maps.md. Add a screen with WeftMap and
+rememberWeftMapState(CameraPosition(LatLng(...), zoom = 15f)), one Marker, a Polyline, and a
+follow-location effect that calls mapState.animateCamera on each GPS update from weft-gps. Keep the
+content provider-neutral — no KakaoMap or NaverMap types in the screen. Add a @Preview with a fixed
+camera and sample markers.
+```
+
+**Review this project against the harness:**
+
+```text
+Use skills/weft-review. Run python3 scripts/weft.py verify --project <path> and ./gradlew check, read
+AGENTS.md and the module AGENTS.md files, then list every blocking violation with file:line, ordered
+by severity. Do not fix anything yet; report first.
+```
+
+**Bridge an Apple-only SDK:**
+
+```text
+Use skills/weft-apple-bridge and docs/architecture/apple-interop.md. We need <SDK> in the shared
+module. Name the integration direction (SwiftPM import, framework export, or façade), state the
+KGP/Xcode tuple it needs, and record a policy blocker instead of adding a dependency the policy does
+not allow.
+```
+
+**Check a repository against Weft harness rules before contributing:**
+
+```text
+Read AGENTS.md and run ./scripts/verify.sh and ./gradlew verify. Report each failure with the task
+name, the file, and the rule it broke. If you changed a contract, update profiles, scaffold behavior,
+docs, skills, and module milestones together, as AGENTS.md requires.
+```
+
+### Harness commands
 
 ```bash
-codex plugin marketplace add .
-codex plugin list --marketplace weft-local
-codex plugin add weft-app-builder@weft-local
+python3 scripts/weft.py profiles                                  # list the six profiles
+python3 scripts/weft.py plan --profile <id> [--targets ...]        # print the resolved plan
+python3 scripts/weft.py scaffold --profile <id> --name <kebab> \
+    --output <path> --design-system <montage|material3|miuix> [--targets ...]
+python3 scripts/weft.py verify --project <path>                    # verify a generated project
+python3 scripts/weft.py verify                                     # verify this repository
+./gradlew verify                                                   # every library, plugin, and BOM check
+./gradlew verifyWeftPlugins verifyWeftAgents verifyWeftTargets      # in an app; also part of `check`
+./gradlew verifyWeftDependencies                                   # whitelist, on by default in Weft apps
+./gradlew verifyWeftHealth                                         # network probes, run on request
+./scripts/verify.sh                                                # profiles, docs, skills, links, modules
 ```
 
-Then invoke `$weft-app-builder` to plan, scaffold, implement, or review an app. Start a new Codex conversation after installation so the packaged skill is available there. The plugin package is at [`plugins/weft-app-builder`](plugins/weft-app-builder).
+`--targets` accepts any combination of `android`, `ios`, `desktop` (`jvm`), and `wasm` (`web`); the default is `android,ios`. `--design-system` defaults to `montage` when unspecified.
 
-## Build the bridge libraries
+### Rules you must not break
 
-The Gradle workspace publishes Kotlin Multiplatform libraries for the plugin core, map, login, push notifications, Bluetooth, and live activity, plus the verification Gradle plugin and a Java Platform BOM for the libraries. Initial artifact coordinates are:
+- Exactly one design system per app, declared as one `:weft-designsystem:*` leaf and installed once. Screens use `Weft*` components and `WeftTheme` tokens from `:weft-core`, never the underlying library.
+- Navigation is Navigation 3 through `:weft-navigation` only. No Compose Navigation, Voyager, or Decompose, and no app-owned back stack.
+- The runtime is built from contributions (`Weft(List<WeftContribution>)` or `@Single fun weft(contributions: List<WeftContribution>)`), not by enumerating `install(...)` in app code. A deliberate exception needs a marker comment with a reason: `WEFT_ALLOW_MANUAL_KOIN_DSL`, `WEFT_ALLOW_MANUAL_WEFT_INSTALL`, `WEFT_ALLOW_SHARED_BINDING`, `WEFT_ALLOW_DETACHED_CONTRIBUTION`.
+- Every concrete `@Composable` needs `@Preview @Composable` coverage with deterministic, network-free state. A non-previewable adapter takes function-level `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` directly above it.
+- Kotlin owns app startup, screens, and logic. Swift is a thin Xcode bootstrap, widgets/extensions, or an Objective-C-visible SDK façade.
+- `commonMain` never exposes Android framework or Apple SDK types.
+- Credentials live in Gradle properties or GitHub Actions secrets, never in tracked files.
 
-~~~text
-run.thespot.weft:weft-core:0.1.0-SNAPSHOT
-run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT
-run.thespot.weft:weft-login:0.1.0-SNAPSHOT
-run.thespot.weft:weft-push:0.1.0-SNAPSHOT
-run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT
-run.thespot.weft:weft-navigation:0.1.0-SNAPSHOT
-run.thespot.weft:weft-live:0.1.0-SNAPSHOT
-run.thespot.weft:weft-bom:0.1.0-SNAPSHOT
-run.thespot.weft:weft-gradle-plugin:0.1.0-SNAPSHOT
-run.thespot.weft.verify:run.thespot.weft.verify.gradle.plugin:0.1.0-SNAPSHOT
-~~~
+Full rules and their rationale: [`AGENTS.md`](AGENTS.md), [`docs/architecture/dependency-policy.md`](docs/architecture/dependency-policy.md), [`docs/harness.md`](docs/harness.md).
 
-The checked-in `weftLiveReleaseEnabled=true` gate includes `weft-live` in the coordinated release
-and BOM. Its local SwiftPM source is not yet a versioned remote `WeftLiveKit` package, and external
-app/widget consumer validation remains open.
+## Targets
 
-Each capability module owns a `WeftContribution`. In a multi-module app, Koin collects those contributions and one app module creates the runtime:
+Weft apps ship to any combination of four platforms. The scaffold generates the matching shell and entry point, and `verifyWeftTargets` keeps them honest.
 
-~~~kotlin
+| Target | `--targets` id | Shell | Entry point | HTTP engine |
+| --- | --- | --- | --- | --- |
+| Android | `android` | `androidApp/` | `MainActivity.kt` with `setContent` | `ktor-client-okhttp` |
+| iOS | `ios` | `iosApp/` | `iOSApp.swift` + `ContentView.swift` (`ComposeUIViewController`) | `ktor-client-darwin` |
+| Desktop (JVM) | `desktop` (`jvm`) | `desktopApp/` | Compose for Desktop `application { mainClass }` + `fun main(` | `ktor-client-cio` |
+| Web (Wasm) | `wasm` (`web`) | `webApp/` | `Main.kt` with `ComposeViewport` + `index.html` | `ktor-client-js` |
+
+A Web target deliberately keeps `wasmJs()` without a browser test environment: enabling one injects project repositories and fails `FAIL_ON_PROJECT_REPOS`.
+
+## Modules
+
+The repository hosts the app harness plus independent KMP bridge libraries. A capability module owns a `WeftContribution`; the app aggregates them.
+
+| Module | Published as | Provides | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- | --- | --- |
+| `:weft-core` | `weft-core` | Plugin contract (`Weft`, `WeftConfig`, `WeftPlugin`, `WeftContribution`), design-system contract (`WeftDesignSystem`, `WeftTheme` tokens, `Weft*` components), `LocalWeft`/`WeftApp`, provider-neutral map model | ✓ | ✓ | ✓ | ✓ |
+| `:weft-navigation` | `weft-navigation` | Navigation 3 host (`WeftNavHost`), `WeftNavEntry`/`WeftNavRoute`, `WeftNavController`, saved-state config, `WeftNavTransitions` | ✓ | ✓ | ✓ | ✓ |
+| `:weft-designsystem:montage` | `weft-designsystem-montage` | Montage KMP leaf — the default design system | ✓ | ✓ | ✓ | ✓ |
+| `:weft-designsystem:material3` | `weft-designsystem-material3` | Compose Material 3 leaf | ✓ | ✓ | ✓ | ✓ |
+| `:weft-designsystem:miuix` | `weft-designsystem-miuix` | MIUIX leaf | ✓ | ✓ | ✓ | ✓ |
+| `:weft-map:kakaomap` | `weft-kakaomap` | Kakao Maps surface, camera commands, markers, polyline/polygon/circle, map callbacks | ✓ | ✓ | stub | stub |
+| `:weft-map:navermap` | `weft-navermap` | Naver Maps surface with the same provider-neutral overlay contract | ✓ | ✓ | stub | stub |
+| `:weft-sensor:gps` | `weft-gps` | `GpsPlugin` location streams with distance filtering | ✓ | ✓ | — | ✓ |
+| `:weft-login` | `weft-login` | Supabase Auth (PKCE) and per-platform token storage | ✓ | ✓ | ✓ | ✓ |
+| `:weft-push` | `weft-push` | Firebase registration (FID), message processor, notification presentation | ✓ | ✓ | stub | stub |
+| `:weft-bluetooth` | `weft-bluetooth` | BLE central scanning and GATT communication | ✓ | ✓ | — | ✓ |
+| `:weft-live` | `weft-live` | Live activities: Android Live Update notifications, Apple ActivityKit | ✓ | ✓ | — | — |
+| `:weft-gradle-plugin` | `weft-gradle-plugin` | `run.thespot.weft.verify` — the five `verifyWeft*` tasks | JVM build plugin | | | |
+| `:weft-bom` | `weft-bom` | Version constraints for the libraries above | metadata only | | | |
+
+`✓` means the capability has a working runtime; `stub` means the target compiles and keeps one shared composition root, but the capability reports itself unsupported; `—` means the target is not published for that module. Map providers fall back to an unsupported placeholder surface on Desktop and Web because neither has a Kakao or Naver maps SDK. GPS uses the W3C Geolocation API and Bluetooth uses Web Bluetooth (Chromium, secure context) on Web. Login stores tokens in Android Restore Credentials / iOS Keychain on mobile, owner-only files on Desktop, and `localStorage` on Web.
+
+Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19. Naver uses Android `com.naver.maps:map-sdk:3.24.1` and iOS `NMapsMap` 3.24.1. Both providers declare `type = MapPlugin::class`, so `weft.get<MapPlugin>()` returns whichever was installed and a second install fails with `DuplicateWeftPluginException`.
+
+### The runtime in one screen
+
+```kotlin
 @Module
 @Configuration
 class AppWeftModule {
@@ -88,221 +216,98 @@ class AppWeftModule {
     fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
 }
 
-@KoinApplication
-class AppKoinApplication
-
-startKoin<AppKoinApplication> {
-    properties(
-        mapOf(
-            "weft.kakaoMap.nativeAppKey" to kakaoNativeAppKey,
-            "weft.login.supabaseUrl" to supabaseUrl,
-            "weft.login.publishableKey" to supabasePublishableKey,
-            "weft.login.redirectUri" to loginRedirectUri,
-        ),
-    )
-}
-val weft = KoinPlatform.getKoin().get<Weft>()
-~~~
-
-The Koin Compiler Plugin discovers configured modules on the application classpath. Kakao Maps and Supabase login contribute their own installs and read public configuration from Koin properties. Firebase push contributes its default message policy; an app can provide a `PushMessageProcessor` definition to customize it. `weft-live` also contributes its plugin when included, and requires the app to provide a platform-specific `LiveActivityPlatform`. A consumer that does not use Koin can continue using the direct `Weft` DSL:
-
-~~~kotlin
-val weft = Weft {
-    install(KakaoMap) {
-        nativeAppKey = kakaoNativeAppKey
-    }
-}
-val mapPlugin = weft.get<MapPlugin>()
-~~~
-
-Every map provider declares `type = MapPlugin::class`, so `weft.get<MapPlugin>()` returns whichever implementation was installed. Installing a second plugin for the same plugin type fails with `DuplicateWeftPluginException` instead of silently replacing the first.
-
-Composables read the runtime from the composition instead of receiving it as a parameter. `WeftApp` provides it once at the root, so screens depend only on the capability they use:
-
-~~~kotlin
 setContent {
     WeftApp(weft) {
-        val map = LocalWeft.current.get<MapPlugin>()
-        MapScreen(map)
+        val theme = LocalWeftTheme.current          // colours, spacing, shapes, typography
+        val mapState = rememberWeftMapState(CameraPosition(LatLng(37.5665, 126.9780), zoom = 15f))
+        WeftMap(state = mapState) {
+            Marker(MapMarker(id = "city-hall", position = LatLng(37.5665, 126.9780)))
+            Polyline(id = "route", points = listOf(LatLng(37.5665, 126.9780), LatLng(37.5700, 126.9820)))
+        }
     }
 }
-~~~
-
-Reading `LocalWeft` outside `WeftApp` fails during composition with a message that names the wrapper, and a preview or UI test provides a fake runtime the same way.
-
-`WeftMap` delegates to the installed provider through `MapPlugin.renderer`, a composable function value. Its child content is provider-neutral and keyed by element ID; markers and the basic polyline, polygon, and circle overlays share the same Compose node tree. The function value keeps the provider dispatch compatible with Kotlin/Native. See the [provider-neutral overlay contract](docs/superpowers/specs/2026-11-26-weft-map-overlays-design.md).
-
-~~~kotlin
-WeftApp(weft) {
-    val mapState = rememberWeftMapState(CameraPosition(LatLng(37.5665, 126.9780)))
-    WeftMap(state = mapState) {
-        Marker(MapMarker(id = "seoul-city-hall", position = LatLng(37.5665, 126.9780)))
-        Polyline(id = "route", points = listOf(LatLng(37.5665, 126.9780), LatLng(37.5700, 126.9820)))
-        Polygon(
-            id = "service-area",
-            points = listOf(LatLng(37.5660, 126.9770), LatLng(37.5670, 126.9770), LatLng(37.5665, 126.9790)),
-        )
-        Circle(id = "pickup-radius", center = LatLng(37.5665, 126.9780), radiusMeters = 250.0)
-    }
-}
-~~~
-
-`WeftMapState` stores the latest camera snapshot and provides `moveCamera`, `animateCamera`,
-`fitBounds`, `zoomTo`, `zoomBy`, `zoomIn`, and `zoomOut`. Markers accept an optional PNG/JPEG
-`MapMarkerIcon`, normalized anchor, rotation, orientation, z-index, visibility, selection, label, and
-badge text. `WeftMap` reports readiness, camera movement, map taps, long presses, and marker taps
-through callbacks; camera snapshots include visible bounds when the provider can calculate them.
-
-An app can follow a location stream without putting location policy in the map provider:
-
-~~~kotlin
-val mapState = rememberWeftMapState(initialCamera)
-LaunchedEffect(locationFlow) {
-    locationFlow.collect { location ->
-        mapState.animateCamera(
-            mapState.cameraPosition.copy(target = location, zoom = 16f),
-        )
-    }
-}
-WeftMap(
-    state = mapState,
-    onCameraChanged = { snapshot ->
-        // Use snapshot.isMoving and snapshot.source to update app-owned follow controls.
-    },
-)
-~~~
-
-Kakao Maps implements these camera commands and pointer events on Android and iOS. The provider
-remains a regular `MapPlugin`, so an app can install another provider that implements the same
-renderer contract. The new camera commands, callbacks, and marker styling fields currently have
-Kakao support; Naver retains its existing camera and marker behavior.
-
-## Verify plugin wiring
-
-`:weft-gradle-plugin` keeps an app honest about what it installed. Add it to the app module:
-
-~~~kotlin
-plugins {
-    id("run.thespot.weft.verify")
-}
-~~~
-
-`verifyWeftPlugins` is offline and part of `check`: it fails when a required `.get<T>()` has no installed plugin (naming the type and every `file:line`), when an `install(...)` block configures a credential as an empty or placeholder string, or when client code contains a credential that must not ship — a Supabase `service_role` JWT, a provider secret token (`sk-`, `ghp_`, `AKIA...`, `xox[baprs]-`, a private key block), or a privileged property such as `serviceRoleKey` in an install block or Koin property. A finding reports only the category and `file:line`; the token never appears in the build output. Since the verifier does not inspect compiled contributions from dependencies, list their capability types in the verifier's `installedTypes` metadata:
-
-~~~kotlin
-weft {
-    installedTypes.add("MapPlugin")
-}
-~~~
-
-This declaration is only for static analysis; runtime installation still comes from Koin. `verifyWeftHealth` runs the health checks instead, and fails when a credential is blank, rejected (401/403), or the endpoint is unreachable.
-
-`verifyWeftPlugins` also enforces Compose preview coverage offline. Every concrete `@Composable` needs a `@Preview @Composable` function that calls it (a `*Preview` wrapper with deterministic sample data for parameterized screens), or the build fails with the composable name and `file:line`. The scanner recognizes the canonical `androidx.compose.runtime.Composable` and `androidx.compose.ui.tooling.preview.Preview` (or `org.jetbrains.compose.ui.tooling.preview.Preview`) identities, their direct imports and import aliases, and source `typealias` chains that resolve to them; an external typealias cannot be resolved, so write the canonical import. Coverage requires a unique unqualified call resolved by same-package visibility or a direct explicit import — qualified calls and wildcard-only cross-package calls do not count. A composable that cannot render in a preview takes `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` on that function only, with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` on the line directly above it; a blank line or another comment invalidates it, and file-level suppression never applies. The successful run reports how many composables and previews were analyzed. The scanner verifies coverage structure only; deterministic fake data and network-free preview code remain authoring/review requirements.
-
-`verifyWeftDependencies` enforces the direct-dependency allowlist. Weft app convention plugins enable it by default; generic consumers can also enable it directly:
-
-~~~kotlin
-weft {
-    enforceDependencyWhitelist = true
-    allowedDependencyGroups.add("com.example")  // or the whole family with "com.example.*"
-}
-~~~
-
-Capability libraries own their probes, because each provider knows its own endpoint. A plugin reports them through `WeftPlugin.healthCheck`, and a build can add one more:
-
-~~~kotlin
-weft {
-    healthCheck("supabase-auth") {
-        url = "https://project.supabase.co/auth/v1/health"
-        header("apikey", providers.environmentVariable("SUPABASE_ANON_KEY").get())
-    }
-}
-~~~
-
-~~~bash
-./gradlew verifyWeftPlugins       # offline, also runs with `check`; blocks secrets too
-./gradlew verifyWeftDependencies  # offline; joins `check` when the whitelist is enforced
-./gradlew verifyWeftHealth        # network; run before a release or when credentials change
-~~~
-
-Consumers can import the BOM to use the coordinated version without repeating it:
-
-~~~kotlin
-dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:1.0.0"))
-    implementation("run.thespot.weft:weft-kakaomap")
-    implementation("run.thespot.weft:weft-gps")
-}
-~~~
-
-Configure the repository for the selected provider alongside Google and Maven Central. Kakao uses its release repository (shown below); Naver uses the official Naver Maven repository and `weft-navermap` leaf:
-
-~~~kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven("https://repository.map.naver.com/archive/maven")
-    }
-}
-
-dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:1.0.0"))
-    implementation("run.thespot.weft:weft-navermap")
-}
-~~~
-
-~~~kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven("https://devrepo.kakao.com/nexus/repository/kakaomap-releases/")
-    }
-}
-~~~
-
-The original artifact set has a 0.1.1 release. Further capability work should clear the CI and
-separate consumer gates listed in the module docs. The live-activity artifact ships in the current
-coordinated release and BOM; its remote SwiftPM and external app/widget consumer path remain open.
-See the module instructions and [toolchain policy](docs/architecture/toolchain-policy.md).
-
-## Run the local demo app
-
-[The demo](demo/README.md) is a local Gradle composite consumer for the Weft modules. It runs as an
-Android app and a project-free Kotlin/Native iOS simulator app, with no Swift app source. Both
-exercise the local Weft dependencies and Kakao SwiftPM import. The login and push pages report their
-current M0 status because those modules do not expose runtime APIs yet.
-
-~~~bash
-./gradlew projects
-./gradlew verify
-./gradlew :weft-core:publishToMavenLocal
-./gradlew :weft-map:kakaomap:publishToMavenLocal
-./gradlew :weft-bom:publishToMavenLocal
-~~~
-
-See [Maven Central publishing](docs/architecture/maven-central-publishing.md) for the local consumer fixture, credentials, signing, and the release workflow. The iOS provider currently imports the Kakao SDK through Kotlin's SwiftPM integration; publishing a native SwiftPM XCFramework for direct Swift consumers is a separate distribution path.
-
-## Skills
-
-The repository contains five installable Codex skills under `skills/`:
-
-- `weft-architect` chooses a project shape and records architecture decisions.
-- `weft-ui` writes screen UI with the `WeftTheme` tokens and `Weft*` components, including edge-to-edge safe-area handling through `WeftScaffold`.
-- `weft-scaffold` generates a project layout from a Weft profile.
-- `weft-apple-bridge` designs Kotlin-to-Apple SDK boundaries and distribution.
-- `weft-review` checks a project against its recorded profile and Weft guidance.
-
-To try a skill in Codex, link it into `~/.codex/skills/` and keep the Weft checkout available in the workspace. For example:
-
-```bash
-mkdir -p ~/.codex/skills
-ln -s /absolute/path/to/Weft/skills/weft-architect ~/.codex/skills/weft-architect
 ```
 
-A symlink keeps the skill and its repository guidance discoverable.
+Composables read the runtime from `LocalWeft.current` rather than taking a `Weft` parameter. Reading it outside `WeftApp` fails during composition with a message naming the wrapper — the intended signal, and how a preview or UI test injects a fake runtime.
+
+## Published artifacts
+
+Latest published release: **0.2.0**. It covers `weft-core`, `weft-bom`, and the capability leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, `weft-bluetooth`) for Android and iOS. Navigation, the design-system leaves, live activity, the Gradle plugin, and Desktop/Web publications are in the coordinated release set and ship with the next tag.
+
+```kotlin
+dependencies {
+    implementation(platform("run.thespot.weft:weft-bom:0.2.0"))
+    implementation("run.thespot.weft:weft-core")
+    implementation("run.thespot.weft:weft-kakaomap")
+}
+```
+
+Configure the repository for the provider you use alongside Google and Maven Central:
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://devrepo.kakao.com/nexus/repository/kakaomap-releases/") // Kakao
+        maven("https://repository.map.naver.com/archive/maven")                // Naver
+    }
+}
+```
+
+Releases are tag-driven: pushing a `MAJOR.MINOR.PATCH` tag runs `.github/workflows/publish.yml`, which publishes every library, the Gradle plugin, and the BOM through one auto-released Central Portal deployment. Published coordinates are immutable. See [Maven Central publishing](docs/architecture/maven-central-publishing.md).
+
+## Codex plugin
+
+The repository packages a skills-only `weft-app-builder` plugin under [`plugins/weft-app-builder`](plugins/weft-app-builder) and lists it in the repo-local marketplace at `.agents/plugins/marketplace.json`. It has no MCP server and no account connection.
+
+```bash
+codex plugin marketplace add .
+codex plugin add weft-app-builder@weft-local
+```
+
+Then invoke `$weft-app-builder` to plan, scaffold, implement, or review an app. Start a new Codex conversation after installation so the packaged skills are available. Outside Codex, link a skill directory into your agent's skill folder:
+
+```bash
+ln -s /absolute/path/to/Weft/skills/weft-scaffold ~/.codex/skills/weft-scaffold
+```
+
+## Repository map
+
+```text
+AGENTS.md              workflow, invariants, module map — read first
+docs/                  architecture decisions; the source of truth
+skills/                five agent skills (scaffold, architect, ui, review, apple-bridge)
+plugins/               Codex plugin package that bundles those skills
+harness/               profiles, dependency-policy.json, fixtures
+scripts/weft.py        profiles / plan / scaffold / verify CLI
+scripts/verify.sh      repo verification: profiles, docs, skills, links, module landmarks
+build-logic/           weft.* Gradle conventions (KMP, Desktop+Wasm, Compose, Koin, publishing)
+weft-core, weft-navigation, weft-designsystem/*, weft-map/*, weft-sensor/*, weft-login,
+weft-push, weft-bluetooth, weft-live, weft-gradle-plugin, weft-bom
+demo/                  local Gradle composite consumer for the modules
+```
+
+## Documentation
+
+- [Direction and delivery plan](docs/direction.md)
+- [Choosing a project shape](docs/architecture/project-shapes.md)
+- [Module layout](docs/architecture/module-layout.md)
+- [Navigation 3 and transition policy](docs/architecture/navigation.md)
+- [Map APIs and provider support](docs/architecture/maps.md)
+- [Sensor capabilities](docs/architecture/sensors.md)
+- [Bluetooth capability](docs/architecture/bluetooth.md)
+- [Supabase login](docs/architecture/login.md)
+- [Push notifications](docs/architecture/push-notifications.md)
+- [Apple interop and distribution](docs/architecture/apple-interop.md)
+- [Bridge library contract](docs/architecture/bridge-library.md)
+- [Maven Central publishing](docs/architecture/maven-central-publishing.md)
+- [Backend choices and PKCE](docs/architecture/backend.md)
+- [Application dependency policy](docs/architecture/dependency-policy.md)
+- [Toolchain policy](docs/architecture/toolchain-policy.md)
+- [Harness design and profiles](docs/harness.md)
+- [Open questions](docs/open-questions.md)
 
 ## Contributing
 
-Run `./scripts/verify.sh` before proposing changes. Read [AGENTS.md](AGENTS.md) for the repository workflow. Weft is licensed under the [Apache License 2.0](LICENSE).
+Run `./scripts/verify.sh` and `./gradlew verify` before proposing changes, and read [AGENTS.md](AGENTS.md) for the repository workflow. Write tracked content in English — documentation, skills, CLI output, and release notes. Weft is licensed under the [Apache License 2.0](LICENSE).
