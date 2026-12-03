@@ -57,7 +57,7 @@ Three pieces of the contract reach beyond installation:
 
 ## Milestones
 
-- **M0 — Build and publication skeleton:** active. KMP Android and iOS targets, shared conventions, Apache-2.0 POM metadata, and Central staging are configured.
+- **M0 — Build and publication skeleton:** active. KMP Android and iOS targets use the shared convention; Phase 1 adds JVM 17 and `wasmJs` through the opt-in desktop convention. Apache-2.0 POM metadata and Central staging are configured.
 - **M1 — Plugin installation core:** active. `WeftPlugin.type` (`KClass`), `WeftPlugin`, `WeftConfig`, `WeftContribution`, `Weft`, the `Weft { }` and `Weft(contributions)` factories, `Weft.get<T>()` / `Weft.getOrNull<T>()`, and duplicate/missing plugin errors are implemented in `commonMain`. Any capability plugin, including several implementations of one capability family, installs through this contract.
 - **M1.5 — Compose entry point and health contract:** active. `LocalWeft` (`staticCompositionLocalOf`) and `WeftApp(weft) { ... }` provide the runtime to a composition and fail loudly when it is missing; `WeftHealthCheck` / `WeftPlugin.healthCheck` / `Weft.healthChecks()` describe the credential probes a capability reports. `commonTest` drives a headless composition, so the checks need no UI toolkit.
 - **M2 — Consumer validation:** install a real capability plugin set (for example a map provider plus login) from a separate Gradle consumer, confirm the runtime resolves each capability, and review API stability and binary compatibility before a release candidate.

@@ -30,6 +30,10 @@
 
 - `./gradlew :weft-navigation:check`
 - `./gradlew :weft-navigation:compileKotlinIosArm64`
+- `./gradlew :weft-navigation:compileKotlinJvm`
+- `./gradlew :weft-navigation:compileKotlinWasmJs`
 - `./gradlew :weft-navigation:checkPomFileForKotlinMultiplatformPublication`
 - `./gradlew :weft-navigation:checkPomFileForAndroidPublication`
+- `./gradlew :weft-navigation:checkPomFileForJvmPublication`
+- `./gradlew :weft-navigation:checkPomFileForWasmJsPublication`
 - `./gradlew verify` checks the navigation artifact in the coordinated BOM.

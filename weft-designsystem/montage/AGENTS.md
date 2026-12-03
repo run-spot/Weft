@@ -7,7 +7,7 @@ capability. It publishes as `run.thespot.weft:weft-designsystem-montage` and is 
 `:weft-bom`. It maps Montage's `WantedColorScheme`, `WantedTypography`, and shape tokens onto Weft's
 semantic tokens (`WeftColors`, `WeftTypography`, `WeftSpacing`, `WeftShapes`) and draws the shared
 components with Montage's buttons and text field plus Compose foundation for the primitives Montage
-0.0.12 does not publish. Montage types stay inside this module; the public contract is
+0.0.13 does not publish. Montage types stay inside this module; the public contract is
 `:weft-core`'s `WeftDesignSystem`.
 
 ## Entry points

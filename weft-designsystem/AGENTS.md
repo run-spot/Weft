@@ -15,7 +15,7 @@ or feature module may depend on that library directly.
 
 ## Layout
 
-- `montage/` adapts Montage KMP 0.0.12. Montage supplies tokens, buttons, and the text field; the
+- `montage/` adapts Montage KMP 0.0.13. Montage supplies tokens, buttons, and the text field; the
   few primitives it does not publish are drawn with Compose foundation inside the adapter.
 - `material3/` adapts Compose Multiplatform Material 3.
 - `miuix/` adapts the MIUIX Compose Multiplatform library (`top.yukonga.miuix.kmp:miuix-ui`).
