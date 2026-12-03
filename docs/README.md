@@ -26,4 +26,4 @@
 ## Harness
 
 - [Profiles, scaffold generator, and verification](harness.md)
-- [Codex app builder plugin](../plugins/weft-app-builder/skills/weft-app-builder/SKILL.md)
+- [App Builder plugin for Codex, Claude Code, and Gemini CLI](harness.md#app-builder-plugin)

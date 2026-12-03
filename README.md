@@ -68,7 +68,7 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-review/SKILL.md`](skills/weft-review/SKILL.md) | Auditing a project against its profile: module boundaries, DI graph, navigation, Swift usage, dependencies |
 | [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
 
-The packaged Codex plugin [`plugins/weft-app-builder`](plugins/weft-app-builder) bundles all five skills and a required-stack reference.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The five focused skills above remain available in the repository.
 
 ### Ready-to-use prompts
 
@@ -257,20 +257,19 @@ dependencyResolutionManagement {
 
 Releases are tag-driven: pushing a `MAJOR.MINOR.PATCH` tag runs `.github/workflows/publish.yml`, which publishes every library, the Gradle plugin, and the BOM through one auto-released Central Portal deployment. Published coordinates are immutable. See [Maven Central publishing](docs/architecture/maven-central-publishing.md).
 
-## Codex plugin
+## Install the Weft App Builder plugin
 
-The repository packages a skills-only `weft-app-builder` plugin under [`plugins/weft-app-builder`](plugins/weft-app-builder) and lists it in the repo-local marketplace at `.agents/plugins/marketplace.json`. It has no MCP server and no account connection.
+All three clients load the same `weft-app-builder` skill. The plugin adds no MCP server, hooks, or provider credentials. Run these commands from the root of a Weft checkout:
 
-```bash
-codex plugin marketplace add .
-codex plugin add weft-app-builder@weft-local
-```
+| Client | Install | Use in a new session |
+| --- | --- | --- |
+| Codex | `codex plugin marketplace add .`, then `codex plugin add weft-app-builder@weft-local` | Invoke `$weft-app-builder`. |
+| Claude Code | `claude plugin marketplace add ./`, then `claude plugin install weft-app-builder@weft-local` | Run `/weft-app-builder:weft-app-builder`. |
+| Gemini CLI | `gemini extensions install ./plugins/weft-app-builder` | Check `/skills list`, then ask Gemini to use the `weft-app-builder` skill. |
 
-Then invoke `$weft-app-builder` to plan, scaffold, implement, or review an app. Start a new Codex conversation after installation so the packaged skills are available. Outside Codex, link a skill directory into your agent's skill folder:
+The plugin includes the skill and its reference, not the scaffold CLI or the full architecture docs. Keep the checkout available for `scripts/weft.py` and the latest docs when planning or scaffolding another project. Gemini CLI copies local extensions on install; reinstall from the updated checkout to pick up changes.
 
-```bash
-ln -s /absolute/path/to/Weft/skills/weft-scaffold ~/.codex/skills/weft-scaffold
-```
+See the [harness documentation](docs/harness.md#app-builder-plugin) for packaging details.
 
 ## Repository map
 
@@ -278,7 +277,7 @@ ln -s /absolute/path/to/Weft/skills/weft-scaffold ~/.codex/skills/weft-scaffold
 AGENTS.md              workflow, invariants, module map — read first
 docs/                  architecture decisions; the source of truth
 skills/                five agent skills (scaffold, architect, ui, review, apple-bridge)
-plugins/               Codex plugin package that bundles those skills
+plugins/               shared App Builder package for Codex, Claude Code, and Gemini CLI
 harness/               profiles, dependency-policy.json, fixtures
 scripts/weft.py        profiles / plan / scaffold / verify CLI
 scripts/verify.sh      repo verification: profiles, docs, skills, links, module landmarks

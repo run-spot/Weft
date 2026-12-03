@@ -1,0 +1,13 @@
+{
+  "name": "weft-local",
+  "description": "Agents and skills for building Kotlin Multiplatform apps with Weft.",
+  "owner": {
+    "name": "Weft"
+  },
+  "plugins": [
+    {
+      "name": "weft-app-builder",
+      "source": "./plugins/weft-app-builder"
+    }
+  ]
+}

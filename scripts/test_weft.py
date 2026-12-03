@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from copy import deepcopy
+import json
 import unittest
 from unittest.mock import patch
 
@@ -470,6 +471,35 @@ class ModuleLandmarkTests(unittest.TestCase):
 class CodexPluginTests(unittest.TestCase):
     def test_portable_plugin_and_local_marketplace_are_consistent(self) -> None:
         self.assertEqual(weft.verify_codex_plugin(), [])
+
+
+class CrossClientPluginTests(unittest.TestCase):
+    def test_native_manifests_use_the_same_package(self) -> None:
+        self.assertEqual(weft.verify_cross_client_plugin(), [])
+
+    def test_native_manifest_drift_and_missing_files_are_rejected(self) -> None:
+        with TemporaryDirectory(dir=weft.ROOT) as directory:
+            manifest = Path(directory) / "gemini-extension.json"
+            with patch.object(weft, "GEMINI_EXTENSION_MANIFEST_PATH", manifest):
+                self.assertTrue(any("cannot read plugin metadata" in error
+                                    for error in weft.verify_cross_client_plugin()))
+                data = json.loads(weft.CODEX_PLUGIN_MANIFEST_PATH.read_text())
+                data["version"] = "999.0.0"
+                data["skills"] = "../skills"
+                manifest.write_text(json.dumps(data))
+                errors = weft.verify_cross_client_plugin()
+                self.assertTrue(any("version must match" in error for error in errors), errors)
+                self.assertTrue(any("shared default skills" in error for error in errors), errors)
+
+    def test_claude_marketplace_rejects_a_different_package(self) -> None:
+        marketplace = json.loads(weft.CLAUDE_MARKETPLACE_PATH.read_text())
+        marketplace["plugins"][0]["source"] = "./plugins/other-package"
+        with TemporaryDirectory(dir=weft.ROOT) as directory:
+            manifest = Path(directory) / "marketplace.json"
+            manifest.write_text(json.dumps(marketplace))
+            with patch.object(weft, "CLAUDE_MARKETPLACE_PATH", manifest):
+                self.assertIn("Claude Code marketplace source must point to the shared plugin package",
+                              weft.verify_cross_client_plugin())
 
 
 class DependencyInjectionLayoutTests(unittest.TestCase):

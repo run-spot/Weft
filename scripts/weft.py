@@ -71,6 +71,9 @@ CODEX_PLUGIN_MANIFEST_PATH = CODEX_PLUGIN_ROOT / "plugin.json"
 CODEX_PLUGIN_COMPAT_MANIFEST_PATH = CODEX_PLUGIN_ROOT / ".codex-plugin" / "plugin.json"
 CODEX_PLUGIN_SKILL_PATH = CODEX_PLUGIN_ROOT / "skills" / "weft-app-builder" / "SKILL.md"
 CODEX_MARKETPLACE_PATH = ROOT / ".agents" / "plugins" / "marketplace.json"
+CLAUDE_PLUGIN_MANIFEST_PATH = CODEX_PLUGIN_ROOT / ".claude-plugin" / "plugin.json"
+CLAUDE_MARKETPLACE_PATH = ROOT / ".claude-plugin" / "marketplace.json"
+GEMINI_EXTENSION_MANIFEST_PATH = CODEX_PLUGIN_ROOT / "gemini-extension.json"
 GROOVY_DEPENDENCY_RE = re.compile(
     r"\b(?:api|implementation|compileOnly|runtimeOnly|[A-Za-z0-9_]*(?:Api|Implementation|CompileOnly|RuntimeOnly))\s+(['\"])([^'\"]+)\1"
 )
@@ -2242,6 +2245,63 @@ def verify_codex_plugin() -> list[str]:
     return errors
 
 
+def verify_cross_client_plugin() -> list[str]:
+    errors: list[str] = []
+    manifests: dict[Path, dict[str, Any]] = {}
+    for path in (
+        CODEX_PLUGIN_MANIFEST_PATH,
+        CLAUDE_PLUGIN_MANIFEST_PATH,
+        GEMINI_EXTENSION_MANIFEST_PATH,
+        CLAUDE_MARKETPLACE_PATH,
+    ):
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            errors.append(f"cannot read plugin metadata {path.relative_to(ROOT)}: {error}")
+            continue
+        if not isinstance(manifest, dict):
+            errors.append(f"plugin metadata must be an object: {path.relative_to(ROOT)}")
+            continue
+        manifests[path] = manifest
+
+    portable = manifests.get(CODEX_PLUGIN_MANIFEST_PATH)
+    for path in (CLAUDE_PLUGIN_MANIFEST_PATH, GEMINI_EXTENSION_MANIFEST_PATH):
+        native = manifests.get(path)
+        if portable is None or native is None:
+            continue
+        for field in ("name", "version", "description"):
+            if native.get(field) != portable.get(field):
+                errors.append(f"{path.relative_to(ROOT)}: {field} must match the portable manifest")
+        if "skills" in native:
+            errors.append(f"{path.relative_to(ROOT)} must use the shared default skills directory")
+
+    marketplace = manifests.get(CLAUDE_MARKETPLACE_PATH)
+    if marketplace is not None:
+        if marketplace.get("name") != "weft-local":
+            errors.append("Claude Code marketplace must be named weft-local")
+        owner = marketplace.get("owner")
+        if not isinstance(owner, dict) or not owner.get("name"):
+            errors.append("Claude Code marketplace must declare an owner name")
+        plugins = marketplace.get("plugins")
+        entries = [
+            plugin for plugin in plugins
+            if isinstance(plugin, dict) and plugin.get("name") == "weft-app-builder"
+        ] if isinstance(plugins, list) else []
+        if len(entries) != 1:
+            errors.append("Claude Code marketplace must contain exactly one weft-app-builder entry")
+        elif entries[0].get("source") != "./" + CODEX_PLUGIN_ROOT.relative_to(ROOT).as_posix():
+            errors.append("Claude Code marketplace source must point to the shared plugin package")
+
+    reference = CODEX_PLUGIN_SKILL_PATH.parent / "references" / "required-stack.md"
+    if not reference.is_file() or not reference.resolve().is_relative_to(CODEX_PLUGIN_ROOT.resolve()):
+        errors.append("the App Builder required-stack reference must be bundled in the shared package")
+    if CODEX_PLUGIN_SKILL_PATH.is_file() and not CODEX_PLUGIN_SKILL_PATH.resolve().is_relative_to(
+        CODEX_PLUGIN_ROOT.resolve()
+    ):
+        errors.append("the App Builder skill must be bundled in the shared package")
+    return errors
+
+
 def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     for path in REQUIRED_DOCS:
@@ -2264,6 +2324,7 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
             errors.append("requiredApplicationStack must define dependencies, plugins, and Gradle structure")
     errors.extend(verify_skills())
     errors.extend(verify_codex_plugin())
+    errors.extend(verify_cross_client_plugin())
     errors.extend(verify_relative_markdown_links())
     errors.extend(verify_repository_language())
     errors.extend(verify_top_level_module_layout())
