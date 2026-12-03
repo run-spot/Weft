@@ -98,11 +98,21 @@ public abstract class WeftExtension @Inject constructor(project: Project) {
         objects.setProperty(String::class.java).convention(emptyList())
 
     /**
-     * Requires Montage KMP when this module directly declares Compose UI-layer artifacts.
-     * Disable only for legitimate Montage-free libraries that expose Compose UI independently.
+     * Requires one Weft design system when this module directly declares Compose UI-layer artifacts.
+     * Disable only for a library that exposes Compose UI without app-level design tokens.
      */
-    public val requireMontageForComposeUi: Property<Boolean> =
+    public val requireDesignSystemForComposeUi: Property<Boolean> =
         objects.property(Boolean::class.java).convention(true)
+
+    /**
+     * Marks this module as a `:weft-designsystem:*` leaf.
+     *
+     * A leaf is the only place an underlying UI library (Montage, Compose Material, or MIUIX) may be
+     * declared or imported. The plugin sets this automatically for the `:weft-designsystem:` path; a
+     * copied build sets it explicitly.
+     */
+    public val designSystemModule: Property<Boolean> =
+        objects.property(Boolean::class.java).convention(false)
 
     /**
      * Whether this module must keep a hierarchical `AGENTS.md` landmark.

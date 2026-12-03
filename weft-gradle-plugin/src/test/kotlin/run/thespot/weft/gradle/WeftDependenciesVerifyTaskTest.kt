@@ -47,7 +47,7 @@ class WeftDependenciesVerifyTaskTest {
         listOf(
             "run.thespot.weft:weft-core:0.1.0-SNAPSHOT",
             "run.thespot.weft:weft-map:0.1.0-SNAPSHOT",
-            "run.thespot.montage:montage-kmp:0.0.12",
+            "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT",
             "de.jensklingenberg.ktorfit:ktorfit-lib-light:2.7.5",
             "org.jetbrains.kotlin:kotlin-stdlib:2.4.21",
             "org.jetbrains.compose.runtime:runtime:1.9.0",
@@ -76,26 +76,46 @@ class WeftDependenciesVerifyTaskTest {
     }
 
     @Test
-    fun directMaterial3IsRejectedWithMontageGuidance() {
+    fun directMaterial3IsRejectedWithDesignSystemGuidance() {
         val project = project()
         project.dependencies.add("implementation", "androidx.compose.material3:material3:1.3.0")
         val error = assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
-        assertTrue(error.message.orEmpty().contains("Montage KMP"), error.message.orEmpty())
+        assertTrue(error.message.orEmpty().contains("weft-designsystem"), error.message.orEmpty())
         assertTrue(error.message.orEmpty().contains("androidx.compose.material3:material3"), error.message.orEmpty())
     }
 
     @Test
-    fun directJetbrainsMaterialIsRejected() {
+    fun directMontageIsRejected() {
         val project = project()
-        project.dependencies.add("implementation", "org.jetbrains.compose.material:material:1.7.0")
+        project.dependencies.add("implementation", "run.thespot.montage:montage-kmp:0.0.12")
+        val error = assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
+        assertTrue(error.message.orEmpty().contains("run.thespot.montage:montage-kmp"), error.message.orEmpty())
+    }
+
+    @Test
+    fun directMiuixIsRejected() {
+        val project = project()
+        project.dependencies.add("implementation", "top.yukonga.miuix.kmp:miuix-ui:0.9.4")
         assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
     }
 
     @Test
-    fun montageAlonePasses() {
+    fun oneDesignSystemAlonePasses() {
         val project = project()
-        project.dependencies.add("implementation", "run.thespot.montage:montage-kmp:0.0.12")
+        project.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
         project.dependenciesVerification().verify()
+    }
+
+    @Test
+    fun twoDesignSystemsAreRejected() {
+        val project = project()
+        project.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
+        project.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-material3:0.1.0-SNAPSHOT")
+        val error = assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
+        val message = error.message.orEmpty()
+        assertTrue(message.contains("2 design systems"), message)
+        assertTrue(message.contains("weft-designsystem-material3"), message)
+        assertTrue(message.contains("exactly one"), message)
     }
 
     @Test
@@ -107,27 +127,36 @@ class WeftDependenciesVerifyTaskTest {
     }
 
     @Test
-    fun composeUiRequiresMontage() {
+    fun composeUiRequiresADesignSystem() {
         val project = project()
         project.dependencies.add("implementation", "org.jetbrains.compose.ui:ui:1.7.0")
         val error = assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
         assertTrue(error.message.orEmpty().contains("org.jetbrains.compose.ui:ui"), error.message.orEmpty())
-        assertTrue(error.message.orEmpty().contains("Montage"), error.message.orEmpty())
+        assertTrue(error.message.orEmpty().contains("design system"), error.message.orEmpty())
     }
 
     @Test
-    fun composeUiWithMontagePasses() {
+    fun composeUiWithOneDesignSystemPasses() {
         val project = project()
         project.dependencies.add("implementation", "org.jetbrains.compose.ui:ui:1.7.0")
-        project.dependencies.add("implementation", "run.thespot.montage:montage-kmp:0.0.12")
+        project.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
         project.dependenciesVerification().verify()
     }
 
     @Test
-    fun montageRequirementCanBeDisabledForLibraries() {
+    fun designSystemRequirementCanBeDisabledForLibraries() {
         val project = project()
-        project.extension().requireMontageForComposeUi.set(false)
+        project.extension().requireDesignSystemForComposeUi.set(false)
         project.dependencies.add("implementation", "org.jetbrains.compose.ui:ui:1.7.0")
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
+    fun aDesignSystemLeafMayDeclareItsUnderlyingLibrary() {
+        val project = project()
+        project.extension().designSystemModule.set(true)
+        project.dependencies.add("implementation", "androidx.compose.material3:material3:1.9.0")
+        project.dependencies.add("implementation", "top.yukonga.miuix.kmp:miuix-ui:0.9.4")
         project.dependenciesVerification().verify()
     }
 

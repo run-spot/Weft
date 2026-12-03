@@ -1062,6 +1062,57 @@ class WeftPluginAnalyzerTest {
         return WeftPluginAnalyzer(WeftAnalysisOptions()).analyze(sources)
     }
 
+    @Test
+    fun duplicateDesignSystemInstallsAreReportedWithLocations() {
+        val sources = listOf(
+            KotlinSourceFile(
+                "src/commonMain/kotlin/App.kt",
+                """
+                    val weft = Weft {
+                        install(MontageDesignSystem)
+                        install(Material3DesignSystem)
+                    }
+                """.trimIndent(),
+            ),
+        )
+        val analysis = WeftPluginAnalyzer(
+            WeftAnalysisOptions(
+                pluginTypes = mapOf(
+                    "MontageDesignSystem" to "WeftDesignSystem",
+                    "Material3DesignSystem" to "WeftDesignSystem",
+                ),
+            ),
+        ).analyze(sources)
+
+        assertFalse(analysis.isValid)
+        assertEquals(1, analysis.duplicateDesignSystemInstalls.size)
+        val report = WeftReport.offline(analysis)
+        assertTrue(report.contains("2 design systems"), report)
+        assertTrue(report.contains("install(Material3DesignSystem)"), report)
+        assertTrue(report.contains("src/commonMain/kotlin/App.kt:3"), report)
+    }
+
+    @Test
+    fun oneDesignSystemInstallIsValid() {
+        val sources = listOf(
+            KotlinSourceFile(
+                "src/commonMain/kotlin/App.kt",
+                """
+                    val weft = Weft {
+                        install(MontageDesignSystem)
+                    }
+                """.trimIndent(),
+            ),
+        )
+        val analysis = WeftPluginAnalyzer(
+            WeftAnalysisOptions(
+                pluginTypes = mapOf("MontageDesignSystem" to "WeftDesignSystem"),
+            ),
+        ).analyze(sources)
+
+        assertTrue(analysis.duplicateDesignSystemInstalls.isEmpty())
+    }
+
     @kotlin.test.Test
     fun manualWiringIsInvalidAndReportsFixGuidance() {
         val analysis = analyze(

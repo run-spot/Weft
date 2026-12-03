@@ -1,14 +1,10 @@
 package run.thespot.weft.demo
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -18,6 +14,8 @@ import org.koin.compose.KoinApplication
 import org.koin.compose.getKoin
 import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftApp
+import run.thespot.weft.core.designsystem.WeftScaffold
+import run.thespot.weft.designsystem.montage.MontageDesignSystem
 import run.thespot.weft.map.kakaomap.KakaoMap
 import run.thespot.weft.navigation.WeftNavController
 import run.thespot.weft.navigation.WeftNavEntry
@@ -37,6 +35,7 @@ public fun WeftDemoApp() {
         // native app key, which cannot be expressed as a fixed Koin property.
         val weft = remember(session.activeNativeAppKey) {
             Weft {
+                install(MontageDesignSystem)
                 if (session.activeNativeAppKey.isNotBlank()) {
                     install(KakaoMap) {
                         nativeAppKey = session.activeNativeAppKey
@@ -47,26 +46,27 @@ public fun WeftDemoApp() {
 
         key(weft) {
             WeftApp(weft) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Canvas)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                ) {
-                    Header()
-                    Spacer(Modifier.height(18.dp))
-                    DemoNavigationBar(
-                        currentRoute = controller.currentRoute,
-                        onSelect = { route -> controller.replaceAll(route) },
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    WeftNavHost(
-                        entries = entries,
-                        startRoute = OverviewRoute,
-                        controller = controller,
-                        modifier = Modifier.weight(1f),
-                    )
+                // WeftScaffold keeps the status bar, display cutout, gesture bar, and iOS safe
+                // area clear; the content applies the padding it receives.
+                WeftScaffold(topBar = { Header() }) { innerPadding ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                    ) {
+                        DemoNavigationBar(
+                            currentRoute = controller.currentRoute,
+                            onSelect = { route -> controller.replaceAll(route) },
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        WeftNavHost(
+                            entries = entries,
+                            startRoute = OverviewRoute,
+                            controller = controller,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

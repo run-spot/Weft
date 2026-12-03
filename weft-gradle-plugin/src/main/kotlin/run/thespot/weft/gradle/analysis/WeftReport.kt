@@ -72,6 +72,8 @@ internal object WeftReport {
 
         if (analysis.diIssues.isNotEmpty()) sections += diSection(analysis)
 
+        if (analysis.duplicateDesignSystemInstalls.isNotEmpty()) sections += designSystemSection(analysis)
+
         sections += installedSummary(analysis)
         return sections.joinToString("\n\n")
     }
@@ -174,6 +176,32 @@ internal object WeftReport {
                 "its own line: `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>` or " +
                 "`// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. The marker is a file-level opt-out and " +
                 "needs a written reason.",
+        )
+    }
+
+    /**
+     * Reports a second design-system installation with the `file:line` of each rejected site.
+     *
+     * Every design system installs under `WeftDesignSystem`, so the runtime would fail with
+     * `DuplicateWeftPluginException`; the offline scan names both installations so the choice is
+     * visible before the build runs.
+     */
+    private fun designSystemSection(analysis: WeftAnalysis): String = buildString {
+        val rejected = analysis.duplicateDesignSystemInstalls
+        appendLine(
+            "Weft design-system verification failed: ${rejected.size + 1} design systems are " +
+                "installed, but a runtime allows exactly one.",
+        )
+        appendLine()
+        appendLine("- The first installation is accepted; these are rejected:")
+        rejected.forEach { site ->
+            appendLine("  - `install(${site.symbol})` at ${site.location}")
+        }
+        appendLine()
+        append(
+            "Keep exactly one design system: `MontageDesignSystem` (default), " +
+                "`Material3DesignSystem`, or `MiuixDesignSystem`. Installing two also fails at " +
+                "runtime with `DuplicateWeftPluginException`.",
         )
     }
 

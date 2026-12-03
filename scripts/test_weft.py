@@ -71,6 +71,43 @@ class RequiredAppStackTests(unittest.TestCase):
                 for client_path in ("core/network", "feature/home", "build-logic"):
                     self.assertTrue((project / client_path).is_dir(), client_path)
 
+    def test_scaffold_defaults_to_montage_and_accepts_another_design_system(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            default_project = Path(directory) / "default-app"
+            weft.scaffold(profiles["cmp-client-only"], "default-app", default_project)
+            manifest = (default_project / "WEFT.md").read_text(encoding="utf-8")
+            self.assertIn("design_system: montage", manifest)
+            self.assertEqual(weft.verify_project(default_project, profiles), [])
+
+            miuix_project = Path(directory) / "miuix-app"
+            weft.scaffold(profiles["cmp-client-only"], "miuix-app", miuix_project, "miuix")
+            miuix_manifest = (miuix_project / "WEFT.md").read_text(encoding="utf-8")
+            self.assertIn("design_system: miuix", miuix_manifest)
+            self.assertIn("`:weft-designsystem:miuix`", miuix_manifest)
+            self.assertEqual(weft.verify_project(miuix_project, profiles), [])
+
+            with self.assertRaises(weft.WeftError):
+                weft.scaffold(
+                    profiles["cmp-client-only"],
+                    "other-app",
+                    Path(directory) / "other-app",
+                    "swiftui",
+                )
+
+    def test_project_without_a_design_system_is_rejected(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            manifest_path = project / "WEFT.md"
+            manifest = manifest_path.read_text(encoding="utf-8").replace(
+                "design_system: montage\n", "design_system: montage-kmp\n"
+            )
+            manifest_path.write_text(manifest, encoding="utf-8")
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(any("WEFT.md must record design_system" in e for e in errors), errors)
+
     def test_backend_none_rejects_server_modules(self) -> None:
         profile = deepcopy(weft.load_profiles()["cmp-client-only"])
         profile["modules"].extend(
@@ -218,29 +255,82 @@ class RequiredAppStackTests(unittest.TestCase):
     def test_androidx_material3_direct_dependency_is_forbidden(self) -> None:
         project, profile = self._project_with_dependency('"androidx.compose.material3:material3:1.3.0"')
         errors = weft.verify_project_dependencies(project, profile)
-        self.assertTrue(any("Compose Material dependency" in e and "montage-kmp" in e for e in errors), errors)
+        self.assertTrue(any("design-system dependency" in e and "weft-designsystem" in e for e in errors), errors)
 
     def test_jetbrains_material_direct_dependency_is_forbidden(self) -> None:
         project, profile = self._project_with_dependency('"org.jetbrains.compose.material:material:1.7.0"')
         errors = weft.verify_project_dependencies(project, profile)
-        self.assertTrue(any("Compose Material dependency" in e for e in errors), errors)
+        self.assertTrue(any("design-system dependency" in e for e in errors), errors)
+
+    def test_direct_montage_dependency_is_forbidden(self) -> None:
+        project, profile = self._project_with_dependency('"run.thespot.montage:montage-kmp:0.0.12"')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(any("run.thespot.montage:montage-kmp" in e for e in errors), errors)
+
+    def test_direct_miuix_dependency_is_forbidden(self) -> None:
+        project, profile = self._project_with_dependency('"top.yukonga.miuix.kmp:miuix-ui:0.9.4"')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(any("top.yukonga.miuix.kmp:miuix-ui" in e for e in errors), errors)
 
     def test_material3_catalog_alias_is_forbidden(self) -> None:
         project, profile = self._project_with_dependency("libs.compose.material3", '[libraries]\ncompose-material3 = { module = "androidx.compose.material3:material3", version = "1.3.0" }\n')
         errors = weft.verify_project_dependencies(project, profile)
-        self.assertTrue(any("Compose Material dependency" in e for e in errors), errors)
+        self.assertTrue(any("design-system dependency" in e for e in errors), errors)
 
-    def test_montage_and_required_stack_have_no_material_policy_error(self) -> None:
-        project, profile = self._project_with_dependency('"run.thespot.montage:montage-kmp:0.0.12"')
+    def test_one_design_system_is_allowed(self) -> None:
+        project, profile = self._project_with_dependency(
+            '"run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT"'
+        )
         errors = weft.verify_project_dependencies(project, profile)
-        self.assertFalse(any("Compose Material dependency" in e for e in errors), errors)
+        self.assertFalse(any("design system" in e for e in errors), errors)
+        self.assertFalse(any("design-system dependency" in e for e in errors), errors)
+
+    def test_two_design_systems_are_reported_with_locations(self) -> None:
+        project, profile = self._project_with_dependency(
+            '"run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT", '
+            '"run.thespot.weft:weft-designsystem-material3:0.1.0-SNAPSHOT"'
+        )
+        errors = weft.verify_project_dependencies(project, profile)
+        selection = [e for e in errors if "multiple design systems" in e]
+        self.assertTrue(selection, errors)
+        message = selection[0]
+        self.assertIn("montage", message)
+        self.assertIn("material3", message)
+        self.assertIn("composeApp/build.gradle.kts:1", message)
+
+    def test_direct_design_system_import_is_rejected(self) -> None:
+        project, profile = self._project_with_dependency(
+            '"run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT"'
+        )
+        module = project / profile["standardModules"]["presentation"]
+        source = module / "src" / "commonMain" / "kotlin" / "run" / "thespot" / "app" / "Screen.kt"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(
+            "package run.thespot.app\n\nimport androidx.compose.material3.Text\n",
+            encoding="utf-8",
+        )
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(
+            any("direct design-system import" in e and "Screen.kt:3" in e for e in errors), errors
+        )
 
     def test_dependency_policy_requires_valid_ui_stack(self) -> None:
         original = weft.DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8")
         policy = __import__("json").loads(original)
+        no_design_systems = {k: v for k, v in policy.items() if k != "uiStack"}
+        empty_design_systems = {**policy, "uiStack": {**policy["uiStack"], "designSystems": []}}
+        no_default = {
+            **policy,
+            "uiStack": {
+                **policy["uiStack"],
+                "designSystems": [
+                    {**entry, "default": False} for entry in policy["uiStack"]["designSystems"]
+                ],
+            },
+        }
         with TemporaryDirectory() as directory:
             path = Path(directory) / "policy.json"
-            for bad in ({k: v for k, v in policy.items() if k != "uiStack"}, {**policy, "uiStack": {**policy["uiStack"], "designSystem": []}}):
+            for bad in (no_design_systems, empty_design_systems, no_default):
                 path.write_text(__import__("json").dumps(bad), encoding="utf-8")
                 with patch.object(weft, "DEPENDENCY_POLICY_PATH", path), self.assertRaises(weft.WeftError):
                     weft.load_dependency_policy()

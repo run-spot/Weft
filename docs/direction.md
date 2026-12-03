@@ -23,7 +23,7 @@ Starting a KMP/CMP project requires teams to decide how much code to share, whet
 4. **Agent skills:** guide architecture, scaffolding, Apple interop, and architecture review as separate tasks.
 5. **KMP bridge libraries:** organize capability libraries as separate KMP artifacts, align them with a BOM, then validate a real Android/iOS SDK pair and release the coordinated set.
 6. **A library build harness:** share Gradle conventions, publication metadata, and release gates across the independent artifacts.
-7. **A consistent app baseline:** every generated app uses Ktor Client and Ktorfit, Koin Annotations, Montage, explicit multi-module boundaries, and Weft convention plugins.
+7. **A consistent app baseline:** every generated app uses Ktor Client and Ktorfit, Koin Annotations, one interchangeable Weft design system, explicit multi-module boundaries, and Weft convention plugins.
 
 ## Principles
 
@@ -32,7 +32,7 @@ Starting a KMP/CMP project requires teams to decide how much code to share, whet
 - **Offer choices instead of one universal structure.** Explain the costs and alternatives for each recommended profile.
 - **Keep evidence and limits together.** Distinguish project observations, reproduced results, and unverified hypotheses.
 - **Keep common APIs platform-neutral.** Android SDK concepts may inform compatibility, but Android-only types must not appear in common APIs.
-- **Keep the application dependency set closed.** Use only Weft, Montage, approved networking, and platform foundations; add capabilities through Weft or Montage instead of introducing one-off libraries.
+- **Keep the application dependency set closed.** Use only Weft, the selected design system, approved networking, and platform foundations; add capabilities through Weft instead of introducing one-off libraries.
 - **Make app defaults mandatory.** Require the same HTTP client/API stack, dependency injection style, design system, module boundaries, and convention-plugin build in every profile.
 - **Date and source changing version claims.** For AGP 9+, distinguish the Kotlin Gradle Plugin compatibility table from actual build results.
 - **State what the generator produces.** The current scaffold creates module directories and decision records; it does not claim to generate a buildable app.

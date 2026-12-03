@@ -27,6 +27,7 @@ REQUIRED_DOCS = [
 ]
 REQUIRED_SKILLS = [
     "weft-architect",
+    "weft-ui",
     "weft-scaffold",
     "weft-apple-bridge",
     "weft-review",
@@ -91,10 +92,15 @@ REQUIRED_SKILL_RULES = {
         "required stack plus hard allowlist",
         "Ktor Client",
         "Koin Annotations",
-        "Montage",
-        "Montage KMP is the only Compose UI/design-system library",
+        "Weft design system",
+        "weft-designsystem",
+        "montage",
+        "material3",
+        "miuix",
+        "defaults to Montage",
+        "exactly one design system",
         "is a policy violation",
-        "requireMontageForComposeUi",
+        "requireDesignSystemForComposeUi",
         "Gradle multi-project build",
         "included",
         "build-logic",
@@ -124,11 +130,34 @@ REQUIRED_SKILL_RULES = {
         "Koin DSL",
         "WEFT_ALLOW_MANUAL_WEFT_INSTALL",
     ),
+    "weft-ui": (
+        "Weft design system",
+        "defaults to Montage",
+        "exactly one design system",
+        "WeftTheme",
+        "LocalWeftTheme",
+        "WeftScaffold",
+        "contentWindowInsets",
+        "WindowInsets.safeDrawing",
+        "innerPadding",
+        "enableEdgeToEdge",
+        "imePadding",
+        "navigationBarsPadding",
+        "iOS safe area",
+        "Preview every UI composable",
+        "verifyWeftPlugins",
+        "WEFT_MISSING_COMPOSE_PREVIEW",
+    ),
     "weft-scaffold": (
         "dependency-policy.md",
         "required Ktor Client/Ktorfit/Kotlin Serialization stack",
-        "Montage design system",
-        "Montage KMP is the only Compose UI/design-system library",
+        "Weft design system",
+        "weft-designsystem",
+        "montage",
+        "material3",
+        "miuix",
+        "defaults to Montage",
+        "exactly one design system",
         "is a policy violation",
         "Koin Annotations composition root",
         "multi-project Gradle layout",
@@ -166,7 +195,13 @@ REQUIRED_SKILL_RULES = {
         "dependency-policy.md",
         "required Ktor Client/Ktorfit/Kotlin Serialization",
         "Koin Annotations/Compiler Plugin",
-        "Montage KMP is the only Compose UI/design-system library",
+        "Weft design system",
+        "weft-designsystem",
+        "montage",
+        "material3",
+        "miuix",
+        "defaults to Montage",
+        "exactly one design system",
         "is a policy violation",
         "included",
         "build-logic",
@@ -295,12 +330,43 @@ def load_dependency_policy() -> dict[str, Any]:
     ui_stack = policy.get("uiStack")
     if not isinstance(ui_stack, dict):
         raise WeftError("dependency policy must define uiStack")
-    design_system = ui_stack.get("designSystem")
-    if not isinstance(design_system, dict) or any(
-        not isinstance(design_system.get(field), str) or not design_system[field].strip()
-        for field in ("group", "artifact")
-    ) or not isinstance(design_system.get("required"), bool):
-        raise WeftError("dependency policy uiStack.designSystem must define non-empty group/artifact and boolean required")
+    design_systems = ui_stack.get("designSystems")
+    if not isinstance(design_systems, list) or not design_systems:
+        raise WeftError("dependency policy uiStack.designSystems must be a non-empty list")
+    default_design_systems: list[str] = []
+    for entry in design_systems:
+        if not isinstance(entry, dict):
+            raise WeftError("each uiStack.designSystems entry must be a JSON object")
+        for field in ("id", "group", "artifact", "project"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise WeftError(f"uiStack.designSystems entries must define a non-empty {field}")
+        if not isinstance(entry.get("default"), bool):
+            raise WeftError("uiStack.designSystems entries must define a boolean default")
+        if entry["default"]:
+            default_design_systems.append(entry["id"])
+        underlying = entry.get("underlying")
+        if not isinstance(underlying, list) or any(
+            not isinstance(rule, dict) or ("group" in rule) == ("groupPrefix" in rule)
+            or not isinstance(rule.get("group", rule.get("groupPrefix")), str)
+            or not rule.get("group", rule.get("groupPrefix")).strip()
+            for rule in underlying
+        ):
+            raise WeftError(
+                "uiStack.designSystems underlying must be a list of group/groupPrefix rules"
+            )
+    ids = [entry["id"] for entry in design_systems]
+    if len(set(ids)) != len(ids):
+        raise WeftError("uiStack.designSystems ids must be unique")
+    if len(default_design_systems) != 1:
+        raise WeftError("exactly one uiStack.designSystems entry must set default: true")
+    if ui_stack.get("defaultDesignSystem") != default_design_systems[0]:
+        raise WeftError("uiStack.defaultDesignSystem must name the entry marked default")
+    import_prefixes = ui_stack.get("forbiddenImportPrefixes")
+    if not isinstance(import_prefixes, list) or any(
+        not isinstance(prefix, str) or not prefix.strip() for prefix in import_prefixes
+    ):
+        raise WeftError("dependency policy uiStack.forbiddenImportPrefixes must be a list of strings")
     forbidden = ui_stack.get("forbiddenDirectDependencies")
     if not isinstance(forbidden, list) or any(
         not isinstance(rule, dict) or ("group" in rule) == ("groupPrefix" in rule)
@@ -477,7 +543,7 @@ def show_plan(profile: dict[str, Any]) -> None:
         print("- Authentication: OAuth 2.0 Authorization Code with PKCE against an external issuer when the app signs users in")
     else:
         print("- Authentication: OAuth 2.0 Authorization Code with PKCE")
-    print("- Required stack: Ktor Client + Ktorfit + Kotlin Serialization; Koin Annotations; Montage")
+    print("- Required stack: Ktor Client + Ktorfit + Kotlin Serialization; Koin Annotations; exactly one Weft design system (`weft-designsystem-montage` is the default, or `weft-designsystem-material3` / `weft-designsystem-miuix`)")
     print("- Navigation: Navigation 3 (nav3) with weft-navigation, feature @Factory entries, and getAll<WeftNavEntry>()")
     print("- Gradle: multi-project build with included build-logic and weft.* convention plugins")
     print("- Dependency policy: required stack plus strict direct-dependency allowlist")
@@ -684,9 +750,20 @@ def project_agents_template(name: str, profile: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
+def scaffold(
+    profile: dict[str, Any],
+    name: str,
+    output: Path,
+    design_system: str = "montage",
+) -> None:
     if not PROJECT_NAME_RE.fullmatch(name):
         raise WeftError("project name must be 2–63 lowercase letters, digits, or hyphens and start with a letter")
+    policy = load_dependency_policy()
+    available_design_systems = design_system_ids(policy)
+    if design_system not in available_design_systems:
+        raise WeftError(
+            "design system must be one of " + ", ".join(available_design_systems)
+        )
 
     target = output.expanduser().resolve()
     if target == ROOT or target in ROOT.parents:
@@ -722,7 +799,7 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         "auth_flow: oauth2-authorization-code-pkce",
         "app_stack: weft-standard",
         "networking: ktor-client-ktorfit-kotlinx-serialization",
-        "design_system: montage-kmp",
+        f"design_system: {design_system}",
         "dependency_injection: koin-annotations",
         "navigation: nav3-koin-getall",
         "gradle_structure: multi-project-with-build-logic",
@@ -733,7 +810,8 @@ def scaffold(profile: dict[str, Any], name: str, output: Path) -> None:
         "## Decisions to finish",
         "",
         "- Select an exact Kotlin/Gradle/AGP/Compose/Xcode tuple using the Weft toolchain policy.",
-        "- Implement the required core network Ktor/Ktorfit stack, profile-owned Montage/Koin composition root, and platform HTTP engines.",
+        "- Implement the required core network Ktor/Ktorfit stack, profile-owned Koin composition root, and platform HTTP engines.",
+        f"- Install exactly one design system: `:weft-designsystem:{design_system}` (montage is the default when the choice is unspecified; material3 and miuix are the alternatives). Screen code uses the Weft* components and WeftTheme tokens from :weft-core.",
         "- Implement the Navigation 3 host: weft-navigation, a WeftNavEntry @Factory in every feature module, and getAll<WeftNavEntry>() in the presentation module.",
         "- Add build-logic convention plugins, apply a weft.* convention in every Gradle project, and enforce dependency verification by default.",
         "- Add build scripts and CI, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
@@ -881,10 +959,10 @@ def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
         errors.append(str(error))
     else:
         if (
-            dependency_policy.get("schemaVersion") != 3
+            dependency_policy.get("schemaVersion") != 4
             or dependency_policy.get("mode") != "strict-direct-dependency-allowlist"
         ):
-            errors.append("dependency policy must use schemaVersion 3 and strict direct-dependency mode")
+            errors.append("dependency policy must use schemaVersion 4 and strict direct-dependency mode")
         required_stack = dependency_policy.get("requiredApplicationStack")
         if not isinstance(required_stack, dict):
             errors.append("dependency policy must define requiredApplicationStack")
@@ -1198,7 +1276,6 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     required_manifest = {
         "app_stack": "weft-standard",
         "networking": "ktor-client-ktorfit-kotlinx-serialization",
-        "design_system": "montage-kmp",
         "dependency_injection": "koin-annotations",
         "navigation": "nav3-koin-getall",
         "gradle_structure": "multi-project-with-build-logic",
@@ -1207,6 +1284,18 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     for key, value in required_manifest.items():
         if not re.search(rf"^{re.escape(key)}:\s*{re.escape(value)}\s*$", manifest, re.MULTILINE):
             errors.append(f"WEFT.md must record {key}: {value}")
+    try:
+        policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"cannot load dependency allowlist: {error}"]
+    selected_design_systems = design_system_ids(policy)
+    manifest_design_system = re.search(r"^design_system:\s*(\S+)\s*$", manifest, re.MULTILINE)
+    if not manifest_design_system or manifest_design_system.group(1) not in selected_design_systems:
+        errors.append(
+            "WEFT.md must record design_system: "
+            + " or ".join(selected_design_systems)
+            + " (one design system; montage when the choice is unspecified)"
+        )
     if not re.search(r"^ios_implementation:\s*kotlin-first\s*$", manifest, re.MULTILINE):
         errors.append("WEFT.md must adopt Kotlin-first iOS app implementation")
     project_readme = project / "README.md"
@@ -1291,6 +1380,50 @@ def load_catalog_plugin_ids(project: Path) -> dict[str, str]:
     return aliases
 
 
+def design_system_entries(policy: dict[str, Any]) -> list[dict[str, Any]]:
+    entries = policy.get("uiStack", {}).get("designSystems", [])
+    return entries if isinstance(entries, list) else []
+
+
+def design_system_for_coordinate(
+    group: str,
+    artifact: str,
+    policy: dict[str, Any],
+) -> dict[str, Any] | None:
+    for entry in design_system_entries(policy):
+        if entry["group"] == group and entry["artifact"] == artifact:
+            return entry
+    return None
+
+
+def design_system_ids(policy: dict[str, Any]) -> list[str]:
+    return [entry["id"] for entry in design_system_entries(policy)]
+
+
+def design_system_artifact_list(policy: dict[str, Any]) -> str:
+    return ", ".join(
+        f"`{entry['group']}:{entry['artifact']}`" for entry in design_system_entries(policy)
+    )
+
+
+def design_system_selection_error(declared: dict[str, list[str]]) -> str:
+    choices = ", ".join(f"`{name}`" for name in declared)
+    places = "; ".join(
+        f"`{name}` at {', '.join(locations)}" for name, locations in declared.items()
+    )
+    return (
+        f"multiple design systems declared: {choices} ({places}); an app installs exactly one "
+        "design system, so keep one of montage (default), material3, or miuix"
+    )
+
+
+def design_system_import_error(relative: Path, line: int, statement: str) -> str:
+    return (
+        f"direct design-system import in {relative}:{line}: {statement.strip()}; "
+        "use the Weft* components and WeftTheme tokens from :weft-core instead"
+    )
+
+
 def coordinate_is_forbidden(group: str, artifact: str, policy: dict[str, Any]) -> bool:
     for rule in policy.get("uiStack", {}).get("forbiddenDirectDependencies", []):
         if "group" in rule and group == rule["group"]:
@@ -1301,8 +1434,77 @@ def coordinate_is_forbidden(group: str, artifact: str, policy: dict[str, Any]) -
 
 
 def forbidden_dependency_error(relative: Path, group: str, artifact: str) -> str:
-    return (f"Compose Material dependency in {relative}: {group}:{artifact}; use Montage KMP "
-            "(run.thespot.montage:montage-kmp) instead, or change the Weft policy if the strategy is intentional")
+    return (f"design-system dependency in {relative}: {group}:{artifact}; app and feature modules "
+            "use the Weft* components from :weft-core and declare exactly one "
+            ":weft-designsystem:* leaf, not its underlying library")
+
+
+def design_system_declarations(
+    source: str,
+    relative: Path,
+    aliases: dict[str, tuple[str, str]],
+    policy: dict[str, Any],
+) -> dict[str, list[str]]:
+    """Design systems a build file declares, keyed by id, with `file:line` locations."""
+    found: dict[str, list[str]] = {}
+    projects = {entry["project"]: entry["id"] for entry in design_system_entries(policy)}
+
+    def record(design_system_id: str, line_number: int) -> None:
+        location = f"{relative}:{line_number}"
+        locations = found.setdefault(design_system_id, [])
+        if location not in locations:
+            locations.append(location)
+
+    for line_number, line in enumerate(source.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("//") or stripped.startswith("*"):
+            continue
+        for coordinate in COORDINATE_RE.finditer(line):
+            entry = design_system_for_coordinate(
+                coordinate.group("group"), coordinate.group("artifact"), policy
+            )
+            if entry:
+                record(entry["id"], line_number)
+        for alias_match in re.finditer(r"\blibs\.([A-Za-z0-9_.-]+)", line):
+            coordinate = aliases.get(normalize_catalog_alias(alias_match.group(1)))
+            if coordinate is None:
+                continue
+            entry = design_system_for_coordinate(coordinate[0], coordinate[1], policy)
+            if entry:
+                record(entry["id"], line_number)
+        for project_match in re.finditer(
+            r"project\s*\(\s*['\"]([^'\"]+)['\"]\s*\)", line
+        ):
+            design_system_id = projects.get(project_match.group(1))
+            if design_system_id:
+                record(design_system_id, line_number)
+    return found
+
+
+def verify_design_system_imports(project: Path, policy: dict[str, Any]) -> list[str]:
+    """Rejects an app or feature module that imports an underlying design-system library."""
+    errors: list[str] = []
+    prefixes = tuple(policy.get("uiStack", {}).get("forbiddenImportPrefixes", []))
+    if not prefixes:
+        return errors
+    for source_file in project.rglob("*.kt"):
+        relative = source_file.relative_to(project)
+        if any(part in {"build", ".gradle", ".git"} for part in relative.parts):
+            continue
+        if "weft-designsystem" in relative.parts:
+            continue
+        try:
+            source = source_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for line_number, line in enumerate(source.splitlines(), start=1):
+            statement = line.strip()
+            if not statement.startswith("import "):
+                continue
+            imported = statement[len("import "):].strip()
+            if imported.startswith(prefixes):
+                errors.append(design_system_import_error(relative, line_number, statement))
+    return errors
 
 
 def coordinate_is_approved(group: str, artifact: str, policy: dict[str, Any]) -> bool:
@@ -1695,7 +1897,7 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
         policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         return [f"cannot load dependency allowlist: {error}"]
-    if policy.get("schemaVersion") != 3 or policy.get("mode") != "strict-direct-dependency-allowlist":
+    if policy.get("schemaVersion") != 4 or policy.get("mode") != "strict-direct-dependency-allowlist":
         return ["dependency allowlist has an unsupported schema or mode"]
 
     aliases = load_catalog_coordinates(project)
@@ -1711,6 +1913,7 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
     configurations = re.compile(
         r"\b(?:api|implementation|compileOnly|runtimeOnly|ksp|[A-Za-z0-9_]*(?:Api|Implementation|CompileOnly|RuntimeOnly))\s*\("
     )
+    design_systems: dict[str, list[str]] = {}
 
     for build_file in gradle_files:
         relative = build_file.relative_to(project)
@@ -1720,6 +1923,11 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
         declared_in_file: set[tuple[str, str]] = set()
         module_roles = standard_roles_for_path(relative, profile)
         is_build_logic = any(part in {"build-logic", "buildSrc"} for part in relative.parts)
+
+        for design_system_id, locations in design_system_declarations(
+            source, relative, aliases, policy
+        ).items():
+            design_systems.setdefault(design_system_id, []).extend(locations)
 
         if is_build_logic:
             # Build-logic's own implementation dependencies are not app libraries. Still inspect
@@ -1793,8 +2001,23 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
     if not isinstance(required_stack, dict):
         errors.append("dependency policy is missing requiredApplicationStack")
         return errors
+    if len(design_systems) > 1:
+        errors.append(design_system_selection_error(design_systems))
     for dependency in required_stack.get("dependencies", []):
         role = dependency["role"]
+        if dependency.get("anyDesignSystem"):
+            matches = any(
+                found_group == entry["group"] and found_artifact == entry["artifact"]
+                for entry in design_system_entries(policy)
+                for found_group, found_artifact in declared_by_role.get(role, set())
+            )
+            if not matches:
+                module_path = profile["standardModules"].get(role, role)
+                errors.append(
+                    f"missing required Weft app dependency in {module_path}: exactly one of "
+                    f"{design_system_artifact_list(policy)}"
+                )
+            continue
         group = dependency["group"]
         artifact = dependency.get("artifact")
         artifact_prefix = dependency.get("artifactPrefix")
@@ -1850,6 +2073,7 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
                 f"missing required Gradle plugin {plugin_id} in {module_path.relative_to(project)} or its build-logic convention"
             )
 
+    errors.extend(verify_design_system_imports(project, policy))
     return errors
 
 
@@ -1865,6 +2089,12 @@ def main() -> int:
     scaffold_parser.add_argument("--profile", required=True)
     scaffold_parser.add_argument("--name", required=True)
     scaffold_parser.add_argument("--output", required=True, type=Path)
+    scaffold_parser.add_argument(
+        "--design-system",
+        default="montage",
+        choices=["montage", "material3", "miuix"],
+        help="the single Weft design system the app installs (default: montage)",
+    )
 
     verify_parser = subparsers.add_parser("verify", help="validate Weft or a generated project")
     verify_parser.add_argument("--project", type=Path)
@@ -1881,7 +2111,7 @@ def main() -> int:
         elif args.command == "scaffold":
             if args.profile not in profiles:
                 raise WeftError(f"unknown profile: {args.profile}")
-            scaffold(profiles[args.profile], args.name, args.output)
+            scaffold(profiles[args.profile], args.name, args.output, args.design_system)
         elif args.command == "verify":
             errors = verify_toolkit(profiles)
             if args.project:

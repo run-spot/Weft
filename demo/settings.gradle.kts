@@ -29,6 +29,7 @@ include(":androidApp", ":composeApp", ":iosApp")
 includeBuild("..") {
     dependencySubstitution {
         substitute(module("run.thespot.weft:weft-core")).using(project(":weft-core"))
+        substitute(module("run.thespot.weft:weft-designsystem-montage")).using(project(":weft-designsystem:montage"))
         substitute(module("run.thespot.weft:weft-kakaomap")).using(project(":weft-map:kakaomap"))
         substitute(module("run.thespot.weft:weft-login")).using(project(":weft-login"))
         substitute(module("run.thespot.weft:weft-push")).using(project(":weft-push"))

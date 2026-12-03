@@ -19,6 +19,9 @@ internal object DependencyWhitelist {
     val defaultGroups: List<String> = listOf(
         "run.thespot.weft",
         "run.thespot.montage",
+        // Approved so a :weft-designsystem:* leaf passes the allowlist; the forbidden-UI rule
+        // keeps an app or feature module from declaring the same library.
+        "top.yukonga.miuix",
         "de.jensklingenberg.ktorfit",
         "org.jetbrains.kotlin",
         "org.jetbrains.compose",
@@ -35,6 +38,23 @@ internal object DependencyWhitelist {
     val forbiddenUiGroups: List<String> = listOf(
         "androidx.compose.material", "androidx.compose.material3",
         "org.jetbrains.compose.material", "org.jetbrains.compose.material3",
+        // The design systems own their underlying library. An app or feature module must use the
+        // Weft contract instead of depending on Montage or MIUIX directly.
+        "run.thespot.montage", "top.yukonga.miuix",
+    )
+
+    /** Published design-system artifacts an app may declare, at most one of them. */
+    val designSystemArtifacts: List<String> = listOf(
+        "run.thespot.weft:weft-designsystem-montage",
+        "run.thespot.weft:weft-designsystem-material3",
+        "run.thespot.weft:weft-designsystem-miuix",
+    )
+
+    /** Gradle project paths of the design-system leaves, for a multi-project Weft build. */
+    val designSystemProjectPaths: List<String> = listOf(
+        ":weft-designsystem:montage",
+        ":weft-designsystem:material3",
+        ":weft-designsystem:miuix",
     )
 
     fun isForbiddenUi(usage: Usage): Boolean = forbiddenUiGroups.any { matchesGroup(it, usage.group) }
@@ -83,18 +103,54 @@ internal object DependencyWhitelist {
     }
 
     fun uiReport(violations: List<Usage>): String = buildString {
-        appendLine("Weft UI verification failed: ${violations.size} declared dependenc${if (violations.size == 1) "y is" else "ies are"} using Compose Material instead of Montage KMP.")
+        appendLine("Weft UI verification failed: ${violations.size} declared dependenc${if (violations.size == 1) "y uses" else "ies use"} a design-system library directly.")
         violations.forEach { appendLine("- `${it.coordinate}` is declared in `${it.configuration}`.") }
         appendLine()
-        appendLine("Montage KMP is the only Compose UI/design-system library an app module may declare directly. Do not declare `androidx.compose.material*` or `org.jetbrains.compose.material*` directly, including Material, Material3, and material-icons.")
-        appendLine("If a component is missing from Montage, do not work around it in the app; add it to Montage (or Weft) through a policy change.")
-        append("For a true exception, explicitly approve only that coordinate with `weft { allowedDependencies.add(\"group:name\") }`.")
+        appendLine(
+            "App and feature modules must not declare `run.thespot.montage:montage-kmp`, " +
+                "`androidx.compose.material*`, `org.jetbrains.compose.material*`, or " +
+                "`top.yukonga.miuix.kmp:*` directly. Use the `Weft*` components and `WeftTheme` " +
+                "tokens from `:weft-core`; only the `:weft-designsystem:*` leaves may depend on an " +
+                "underlying library.",
+        )
+        append(
+            "If a component is missing from the installed design system, do not work around it in " +
+                "the app; add it to Weft through a policy change. For a true exception, explicitly " +
+                "approve only that coordinate with `weft { allowedDependencies.add(\"group:name\") }`.",
+        )
     }
 
-    fun montageRequiredReport(ui: List<Usage>, requiredDesignSystem: String): String = buildString {
-        appendLine("Weft UI verification failed: Compose UI dependencies require `$requiredDesignSystem`.")
+    /** The message a failing single-design-system check shows. */
+    fun designSystemSelectionReport(declared: List<String>): String = buildString {
+        appendLine(
+            "Weft design-system verification failed: ${declared.size} design systems are declared " +
+                "in this module, but an app must install exactly one.",
+        )
+        declared.forEach { appendLine("- `$it` is declared.") }
+        appendLine()
+        appendLine(
+            "Keep exactly one of `:weft-designsystem:montage` (default), " +
+                "`:weft-designsystem:material3`, or `:weft-designsystem:miuix`, and remove the others.",
+        )
+        append(
+            "The runtime also rejects a second installation with `DuplicateWeftPluginException`, " +
+                "because every design system installs under `WeftDesignSystem`.",
+        )
+    }
+
+    /** The message shown when Compose UI is declared without a design system. */
+    fun designSystemRequiredReport(ui: List<Usage>): String = buildString {
+        appendLine("Weft UI verification failed: Compose UI dependencies require one Weft design system.")
         ui.forEach { appendLine("- `${it.coordinate}` is declared in `${it.configuration}`.") }
-        appendLine("Add `$requiredDesignSystem` to this module, or set `weft { requireMontageForComposeUi = false }` for a legitimate Montage-free library module.")
+        appendLine()
+        appendLine(
+            "Add exactly one of `:weft-designsystem:montage` (default), " +
+                "`:weft-designsystem:material3`, or `:weft-designsystem:miuix` to this module.",
+        )
+        append(
+            "Screen code uses the `Weft*` components from `:weft-core`; a module that only exposes " +
+                "Compose foundations without app UI sets `weft { requireDesignSystemForComposeUi = false }`.",
+        )
     }
 
     /** The message a failing `verifyWeftDependencies` run shows. Contains no credential material. */

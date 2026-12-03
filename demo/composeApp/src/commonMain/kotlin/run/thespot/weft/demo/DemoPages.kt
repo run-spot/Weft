@@ -1,11 +1,6 @@
 package run.thespot.weft.demo
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,20 +10,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavKey
 import run.thespot.weft.core.LocalWeft
+import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftButton
+import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftCard
+import run.thespot.weft.core.designsystem.WeftSurface
+import run.thespot.weft.core.designsystem.WeftText
+import run.thespot.weft.core.designsystem.WeftTextField
+import run.thespot.weft.core.designsystem.WeftTextRole
+import run.thespot.weft.core.designsystem.WeftTopBar
 import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.Circle
 import run.thespot.weft.core.map.LatLng
@@ -39,32 +37,17 @@ import run.thespot.weft.core.map.Polygon
 import run.thespot.weft.core.map.Polyline
 import run.thespot.weft.core.map.WeftMap
 import run.thespot.weft.core.map.rememberWeftMapState
-import run.thespot.weft.demo.LoginRoute
-import run.thespot.weft.demo.MapRoute
-import run.thespot.weft.demo.OverviewRoute
-import run.thespot.weft.demo.PushRoute
 import run.thespot.weft.navigation.WeftNavController
-
-private val Ink = Color(0xFF172033)
-private val MutedInk = Color(0xFF647087)
-internal val Canvas = Color(0xFFF3F5F9)
-private val PanelColor = Color.White
-private val BorderColor = Color(0xFFE0E5EF)
-private val Accent = Color(0xFF3859D8)
-private val Success = Color(0xFF167A52)
-private val Notice = Color(0xFF9A6200)
 
 @Composable
 internal fun Header() {
     Column {
-        BasicText(
-            text = "Weft Demo",
-            style = TextStyle(color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold),
-        )
+        WeftTopBar(title = "Weft Demo")
         Spacer(Modifier.height(4.dp))
-        BasicText(
+        WeftText(
             text = "A Kotlin-only consumer for Weft capability modules",
-            style = TextStyle(color = MutedInk, fontSize = 14.sp),
+            role = WeftTextRole.Body,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 }
@@ -86,27 +69,12 @@ internal fun DemoNavigationBar(
     ) {
         destinations.forEach { (label, route) ->
             val selected = currentRoute == route
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(if (selected) Accent else PanelColor, RoundedCornerShape(12.dp))
-                    .border(
-                        BorderStroke(1.dp, if (selected) Accent else BorderColor),
-                        RoundedCornerShape(12.dp),
-                    )
-                    .clickable { onSelect(route) }
-                    .padding(vertical = 11.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = label,
-                    style = TextStyle(
-                        color = if (selected) Color.White else MutedInk,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                )
-            }
+            WeftButton(
+                text = label,
+                onClick = { onSelect(route) },
+                modifier = Modifier.weight(1f),
+                variant = if (selected) WeftButtonVariant.Primary else WeftButtonVariant.Secondary,
+            )
         }
     }
 }
@@ -123,66 +91,72 @@ internal fun OverviewPage(controller: WeftNavController) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Panel {
-            BasicText("Runtime", style = titleStyle())
-            Spacer(Modifier.height(8.dp))
-            BasicText(
-                text = "Weft is created once and provided with WeftApp. The map page resolves MapPlugin through LocalWeft.",
-                style = bodyStyle(),
-            )
-            Spacer(Modifier.height(14.dp))
-            StatusLine("weft-core", "Installed", Success)
-            Spacer(Modifier.height(8.dp))
-            StatusLine(
-                name = "weft-kakaomap",
-                status = if (mapInstalled) "Installed" else "Add a native app key",
-                color = if (mapInstalled) Success else Notice,
-            )
-            Spacer(Modifier.height(8.dp))
-            StatusLine("weft-login", "M0 · no public API", Notice)
-            Spacer(Modifier.height(8.dp))
-            StatusLine("weft-push", "M0 · no public API", Notice)
+        WeftCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                WeftText("Runtime", role = WeftTextRole.Title)
+                Spacer(Modifier.height(8.dp))
+                WeftText(
+                    text = "Weft is created once and provided with WeftApp. The map page resolves MapPlugin through LocalWeft.",
+                    role = WeftTextRole.Body,
+                )
+                Spacer(Modifier.height(14.dp))
+                StatusLine("weft-core", "Installed", success = true)
+                Spacer(Modifier.height(8.dp))
+                StatusLine(
+                    name = "weft-kakaomap",
+                    status = if (mapInstalled) "Installed" else "Add a native app key",
+                    success = mapInstalled,
+                )
+                Spacer(Modifier.height(8.dp))
+                StatusLine("weft-login", "M0 · no public API", success = false)
+                Spacer(Modifier.height(8.dp))
+                StatusLine("weft-push", "M0 · no public API", success = false)
+            }
         }
 
-        Panel {
-            BasicText("Reported health checks", style = titleStyle())
-            Spacer(Modifier.height(8.dp))
-            BasicText(
-                text = if (healthChecks.isEmpty()) {
-                    "No installed plugin reported a probe. Weft collects checks but does not send network requests."
-                } else {
-                    healthChecks.joinToString(separator = "\n") { "${it.name} · ${it.method} ${it.url}" }
-                },
-                style = bodyStyle(),
-            )
+        WeftCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                WeftText("Reported health checks", role = WeftTextRole.Title)
+                Spacer(Modifier.height(8.dp))
+                WeftText(
+                    text = if (healthChecks.isEmpty()) {
+                        "No installed plugin reported a probe. Weft collects checks but does not send network requests."
+                    } else {
+                        healthChecks.joinToString(separator = "\n") { "${it.name} · ${it.method} ${it.url}" }
+                    },
+                    role = WeftTextRole.Body,
+                )
+            }
         }
 
-        Panel {
-            BasicText("Open a module", style = titleStyle())
-            Spacer(Modifier.height(12.dp))
-            ModuleRow(
-                name = "Map",
-                detail = "Kakao Maps · markers and overlays",
-                status = if (mapInstalled) "Ready" else "Key needed",
-                statusColor = if (mapInstalled) Success else Notice,
-                onClick = { controller.push(MapRoute) },
-            )
-            Spacer(Modifier.height(10.dp))
-            ModuleRow(
-                name = "Login",
-                detail = "OAuth / PKCE API is not implemented",
-                status = "M0",
-                statusColor = Notice,
-                onClick = { controller.push(LoginRoute) },
-            )
-            Spacer(Modifier.height(10.dp))
-            ModuleRow(
-                name = "Push",
-                detail = "Registration API is not implemented",
-                status = "M0",
-                statusColor = Notice,
-                onClick = { controller.push(PushRoute) },
-            )
+        WeftCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                WeftText("Open a module", role = WeftTextRole.Title)
+                Spacer(Modifier.height(12.dp))
+                ModuleRow(
+                    name = "Map",
+                    detail = "Kakao Maps · markers and overlays",
+                    status = if (mapInstalled) "Ready" else "Key needed",
+                    success = mapInstalled,
+                    onClick = { controller.push(MapRoute) },
+                )
+                Spacer(Modifier.height(10.dp))
+                ModuleRow(
+                    name = "Login",
+                    detail = "OAuth / PKCE API is not implemented",
+                    status = "M0",
+                    success = false,
+                    onClick = { controller.push(LoginRoute) },
+                )
+                Spacer(Modifier.height(10.dp))
+                ModuleRow(
+                    name = "Push",
+                    detail = "Registration API is not implemented",
+                    status = "M0",
+                    success = false,
+                    onClick = { controller.push(PushRoute) },
+                )
+            }
         }
     }
 }
@@ -200,60 +174,66 @@ internal fun MapPage(session: DemoSession) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Panel {
-            BasicText("Kakao map provider", style = titleStyle())
-            Spacer(Modifier.height(6.dp))
-            BasicText(
-                text = "This page installs KakaoMap as the MapPlugin capability, then renders the same map contract on Android and iOS.",
-                style = bodyStyle(),
-            )
-            if (!mapPluginInstalled) {
-                Spacer(Modifier.height(16.dp))
-                BasicText("Kakao native app key", style = labelStyle())
-                Spacer(Modifier.height(7.dp))
-                BasicTextField(
-                    value = enteredNativeAppKey,
-                    onValueChange = session::updateEnteredNativeAppKey,
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink, fontSize = 15.sp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(PanelColor, RoundedCornerShape(10.dp))
-                        .border(BorderStroke(1.dp, BorderColor), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 13.dp),
+        WeftCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                WeftText("Kakao map provider", role = WeftTextRole.Title)
+                Spacer(Modifier.height(6.dp))
+                WeftText(
+                    text = "This page installs KakaoMap as the MapPlugin capability, then renders the same map contract on Android and iOS.",
+                    role = WeftTextRole.Body,
                 )
-                Spacer(Modifier.height(10.dp))
-                ActionButton(
-                    label = "Install map provider",
-                    enabled = enteredNativeAppKey.isNotBlank(),
-                    onClick = session::installMapProvider,
-                )
-                Spacer(Modifier.height(8.dp))
-                BasicText(
-                    text = "The key stays in memory and is not written to a file.",
-                    style = captionStyle(),
-                )
-            } else {
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusPill("Provider installed", Success)
-                    Spacer(Modifier.width(10.dp))
-                    BasicText(
-                        text = "${activeNativeAppKey.length} characters",
-                        style = captionStyle(),
+                if (!mapPluginInstalled) {
+                    Spacer(Modifier.height(16.dp))
+                    WeftText("Kakao native app key", role = WeftTextRole.Label)
+                    Spacer(Modifier.height(7.dp))
+                    WeftTextField(
+                        value = enteredNativeAppKey,
+                        onValueChange = session::updateEnteredNativeAppKey,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    WeftButton(
+                        text = "Install map provider",
+                        enabled = enteredNativeAppKey.isNotBlank(),
+                        onClick = session::installMapProvider,
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = WeftButtonVariant.Primary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    WeftText(
+                        text = "The key stays in memory and is not written to a file.",
+                        role = WeftTextRole.Caption,
+                    )
+                } else {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusPill("Provider installed", success = true)
+                        Spacer(Modifier.width(10.dp))
+                        WeftText(
+                            text = "${activeNativeAppKey.length} characters",
+                            role = WeftTextRole.Caption,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    WeftButton(
+                        text = "Remove provider",
+                        onClick = session::removeMapProvider,
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = WeftButtonVariant.Secondary,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                ActionButton("Remove provider", onClick = session::removeMapProvider)
             }
         }
 
         if (mapPluginInstalled) {
             mapError?.let { message ->
-                Panel {
-                    BasicText("Map reported an error", style = titleStyle())
-                    Spacer(Modifier.height(6.dp))
-                    BasicText(message, style = bodyStyle())
+                WeftCard(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        WeftText("Map reported an error", role = WeftTextRole.Title)
+                        Spacer(Modifier.height(6.dp))
+                        WeftText(message, role = WeftTextRole.Body)
+                    }
                 }
             }
 
@@ -264,12 +244,11 @@ internal fun MapPage(session: DemoSession) {
                 ),
             )
 
-            Box(
+            WeftSurface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(420.dp)
-                    .background(PanelColor, RoundedCornerShape(16.dp))
-                    .border(BorderStroke(1.dp, BorderColor), RoundedCornerShape(16.dp)),
+                    .height(420.dp),
+                shape = LocalWeftTheme.current.shapes.large,
             ) {
                 WeftMap(
                     state = mapState,
@@ -291,7 +270,7 @@ internal fun MapPage(session: DemoSession) {
                                 LatLng(37.5680, 126.9810),
                                 LatLng(37.5700, 126.9820),
                             ),
-                            color = Accent,
+                            color = Color(0xFF3859D8),
                             widthDp = 6f,
                         )
                         Polygon(
@@ -316,9 +295,9 @@ internal fun MapPage(session: DemoSession) {
                 )
             }
 
-            BasicText(
+            WeftText(
                 text = "The sample renders one marker, a polyline, a polygon, and a circle through WeftMap.",
-                style = captionStyle(),
+                role = WeftTextRole.Caption,
             )
         }
     }
@@ -337,22 +316,26 @@ internal fun CapabilityStatusPage(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Panel {
-            StatusPill(milestone, Notice)
-            Spacer(Modifier.height(14.dp))
-            BasicText(title, style = TextStyle(color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold))
-            Spacer(Modifier.height(6.dp))
-            BasicText(artifact, style = captionStyle())
-            Spacer(Modifier.height(14.dp))
-            BasicText(message, style = bodyStyle())
+        WeftCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                StatusPill(milestone, success = false)
+                Spacer(Modifier.height(14.dp))
+                WeftText(title, role = WeftTextRole.Headline)
+                Spacer(Modifier.height(6.dp))
+                WeftText(artifact, role = WeftTextRole.Caption)
+                Spacer(Modifier.height(14.dp))
+                WeftText(message, role = WeftTextRole.Body)
+            }
         }
-        Panel {
-            BasicText("How to exercise it later", style = titleStyle())
-            Spacer(Modifier.height(7.dp))
-            BasicText(
-                text = "When this module gains a public capability API, add its WeftPlugin to the runtime and expose an interactive flow on this page.",
-                style = bodyStyle(),
-            )
+        WeftCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                WeftText("How to exercise it later", role = WeftTextRole.Title)
+                Spacer(Modifier.height(7.dp))
+                WeftText(
+                    text = "When this module gains a public capability API, add its WeftPlugin to the runtime and expose an interactive flow on this page.",
+                    role = WeftTextRole.Body,
+                )
+            }
         }
     }
 }
@@ -362,92 +345,55 @@ private fun ModuleRow(
     name: String,
     detail: String,
     status: String,
-    statusColor: Color,
+    success: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color(0xFFF8F9FC), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    WeftCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            BasicText(name, style = labelStyle())
-            Spacer(Modifier.height(3.dp))
-            BasicText(detail, style = captionStyle())
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                WeftText(name, role = WeftTextRole.Label)
+                Spacer(Modifier.height(3.dp))
+                WeftText(detail, role = WeftTextRole.Caption)
+            }
+            Spacer(Modifier.width(8.dp))
+            StatusPill(status, success = success)
         }
-        Spacer(Modifier.width(8.dp))
-        StatusPill(status, statusColor)
     }
 }
 
 @Composable
-private fun StatusLine(name: String, status: String, color: Color) {
+private fun StatusLine(name: String, status: String, success: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(name, style = labelStyle())
-        StatusPill(status, color)
+        WeftText(name, role = WeftTextRole.Label)
+        StatusPill(status, success = success)
     }
 }
 
 @Composable
-private fun StatusPill(label: String, color: Color) {
-    Box(
-        modifier = Modifier
-            .background(color.copy(alpha = 0.10f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+private fun StatusPill(label: String, success: Boolean) {
+    val theme = LocalWeftTheme.current
+    val color = if (success) theme.colors.success else theme.colors.secondary
+    WeftSurface(
+        color = color.copy(alpha = 0.10f),
+        shape = theme.shapes.pill,
     ) {
-        BasicText(
+        WeftText(
             text = label,
-            style = TextStyle(color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            role = WeftTextRole.Label,
+            color = color,
         )
     }
 }
-
-@Composable
-private fun ActionButton(
-    label: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val color = if (enabled) Accent else Color(0xFFAFB7C6)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color, RoundedCornerShape(11.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 13.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            text = label,
-            style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-        )
-    }
-}
-
-@Composable
-private fun Panel(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(PanelColor, RoundedCornerShape(16.dp))
-            .border(BorderStroke(1.dp, BorderColor), RoundedCornerShape(16.dp))
-            .padding(16.dp),
-    ) {
-        content()
-    }
-}
-
-private fun titleStyle() = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-
-private fun labelStyle() = TextStyle(color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-
-private fun bodyStyle() = TextStyle(color = MutedInk, fontSize = 13.sp, lineHeight = 19.sp)
-
-private fun captionStyle() = TextStyle(color = MutedInk, fontSize = 11.sp, lineHeight = 16.sp)

@@ -21,29 +21,38 @@ For modular applications, a library can expose a `WeftContribution` and the app
 can pass all collected contributions to `Weft(contributions)`. Koin Annotations may collect those
 library contributions, but Koin must remain outside this module and its public API.
 
-The module contains no vendor SDK, platform adapter, or provider-specific implementation. It owns the shared installation contract and provider-neutral map contract, and must stay free of Android and Apple framework types so that capability modules on `commonMain` can depend on it.
+The module contains no vendor SDK, platform adapter, or provider-specific implementation. It owns the shared installation contract, the provider-neutral map contract, and the provider-neutral design-system contract, and must stay free of Android and Apple framework types so that capability modules on `commonMain` can depend on it.
 
-Two pieces of the contract reach beyond installation:
+Three pieces of the contract reach beyond installation:
 
 - **`LocalWeft` and `WeftApp`** give composables the runtime without threading a parameter through
-  every screen. The provider-neutral map contract also exposes Compose UI and foundation types,
-  so `weft-core` publishes the Compose runtime, UI, and foundation dependencies and applies the
-  Compose compiler through the `weft.compose` convention. It keeps Material, vendor SDK, and
-  platform framework types out of `commonMain`.
+  every screen. When the runtime has a design system installed, `WeftApp` also applies that system's
+  theme and provides its tokens. The provider-neutral map and design-system contracts also expose
+  Compose UI and foundation types, so `weft-core` publishes the Compose runtime, UI, and foundation
+  dependencies and applies the Compose compiler through the `weft.compose` convention. It keeps
+  Material, vendor SDK, and platform framework types out of `commonMain`.
 - **`WeftHealthCheck` and `WeftPlugin.healthCheck`** let each capability library describe the HTTP
   probe that proves its configured credential works. `Weft.healthChecks()` only collects the
   descriptions; running them belongs to `:weft-gradle-plugin` (`verifyWeftHealth`) or an admin tool.
+- **`designsystem/`** holds the interchangeable UI layer: the `WeftDesignSystem` plugin type, the
+  semantic token contracts (`WeftTheme`, `WeftColors`, `WeftTypography`, `WeftSpacing`,
+  `WeftShapes`, `WeftTextRole`, `WeftButtonVariant`), the `WeftThemeProvider` that
+  applies a leaf's theme, and the `WeftText`, `WeftButton`, `WeftTextField`, `WeftSwitch`,
+  `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, and `WeftScaffold` components that
+  delegate to the installed leaf. `WeftScaffold` defaults `contentWindowInsets` to
+  `WindowInsets.safeDrawing`, so a screen that applies its `innerPadding` stays clear of the status
+  bar, display cutout, gesture bar, and iOS safe area.
 
 ## Entry points
 
 - `Weft.kt` and `WeftPlugin.kt` define the installation contract, and `WeftContribution.kt` is the modular entry point for a library that registers its own plugins.
 - `WeftApp.kt` and `LocalWeft` hand the runtime to Compose; `WeftHealthCheck.kt` describes the credential probes a leaf reports.
-- `map/` holds the provider-neutral map models and the Compose map content builder that every map leaf implements.
+- `map/` holds the provider-neutral map models and the Compose map content builder that every map leaf implements; `designsystem/` holds the design-system plugin type, tokens, theme provider, and shared components every design-system leaf implements.
 
 ## Dependencies
 
 - Depends on: the Kotlin standard library and Compose runtime, UI, and foundation; no vendor SDK and no Koin.
-- Depended on by: every capability leaf (`:weft-map:*`, `:weft-sensor:*`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-live`) and every consuming app.
+- Depended on by: every capability leaf (`:weft-map:*`, `:weft-designsystem:*`, `:weft-sensor:*`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-live`) and every consuming app.
 
 ## Milestones
 
@@ -54,7 +63,8 @@ Two pieces of the contract reach beyond installation:
 
 ## Rules
 
-- One plugin per plugin type. Implementations of one capability family declare the same type (`override val type: KClass<MapPlugin> = MapPlugin::class`), so a second installation must fail fast with `DuplicateWeftPluginException` instead of silently replacing the first. Do not add a replace or force-install option without a recorded decision.
+- One plugin per plugin type. Implementations of one capability family declare the same type (`override val type: KClass<MapPlugin> = MapPlugin::class`), so a second installation must fail fast with `DuplicateWeftPluginException` instead of silently replacing the first. Do not add a replace or force-install option without a recorded decision. Every design-system leaf declares `type = WeftDesignSystem::class` for the same reason: an app installs exactly one.
+- A design-system component is added here and in every `:weft-designsystem:*` leaf together. A screen never reaches for an underlying library, and a leaf never adds a component this module does not declare.
 - A `WeftContribution` may only register plugins through the supplied `WeftConfig`; do not create another runtime registry or put Koin types in `weft-core`.
 - The plugin type is the storage slot and is compared by `KClass`. Declare the shared capability interface, never a concrete provider class, unless that provider is meant to be a separate capability; consumers then resolve it with `weft.get<MapPlugin>()` and `weft.getOrNull<MapPlugin>()`.
 - Keep `Context`, `Activity`, `UIViewController`, and vendor SDK types out of `commonMain`. A plugin that needs a platform type keeps it in its own platform source set or behind an injected boundary.

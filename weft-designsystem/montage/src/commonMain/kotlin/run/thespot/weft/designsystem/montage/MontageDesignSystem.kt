@@ -1,0 +1,392 @@
+package run.thespot.weft.designsystem.montage
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateDpAsState
+import com.wanted.android.wanted.design.actions.button.WantedOutlinedButton
+import com.wanted.android.wanted.design.actions.button.WantedSolidButton
+import com.wanted.android.wanted.design.actions.button.textbutton.WantedTextButton
+import com.wanted.android.wanted.design.input.textinput.textfield.WantedTextField
+import com.wanted.android.wanted.design.theme.DesignSystemTheme
+import com.wanted.android.wanted.design.theme.WantedTypography as MontageTypography
+import run.thespot.weft.core.Weft
+import run.thespot.weft.core.WeftHealthCheck
+import run.thespot.weft.core.WeftPlugin
+import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftColors
+import run.thespot.weft.core.designsystem.WeftDesignSystem
+import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
+import run.thespot.weft.core.designsystem.WeftShapes
+import run.thespot.weft.core.designsystem.WeftSpacing
+import run.thespot.weft.core.designsystem.WeftTextRole
+import run.thespot.weft.core.designsystem.WeftTheme
+import run.thespot.weft.core.designsystem.WeftTypography
+import kotlin.reflect.KClass
+
+/**
+ * Montage KMP design system for Weft.
+ *
+ * ```kotlin
+ * Weft {
+ *     install(MontageDesignSystem)
+ * }
+ * ```
+ *
+ * Montage supplies the color scheme, type scale, and shape tokens, plus its solid, outlined, and
+ * text buttons and its text field. The remaining primitives (text, switch, card, top bar, divider,
+ * surface) are drawn here with Compose foundation, because Montage 0.0.12 does not publish a plain
+ * composable for them. Only this module may depend on Montage; an app uses the `Weft*` components
+ * from `:weft-core`.
+ */
+public object MontageDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
+    override val type: KClass<WeftDesignSystem> = WeftDesignSystem::class
+
+    override val pluginName: String = "MontageDesignSystem"
+
+    override fun prepare(block: WeftDesignSystemConfig.() -> Unit): WeftDesignSystem {
+        val config = WeftDesignSystemConfig().apply(block)
+        return MontageWeftDesignSystem(config.darkTheme)
+    }
+
+    override fun install(plugin: WeftDesignSystem, scope: Weft): Unit = Unit
+
+    override fun healthCheck(plugin: WeftDesignSystem): List<WeftHealthCheck> = emptyList()
+}
+
+private class MontageWeftDesignSystem(
+    override val preferredDarkTheme: Boolean?,
+) : WeftDesignSystem {
+    override val id: String = "montage"
+
+    override val displayName: String = "Montage KMP"
+
+    @Composable
+    override fun provideTheme(isDarkTheme: Boolean, content: @Composable () -> Unit) {
+        DesignSystemTheme(isDarkTheme = isDarkTheme, content = content)
+    }
+
+    @Composable
+    override fun theme(isDarkTheme: Boolean): WeftTheme {
+        val colors = DesignSystemTheme.colors
+        val typography = DesignSystemTheme.typography
+        return MontageTheme(
+            isDark = isDarkTheme,
+            colors = WeftColors(
+                primary = colors.primaryNormal,
+                onPrimary = colors.staticWhite,
+                secondary = colors.primaryStrong,
+                onSecondary = colors.staticWhite,
+                background = colors.backgroundNormalNormal,
+                onBackground = colors.labelNormal,
+                surface = colors.backgroundElevatedNormal,
+                onSurface = colors.labelNormal,
+                surfaceVariant = colors.backgroundNormalAlternative,
+                onSurfaceVariant = colors.labelAlternative,
+                outline = colors.lineNormalNeutral,
+                error = colors.statusNegative,
+                onError = colors.staticWhite,
+                success = colors.statusPositive,
+                onSuccess = colors.staticWhite,
+                disabledContainer = colors.interactionDisable,
+                onDisabled = colors.labelDisable,
+            ),
+            typography = WeftTypography(
+                display = typography.display1Bold,
+                headline = typography.heading1Bold,
+                title = typography.title1Bold,
+                body = typography.body1ReadingRegular,
+                label = typography.label1Medium,
+                caption = typography.caption1Regular,
+            ),
+            shapes = WeftShapes(
+                // Montage's OneIdShapes are 4/4/8 dp; the adapter restates them with foundation
+                // shapes so it never needs a Material 3 type on its compile classpath.
+                small = RoundedCornerShape(4.dp),
+                medium = RoundedCornerShape(8.dp),
+                large = RoundedCornerShape(16.dp),
+                pill = CircleShape,
+            ),
+        )
+    }
+
+    @Composable
+    override fun scaffold(
+        modifier: Modifier,
+        topBar: (@Composable () -> Unit)?,
+        bottomBar: (@Composable () -> Unit)?,
+        contentWindowInsets: WindowInsets,
+        content: @Composable (PaddingValues) -> Unit,
+    ) {
+        // Montage publishes no scaffold, so the frame applies the insets on its own container and
+        // hands the content zero padding. The bars sit inside the safe area, as an app expects.
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(DesignSystemTheme.colors.backgroundNormalNormal)
+                .windowInsetsPadding(contentWindowInsets),
+        ) {
+            topBar?.invoke()
+            Box(modifier = Modifier.weight(1f)) {
+                content(PaddingValues(0.dp))
+            }
+            bottomBar?.invoke()
+        }
+    }
+
+    @Composable
+    override fun text(
+        text: String,
+        modifier: Modifier,
+        role: WeftTextRole,
+        color: Color,
+        maxLines: Int,
+        overflow: TextOverflow,
+        textAlign: TextAlign?,
+    ) {
+        val style = roleStyle(role, DesignSystemTheme.typography)
+        BasicText(
+            text = text,
+            modifier = modifier,
+            style = style
+                .copy(textAlign = textAlign ?: TextAlign.Unspecified)
+                .let { if (color == Color.Unspecified) it else it.copy(color = color) },
+            maxLines = maxLines,
+            overflow = overflow,
+        )
+    }
+
+    @Composable
+    override fun button(
+        text: String,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        variant: WeftButtonVariant,
+    ) {
+        when (variant) {
+            WeftButtonVariant.Primary -> WantedSolidButton(
+                text = text,
+                modifier = modifier,
+                enabled = enabled,
+                onClick = onClick,
+            )
+
+            WeftButtonVariant.Secondary -> WantedOutlinedButton(
+                modifier = modifier,
+                text = text,
+                enabled = enabled,
+                onClick = onClick,
+            )
+
+            WeftButtonVariant.Text -> WantedTextButton(
+                text = text,
+                modifier = modifier,
+                enabled = enabled,
+                onClick = onClick,
+            )
+        }
+    }
+
+    @Composable
+    override fun textField(
+        value: String,
+        onValueChange: (String) -> Unit,
+        modifier: Modifier,
+        placeholder: String,
+        enabled: Boolean,
+        singleLine: Boolean,
+    ) {
+        WantedTextField(
+            text = value,
+            modifier = modifier,
+            placeholder = placeholder,
+            enabled = enabled,
+            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            onValueChange = onValueChange,
+        )
+    }
+
+    @Composable
+    override fun switch(
+        checked: Boolean,
+        onCheckedChange: (Boolean) -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        MontageSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = modifier,
+            enabled = enabled,
+        )
+    }
+
+    @Composable
+    override fun card(
+        modifier: Modifier,
+        onClick: (() -> Unit)?,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        val colors = DesignSystemTheme.colors
+        val container = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.backgroundElevatedNormal)
+        Column(
+            modifier = if (onClick == null) {
+                container.padding(16.dp)
+            } else {
+                container.clickable(onClick = onClick).padding(16.dp)
+            },
+            content = content,
+        )
+    }
+
+    @Composable
+    override fun topBar(
+        title: String,
+        modifier: Modifier,
+        navigationIcon: (@Composable () -> Unit)?,
+        actions: @Composable RowScope.() -> Unit,
+    ) {
+        val colors = DesignSystemTheme.colors
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(colors.backgroundElevatedNormal)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            navigationIcon?.invoke()
+            BasicText(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = DesignSystemTheme.typography.title1Bold.copy(color = colors.labelNormal),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            actions()
+        }
+    }
+
+    @Composable
+    override fun divider(modifier: Modifier) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(DesignSystemTheme.colors.lineNormalNeutral),
+        )
+    }
+
+    @Composable
+    override fun surface(
+        modifier: Modifier,
+        color: Color,
+        shape: Shape?,
+        content: @Composable () -> Unit,
+    ) {
+        val colors = DesignSystemTheme.colors
+        Box(
+            modifier = modifier
+                .clip(shape ?: RoundedCornerShape(16.dp))
+                .background(if (color == Color.Unspecified) colors.backgroundNormalNormal else color),
+        ) {
+            content()
+        }
+    }
+}
+
+private data class MontageTheme(
+    override val isDark: Boolean,
+    override val colors: WeftColors,
+    override val typography: WeftTypography,
+    override val shapes: WeftShapes,
+) : WeftTheme {
+    override val designSystemId: String = "montage"
+
+    override val spacing: WeftSpacing = WeftSpacing()
+}
+
+private fun roleStyle(role: WeftTextRole, typography: MontageTypography): TextStyle = when (role) {
+    WeftTextRole.Display -> typography.display1Bold
+    WeftTextRole.Headline -> typography.heading1Bold
+    WeftTextRole.Title -> typography.title1Bold
+    WeftTextRole.Body -> typography.body1ReadingRegular
+    WeftTextRole.Label -> typography.label1Medium
+    WeftTextRole.Caption -> typography.caption1Regular
+}
+
+@Composable
+private fun MontageSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+) {
+    val colors = DesignSystemTheme.colors
+    val trackWidth = 44.dp
+    val thumbSize = 22.dp
+    val offset by animateDpAsState(if (checked) trackWidth - thumbSize - 2.dp else 2.dp)
+    Box(
+        modifier = modifier
+            .size(width = trackWidth, height = 26.dp)
+            .clip(CircleShape)
+            .background(
+                when {
+                    !enabled -> colors.interactionDisable
+                    checked -> colors.primaryNormal
+                    else -> colors.interactionInactive
+                },
+            )
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+    ) {
+        Spacer(
+            modifier = Modifier
+                .offset(x = offset, y = 2.dp)
+                .size(thumbSize)
+                .clip(CircleShape)
+                .background(if (enabled) colors.staticWhite else colors.labelDisable),
+        )
+    }
+}

@@ -11,8 +11,9 @@ If the checkout is available, consult docs/harness.md, docs/architecture/module-
 
 1. List profiles with `python3 scripts/weft.py profiles`.
 2. Print the selected plan with `python3 scripts/weft.py plan --profile <profile-id>`.
-3. Generate with `python3 scripts/weft.py scaffold --profile <profile-id> --name <kebab-case-name> --output <empty-or-new-path>`.
-4. Validate with `python3 scripts/weft.py verify --project <generated-path>`, then report generated modules and unresolved choices.
+3. Choose exactly one design system and pass it to the generator: `montage`, `material3`, or `miuix`. When the choice is unspecified, the design system defaults to Montage (`:weft-designsystem:montage`).
+4. Generate with `python3 scripts/weft.py scaffold --profile <profile-id> --name <kebab-case-name> --output <empty-or-new-path> --design-system <montage|material3|miuix>`.
+5. Validate with `python3 scripts/weft.py verify --project <generated-path>`, then report generated modules and unresolved choices.
 
 The generated client layout uses top-level `core/<capability>` and `feature/<capability>` modules without a shared/ wrapper. It includes the app shells `androidApp/`, `iosApp/`, and `build-logic/`; CMP profiles use `composeApp/`, while KMP-core profiles use `feature/home` as the presentation module and composition root.
 
@@ -20,7 +21,7 @@ The scaffold writes a hierarchical AGENTS.md landmark: a project-root `AGENTS.md
 
 The generator refuses non-empty output directories. Do not delete or overwrite existing project content to make generation succeed.
 
-The generated WEFT.md records the backend path, PKCE auth flow, required Ktor Client/Ktorfit/Kotlin Serialization stack, Montage design system, Koin Annotations composition root, `navigation: nav3-koin-getall` (Navigation 3 with `weft-navigation`, a feature `@Factory` `WeftNavEntry`, and `getAll<WeftNavEntry>()`), multi-project Gradle layout, included `build-logic`, strict dependency policy, top-level module layout, and `ios_implementation: kotlin-first`. Montage KMP is the only Compose UI/design-system library an app module may declare, and declaring Compose Material (`androidx.compose.material*`, `org.jetbrains.compose.material*`) directly is a policy violation. A module that declares Compose UI foundations also declares Montage. A client-only record uses `backend: none` and `module_layout: top-level-core-feature`, and its project contains no server or Supabase module.
+The generated WEFT.md records the backend path, PKCE auth flow, required Ktor Client/Ktorfit/Kotlin Serialization stack, the single Weft design system as `design_system: <montage|material3|miuix>`, Koin Annotations composition root, `navigation: nav3-koin-getall` (Navigation 3 with `weft-navigation`, a feature `@Factory` `WeftNavEntry`, and `getAll<WeftNavEntry>()`), multi-project Gradle layout, included `build-logic`, strict dependency policy, top-level module layout, and `ios_implementation: kotlin-first`. The default design system is montage: use it whenever the choice is unspecified, and use material3 or miuix only when the user picks that visual language. Exactly one design system is allowed, so declare one `:weft-designsystem:*` leaf and install its plugin once; app and feature modules never depend on or import montage-kmp, Compose Material/Material3, or MIUIX directly, because that is a policy violation. A module that declares Compose UI foundations also declares its one design system. A client-only record uses `backend: none` and `module_layout: top-level-core-feature`, and its project contains no server or Supabase module.
 
 ## Wire dependency injection and the Weft runtime
 
