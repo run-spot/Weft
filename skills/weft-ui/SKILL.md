@@ -1,6 +1,6 @@
 ---
 name: weft-ui
-description: "Write Weft screen UI: the WeftTheme tokens and Weft* components from :weft-core, the single design-system choice, edge-to-edge window insets on Android and the iOS safe area through WeftScaffold, and preview coverage for every composable. Use whenever you add or change a screen, a feature UI, app theme setup, window-inset handling, or a preview in a Weft app."
+description: "Write Weft screen UI: the WeftTheme tokens and Weft* components from :weft-core, the single design-system choice, edge-to-edge window insets on Android and the iOS safe area through WeftScaffold, a scrollable frame for every screen, and preview coverage for every composable. Use whenever you add or change a screen, a feature UI, app theme setup, window-inset or scroll handling, or a preview in a Weft app."
 ---
 
 # Weft UI
@@ -58,9 +58,9 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Feedback bar | `WeftSnackbarHost(rememberWeftSnackbarState())` + `state.show(...)` |
 
 Spacing, layout, scrolling, and alignment come from Compose foundation (`Column`, `Row`,
-`LazyColumn`, `Modifier.padding`), which is an approved foundation. If a component is missing, add
-it to `:weft-core` and every design-system leaf through a policy change; do not import a provider
-component into the screen.
+`LazyColumn`, `Modifier.verticalScroll`, `Modifier.padding`), which is an approved foundation. If a
+component is missing, add it to `:weft-core` and every design-system leaf through a policy change;
+do not import a provider component into the screen.
 
 ## Overlays and feedback
 
@@ -160,6 +160,71 @@ Rules that keep the safe area intact:
 - iOS needs no extra code: the same `WindowInsets.safeDrawing` carries the safe area. Do not wrap
   the app in a UIView that adds its own insets.
 
+## Keep every screen scrollable
+
+A screen is finished only when it still scrolls with its content taller than the viewport. Long
+text, a returned error, an expanded card, and an open keyboard all grow the content, so the frame
+has to absorb that growth. A screen that fits on the empty state and locks up on a real one is a
+layout bug, not a content problem.
+
+- **Every screen must remain scrollable when its content or an expanded section grows past the
+  viewport height.** Check the tallest state, not the empty one.
+- **Never stack a tall or expandable card (a status card, a form, a settings card) in a
+  non-scrolling `Column` above a `LazyColumn(Modifier.weight(1f))`.** The siblings above the list
+  keep their measured height, the list takes whatever is left, and when a card expands the list is
+  squeezed to zero: nothing on the screen scrolls and the cards below the fold are unreachable.
+  This is the home-screen layout that breaks the moment its settings card opens.
+- **Mixed cards and list: one root `LazyColumn`.** Put each card in its own `item { }` and the rows
+  in `items(...)`, so the header cards and the list scroll as one surface.
+- **Fixed content or settings: `Column(Modifier.verticalScroll(rememberScrollState()))`.**
+- A `LazyColumn(Modifier.weight(1f))` under fixed siblings is acceptable only when those siblings
+  are small and can never grow, such as a single-line filter row or a segmented control. If a
+  sibling can grow, it belongs inside the scroll container.
+- Do not nest scroll containers on the same axis. A `Column` with `Modifier.verticalScroll` does not
+  wrap a `LazyColumn`; move the column's content into the list's items instead. A horizontal
+  `LazyRow` inside a vertical list is fine.
+
+Mixed cards and a list, with the whole screen scrolling because the cards are items of the one list:
+
+```kotlin
+WeftScaffold(topBar = { WeftTopBar("Drive") }) { innerPadding ->
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .consumeWindowInsets(innerPadding),
+        contentPadding = PaddingValues(
+            start = LocalWeftTheme.current.spacing.lg,
+            end = LocalWeftTheme.current.spacing.lg,
+            top = innerPadding.calculateTopPadding() + LocalWeftTheme.current.spacing.md,
+            bottom = innerPadding.calculateBottomPadding() + LocalWeftTheme.current.spacing.xl,
+        ),
+        verticalArrangement = Arrangement.spacedBy(LocalWeftTheme.current.spacing.md),
+    ) {
+        item { RecordingCard(recording) }
+        item { WeftButton("Start recording", onClick = onStart) }
+        item { SettingsCard(settings, expanded = settingsExpanded) }
+        items(drives, key = { it.id }) { drive -> DriveRow(drive) }
+    }
+}
+```
+
+Settings or fixed content, with the `Column` itself scrolling:
+
+```kotlin
+WeftScaffold(topBar = { WeftTopBar("Settings") }) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(LocalWeftTheme.current.spacing.md),
+    ) {
+        SettingsCard(settings, expanded = true)
+        WeftButton("Save", onClick = onSave)
+    }
+}
+```
+
 ## Preview every UI composable
 
 Every concrete `@Composable` in scanned sources needs a `@Preview @Composable` wrapper with
@@ -191,3 +256,6 @@ line directly above the function.
 - `python3 scripts/weft.py verify --project <path>` for the generated-project rules.
 - Check the screen on an Android device with the status bar and gesture navigation visible, and in
   the iOS simulator, before calling the UI finished.
+- Check the tallest state of each screen — an expanded card, a long error message, a full list — on
+  a small device in portrait. Scroll to the last element; if the screen does not scroll, the frame
+  is wrong even when the empty state looks right.
