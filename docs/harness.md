@@ -83,9 +83,13 @@ A runtime-only Weft factory may use `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>
 
 The static scan reads source structure, not the assembled object graph, so a referenced contribution counts as registered even when it never reaches `Weft(...)`. Every app also ships a startup smoke test that starts the real Koin application and resolves each installed plugin, which is the runtime guarantee; the scaffold template is in [startup-smoke-test.md](../skills/weft-scaffold/references/startup-smoke-test.md).
 
-## Codex plugin
+## App Builder plugin
 
-The repo-local plugin package is `plugins/weft-app-builder`. It bundles one skills-only app-builder skill and is exposed through `.agents/plugins/marketplace.json`; it does not define an MCP server, hooks, or external authentication. After installing the repo marketplace with `codex plugin marketplace add .`, install it as `weft-app-builder@weft-local`. The plugin can use the tools available to the current Codex session and keeps Weft's mandatory app stack in its bundled reference. When working in the Weft repository, the plugin tells Codex to read the repository's current architecture docs as the source of truth.
+The package at `plugins/weft-app-builder` has one shared `skills/weft-app-builder/SKILL.md` and a bundled required-stack reference. Codex discovers the package through `.agents/plugins/marketplace.json`, Claude Code through `.claude-plugin/marketplace.json`, and Gemini CLI through `gemini-extension.json` at the package root. The native manifests share a name and version with the portable manifest. Claude Code and Gemini CLI discover the default package-local `skills/` directory; neither needs a second copy of the skill.
+
+Follow the [installation instructions](../README.md#install-the-weft-app-builder-plugin). With the Weft checkout available, the repository's current architecture docs remain authoritative. The installed skill can use the tools made available by its host session, but the package does not install external tools or include a second copy of the scaffold CLI.
+
+Run `./scripts/verify.sh` after package changes. It checks manifest consistency, marketplace paths, and the shared skill files. For native smoke tests, validate the Claude Code manifest with `claude plugin validate ./plugins/weft-app-builder` and confirm Gemini CLI discovers the skill after installing the extension. See the [Claude Code manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference) and [Gemini CLI extension reference](https://geminicli.com/docs/extensions/reference/).
 
 ## Profiles
 
