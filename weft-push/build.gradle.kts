@@ -2,6 +2,7 @@
 
 plugins {
     id("weft.kmp-library")
+    id("weft.kmp-desktop")
     id("weft.maven-publish")
     id("weft.koin")
 }

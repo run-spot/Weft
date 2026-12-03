@@ -27,7 +27,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import java.io.File
 import java.security.KeyStore
-import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -337,7 +336,5 @@ private const val DEFAULT_RESTORE_KEY_NAME = "Android restore key"
 internal actual fun createLoginHttpClient(): HttpClient = HttpClient(OkHttp)
 
 internal actual fun secureRandomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRandom().nextBytes(it) }
-
-internal actual fun sha256(input: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(input)
 
 internal actual fun platformEpochSeconds(): Long = System.currentTimeMillis() / 1_000L

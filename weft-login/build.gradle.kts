@@ -1,5 +1,6 @@
 plugins {
     id("weft.kmp-library")
+    id("weft.kmp-desktop")
     id("weft.maven-publish")
     id("weft.koin")
 }
@@ -21,6 +22,12 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+        }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+        }
+        wasmJsMain.dependencies {
+            implementation(libs.ktor.client.js)
         }
     }
 }

@@ -59,8 +59,6 @@ internal expect fun createLoginHttpClient(): io.ktor.client.HttpClient
 
 internal expect fun secureRandomBytes(size: Int): ByteArray
 
-internal expect fun sha256(input: ByteArray): ByteArray
-
 internal expect fun platformEpochSeconds(): Long
 
 internal fun secureRandomBase64Url(byteCount: Int): String = base64Url(secureRandomBytes(byteCount))

@@ -7,7 +7,7 @@
 ## Entry points
 
 - `weft.kmp-library.gradle.kts` sets the KMP targets, toolchain, and publication conventions every library module applies.
-- `weft.kmp-desktop.gradle.kts` adds opt-in JVM 17 and Browser/Wasm targets for Phase 1 modules.
+- `weft.kmp-desktop.gradle.kts` adds opt-in JVM 17 and Browser/Wasm targets for Desktop and Web-enabled modules.
 - `weft.compose.gradle.kts`, `weft.koin.gradle.kts`, `weft.jvm.gradle.kts`, and `weft.maven-publish.gradle.kts` each add one convention; a module build file applies the ones it needs and never repeats their setup.
 
 ## Dependencies
