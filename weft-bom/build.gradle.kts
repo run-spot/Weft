@@ -21,6 +21,7 @@ dependencies {
         api(project(":weft-push"))
         api(project(":weft-bluetooth"))
         api(project(":weft-navigation"))
+        api(project(":weft-webview"))
         if (weftLiveReleaseEnabled.get()) {
             api(project(":weft-live"))
         }
