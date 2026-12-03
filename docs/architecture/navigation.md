@@ -15,7 +15,7 @@ Weft apps use JetBrains Navigation 3 (`nav3`) as the only navigation library. Th
 
 The navigation coordinates are part of the required app stack in [`harness/dependency-policy.json`](../../harness/dependency-policy.json); a feature module declares the Navigation 3 artifacts it uses directly, and the presentation module also declares `weft-navigation`. Compose Navigation (`androidx.navigation:navigation-compose`), Voyager, Decompose, and app-owned back-stack libraries are not approved alternatives.
 
-Measured together on 2026-12-02: Kotlin 2.4.21, Compose Multiplatform 1.12.1, Navigation 3 1.2.0, Lifecycle 2.10.0, NavigationEvent 1.1.0, SavedState 1.4.0, Koin 4.2.2, and the Koin Compiler Plugin 1.2.1. Treat the tuple as supported only while both CI `verify` jobs compile the Android and Apple targets.
+Measured together on 2026-12-03: Kotlin 2.4.21, Compose Multiplatform 1.12.1, Navigation 3 1.2.0, Lifecycle 2.11.0-rc01, NavigationEvent 1.1.0, SavedState 1.4.0, Koin 4.2.2, and the Koin Compiler Plugin 1.2.1. `lifecycle-viewmodel-navigation3` publishes Apple artifacts only from the 2.11 line; 2.10.0 ships common metadata and Android alone, which breaks the common metadata build once the iOS targets are enabled. Treat the tuple as supported only while both CI `verify` jobs compile the Android and Apple targets.
 
 ## Feature module: route keys plus one `@Factory` entry
 
