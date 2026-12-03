@@ -15,8 +15,16 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.foundation)
             // The snackbar host retires a message after its duration, so the contract reaches
-            // kotlinx.coroutines.delay through a LaunchedEffect.
-            implementation(libs.kotlinx.coroutines.core)
+            // kotlinx.coroutines.delay through a LaunchedEffect. The game controller publishes its
+            // lifecycle as a `StateFlow` and its bridge messages as a `Flow`, so the coroutines
+            // types are part of the public API rather than an internal detail.
+            api(libs.kotlinx.coroutines.core)
+            // The game surface ships a design-time placeholder; the annotation is the only tooling
+            // type the module needs, so consumers do not inherit a preview runtime.
+            implementation(libs.compose.ui.tooling.preview)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

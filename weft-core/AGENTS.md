@@ -44,6 +44,20 @@ Three pieces of the contract reach beyond installation:
   that applies its `innerPadding` stays clear of the status bar, display cutout, gesture bar, and
   iOS safe area, and its `snackbarHost` slot keeps the feedback bar above the bottom bar.
 
+## Game contract
+
+- Package `run.thespot.weft.core.game` holds the provider-neutral game capability: `WeftGameEngine`
+  (installed under `WeftGameEngine::class`, so one engine per runtime), the `WeftGamePlugin` base
+  class, `WeftGameController` with its `StateFlow` lifecycle and replaying inbound message flow,
+  `WeftGameState`, `WeftGameMessage`, `WeftGameBridge`, and `WeftGameView` /
+  `rememberWeftGameController` with a HUD overlay.
+- `WeftGameViewPreview` installs a placeholder engine, so the surface and the overlay stay
+  previewable without a player. Every concrete composable here stays preview-covered.
+- `WeftGameController` publishes `Flow` and `StateFlow`, which makes `kotlinx-coroutines-core` an API
+  dependency of this module; the preview annotation adds `compose-ui-tooling-preview` as an
+  implementation dependency only.
+- See `docs/architecture/games.md` for the engine contract and `:weft-game:unity`.
+
 ## Entry points
 
 - `Weft.kt` and `WeftPlugin.kt` define the installation contract, and `WeftContribution.kt` is the modular entry point for a library that registers its own plugins.
@@ -53,7 +67,7 @@ Three pieces of the contract reach beyond installation:
 ## Dependencies
 
 - Depends on: the Kotlin standard library and Compose runtime, UI, and foundation; no vendor SDK and no Koin.
-- Depended on by: every capability leaf (`:weft-map:*`, `:weft-designsystem:*`, `:weft-sensor:*`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-live`) and every consuming app.
+- Depended on by: every capability leaf (`:weft-map:*`, `:weft-designsystem:*`, `:weft-sensor:*`, `:weft-game:*`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-live`) and every consuming app.
 
 ## Milestones
 

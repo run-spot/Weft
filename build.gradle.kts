@@ -11,6 +11,7 @@ val weftLibraryProjects = listOf(
     ":weft-designsystem:material3",
     ":weft-designsystem:miuix",
     ":weft-sensor:gps",
+    ":weft-game:unity",
     ":weft-login",
     ":weft-push",
     ":weft-bluetooth",
@@ -30,6 +31,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-designsystem:material3:publishToMavenCentral",
             ":weft-designsystem:miuix:publishToMavenCentral",
             ":weft-sensor:gps:publishToMavenCentral",
+            ":weft-game:unity:publishToMavenCentral",
             ":weft-login:publishToMavenCentral",
             ":weft-push:publishToMavenCentral",
             ":weft-bluetooth:publishToMavenCentral",
@@ -69,6 +71,7 @@ tasks.register("verify") {
     dependsOn(
         "verifyWeftMapLayout",
         "verifyWeftSensorLayout",
+        "verifyWeftGameLayout",
         "verifyWeftDesignSystemLayout",
         "verifyKakaoMapPublication",
         "verifyNaverMapPublication",
@@ -105,6 +108,23 @@ tasks.register("verifyWeftSensorLayout") {
         }
         check(sensorNamespace.tasks.names.none { it.startsWith("publish") }) {
             "The :weft-sensor namespace project must not publish an artifact."
+        }
+    }
+}
+
+tasks.register("verifyWeftGameLayout") {
+    group = "verification"
+    description = "Checks that the game namespace contains only published engine leaves."
+    doLast {
+        val gameNamespace = project(":weft-game")
+        check(gameNamespace.childProjects.keys == setOf("unity")) {
+            "Expected :weft-game:unity as the game leaf, found ${gameNamespace.childProjects.keys}"
+        }
+        check(gameNamespace.tasks.findByName("check") == null) {
+            "The :weft-game namespace project must not own a check task."
+        }
+        check(gameNamespace.tasks.names.none { it.startsWith("publish") }) {
+            "The :weft-game namespace project must not publish an artifact."
         }
     }
 }
@@ -229,6 +249,7 @@ tasks.register("verifyWeftBomPublication") {
                     "weft-designsystem-material3",
                     "weft-designsystem-miuix",
                     "weft-gps",
+                    "weft-game-unity",
                     "weft-login",
                     "weft-push",
                     "weft-bluetooth",
@@ -328,6 +349,12 @@ gradle.taskGraph.whenReady {
         check(":weft-sensor:gps:check" in taskPaths) {
             "Root verification must check the :weft-sensor:gps leaf."
         }
+        check(":weft-game:check" !in taskPaths) {
+            "Root verification must not request the :weft-game namespace check task."
+        }
+        check(":weft-game:unity:check" in taskPaths) {
+            "Root verification must check the :weft-game:unity leaf."
+        }
         check(":weft-designsystem:check" !in taskPaths) {
             "Root verification must not request the :weft-designsystem namespace check task."
         }
@@ -352,6 +379,12 @@ gradle.taskGraph.whenReady {
         }
         check(":weft-sensor:gps:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-sensor:gps leaf."
+        }
+        check(":weft-game:publishToMavenCentral" !in taskPaths) {
+            "Release publication must not publish the :weft-game namespace project."
+        }
+        check(":weft-game:unity:publishToMavenCentral" in taskPaths) {
+            "Release publication must publish the :weft-game:unity leaf."
         }
         check(":weft-bluetooth:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-bluetooth leaf."

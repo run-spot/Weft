@@ -16,6 +16,7 @@ dependencies {
         api(project(":weft-designsystem:material3"))
         api(project(":weft-designsystem:miuix"))
         api(project(":weft-sensor:gps"))
+        api(project(":weft-game:unity"))
         api(project(":weft-login"))
         api(project(":weft-push"))
         api(project(":weft-bluetooth"))

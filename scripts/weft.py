@@ -31,6 +31,7 @@ REQUIRED_SKILLS = [
     "weft-scaffold",
     "weft-apple-bridge",
     "weft-review",
+    "weft-game",
 ]
 PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,62}$")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)]+)\)")
@@ -206,6 +207,22 @@ REQUIRED_SKILL_RULES = {
         "WEFT_ALLOW_DETACHED_CONTRIBUTION",
         "startup smoke test",
     ),
+    "weft-game": (
+        "dependency-policy.md",
+        "exactly one game engine",
+        "WeftGameEngine",
+        "WeftGameController",
+        "Unity as a Library",
+        "unityLibrary",
+        "UnityFramework",
+        "arm64-v8a",
+        "ProGuard",
+        "Preview every UI composable",
+        "verifyWeftPlugins",
+        "WEFT_MISSING_COMPOSE_PREVIEW",
+        "hierarchical AGENTS.md landmark",
+        "verifyWeftAgents",
+    ),
     "weft-apple-bridge": (
         "dependency-policy.md",
         "UIApplicationDelegate",
@@ -292,6 +309,8 @@ CAPABILITY_PLUGIN_TYPES: dict[str, str] = {
     "Material3DesignSystemKoinModule": "WeftDesignSystem",
     "MiuixDesignSystemWeftContribution": "WeftDesignSystem",
     "MiuixDesignSystemKoinModule": "WeftDesignSystem",
+    "UnityGameWeftContribution": "WeftGameEngine",
+    "UnityGameKoinModule": "WeftGameEngine",
 }
 SHARED_BINDING_TYPES = ("WeftContribution", "WeftNavEntry")
 DESIGN_SYSTEM_TYPE = "WeftDesignSystem"
@@ -307,6 +326,7 @@ PLUGIN_SYMBOL_TYPES: dict[str, str] = {
     "MontageDesignSystem": DESIGN_SYSTEM_TYPE,
     "Material3DesignSystem": DESIGN_SYSTEM_TYPE,
     "MiuixDesignSystem": DESIGN_SYSTEM_TYPE,
+    "UnityGame": "WeftGameEngine",
 }
 DI_ALLOW_SHARED_BINDING_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_SHARED_BINDING[ \t]*:[ \t]*\S")
 DI_ALLOW_DETACHED_CONTRIBUTION_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_DETACHED_CONTRIBUTION[ \t]*:[ \t]*\S")
