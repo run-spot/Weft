@@ -28,7 +28,7 @@
       ]
     },
     { "groupPrefix": "org.jetbrains.compose." },
-    { "groupPrefix": "org.jetbrains.androidx.lifecycle." },
+    { "group": "org.jetbrains.androidx.lifecycle", "artifactPrefix": "lifecycle-" },
     { "groupPrefix": "androidx.compose." },
     { "group": "androidx.activity", "artifactPrefix": "activity-" },
     { "group": "androidx.lifecycle", "artifactPrefix": "lifecycle-" },

@@ -34,7 +34,7 @@ Maven Central distributes the Kotlin bridge artifact; it does not embed the Swif
 
 `python3 scripts/weft.py verify --project <path>` checks direct Maven dependencies when Gradle build files are present. The verifier supports direct coordinates, `add`/`addProvider` configuration declarations, and aliases from the default `gradle/libs.versions.toml` catalog. Unsupported or unresolved dependency notation fails closed and requires conversion to a checked form before approval. Do not hide application dependencies in convention plugins or indirect build logic; declare them in the application module so the policy check can inspect them.
 
-The server is a separate optional profile. Server-only dependencies are outside the app allowlist and must follow the selected backend architecture.
+Spring Boot server modules are outside the app allowlist and must follow the selected Spring backend architecture.
 
 ## References
 

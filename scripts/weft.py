@@ -269,13 +269,51 @@ def verify_skills() -> list[str]:
     return errors
 
 
+def verify_dependency_policy() -> list[str]:
+    if not DEPENDENCY_POLICY_PATH.is_file():
+        return ["missing dependency allowlist: harness/dependency-policy.json"]
+    try:
+        policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"cannot load dependency allowlist: {error}"]
+    if policy.get("schemaVersion") != 1 or policy.get("mode") != "strict-direct-dependency-allowlist":
+        return ["dependency allowlist has an unsupported schema or mode"]
+    rules = policy.get("allowedCoordinates")
+    if not isinstance(rules, list) or not rules:
+        return ["dependency allowlist must declare a non-empty allowedCoordinates list"]
+
+    errors: list[str] = []
+    valid_keys = {"group", "groupPrefix", "artifacts", "artifactPrefix"}
+    for index, rule in enumerate(rules):
+        if not isinstance(rule, dict):
+            errors.append(f"dependency allowlist rule #{index} must be an object")
+            continue
+        unknown = set(rule) - valid_keys
+        if unknown:
+            errors.append(f"dependency allowlist rule #{index} has unknown keys: {sorted(unknown)}")
+        has_group = isinstance(rule.get("group"), str) and bool(rule["group"].strip())
+        has_group_prefix = isinstance(rule.get("groupPrefix"), str) and bool(rule["groupPrefix"].strip())
+        if has_group == has_group_prefix:
+            errors.append(f"dependency allowlist rule #{index} must set exactly one of group or groupPrefix")
+        if "artifacts" in rule:
+            artifacts = rule["artifacts"]
+            if not isinstance(artifacts, list) or not artifacts or not all(isinstance(a, str) and a for a in artifacts):
+                errors.append(f"dependency allowlist rule #{index} artifacts must be a non-empty list of strings")
+        if "artifactPrefix" in rule:
+            prefix = rule["artifactPrefix"]
+            if not isinstance(prefix, str) or not prefix:
+                errors.append(f"dependency allowlist rule #{index} artifactPrefix must be a non-empty string")
+        if has_group and "artifacts" not in rule and "artifactPrefix" not in rule:
+            errors.append(f"dependency allowlist rule #{index} with exact group must specify artifacts or artifactPrefix")
+    return errors
+
+
 def verify_toolkit(profiles: dict[str, dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     for path in REQUIRED_DOCS:
         if not (ROOT / path).is_file():
             errors.append(f"missing required document: {path}")
-    if not DEPENDENCY_POLICY_PATH.is_file():
-        errors.append("missing dependency allowlist: harness/dependency-policy.json")
+    errors.extend(verify_dependency_policy())
     errors.extend(verify_skills())
     errors.extend(verify_relative_markdown_links())
     errors.extend(verify_repository_language())
@@ -417,14 +455,19 @@ def load_catalog_coordinates(project: Path) -> dict[str, tuple[str, str]]:
 def coordinate_is_approved(group: str, artifact: str, policy: dict[str, Any]) -> bool:
     for rule in policy.get("allowedCoordinates", []):
         if "groupPrefix" in rule:
-            group_matches = group.startswith(rule["groupPrefix"])
+            prefix = rule["groupPrefix"]
+            group_matches = group.startswith(prefix) and (not prefix.endswith(".") or len(group) > len(prefix))
         else:
             group_matches = group == rule.get("group")
         if not group_matches:
             continue
-        allowed_artifacts = rule.get("artifacts", [])
+        allowed_artifacts = rule.get("artifacts")
         artifact_prefix = rule.get("artifactPrefix")
-        if artifact in allowed_artifacts or (artifact_prefix and artifact.startswith(artifact_prefix)):
+        if allowed_artifacts is None and artifact_prefix is None:
+            return True
+        if (allowed_artifacts and artifact in allowed_artifacts) or (
+            artifact_prefix and artifact.startswith(artifact_prefix)
+        ):
             return True
     return False
 

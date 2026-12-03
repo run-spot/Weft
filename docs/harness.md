@@ -7,7 +7,7 @@ The Weft harness converts a selected architecture profile into a reviewable proj
 - profiles: list available profiles and descriptions.
 - plan: print a profile's modules and intent without writing files.
 - scaffold: create WEFT.md, a project README, module READMEs, and empty module/source-set directories.
-- verify: validate profile JSON, required docs, skill frontmatter, Markdown links, generated module layouts, the strict application dependency policy, and generated BOM coordinates/constraints.
+- verify: validate profile JSON, required docs, dependency policy schema, skill frontmatter, Markdown links, generated module layouts, and the strict application dependency policy. (`./scripts/verify.sh` runs `weft.py verify` and the harness unit tests; `./gradlew verify` validates library builds, POM metadata, and generated BOM coordinates/constraints.)
 
 The scaffold records the selected backend, `auth_flow: oauth2-authorization-code-pkce`, `dependency_policy: strict-direct-dependency-allowlist`, and `ios_implementation: kotlin-first` in WEFT.md. Every profile must select Spring Boot or Supabase; a no-backend profile is not supported. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. Unsupported dependency notation fails closed. Skills are also checked for backend-choice, PKCE, dependency, and Kotlin-first Apple-platform rules. This version does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
 
