@@ -26,6 +26,8 @@ import java.io.File
  *
  * Runs as part of `check`, so it needs no network and never touches a provider. A finding reports a
  * category and `file:line` only; the value is never carried into the model or the message.
+  *
+ * The offline scan also fails builds that wire the graph with the Koin DSL or build the Weft runtime by enumerating `install(...)`; runtime-only cases require the documented reason-marked file-level opt-outs.
  */
 @DisableCachingByDefault(because = "The offline source scan only reports findings and produces no reusable outputs.")
 public abstract class WeftPluginsVerifyTask : DefaultTask() {

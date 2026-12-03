@@ -52,6 +52,7 @@ class SecretScannerTest {
         val token = jwt("""{"iss":"supabase","ref":"project","role":"anon","iat":1700000000}""")
         val analysis = analyzeOne(
             """
+            // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for credential scanning
             val weft = Weft {
                 install(SupabaseClient) {
                     url = "https://project.supabase.co"

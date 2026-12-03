@@ -33,6 +33,8 @@ public fun WeftDemoApp() {
         val entries = remember(koin) { koin.getAll<WeftNavEntry>() }
         val controller = remember(koin) { koin.get<WeftNavController>() }
         val session = remember(koin) { koin.get<DemoSession>() }
+        // WEFT_ALLOW_MANUAL_WEFT_INSTALL: the demo installs the map only when a session supplies a
+        // native app key, which cannot be expressed as a fixed Koin property.
         val weft = remember(session.activeNativeAppKey) {
             Weft {
                 if (session.activeNativeAppKey.isNotBlank()) {

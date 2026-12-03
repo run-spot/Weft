@@ -31,11 +31,12 @@ internal class WeftAnalysis(
     val previewCount: Int,
     val missingPreviews: List<MissingPreview>,
     val unsupportedAnnotationAliases: List<UnsupportedAnnotationAlias>,
+    val diIssues: List<DiIssue>,
 ) {
     val isValid: Boolean
         get() = missingLookups.isEmpty() && credentialIssues.isEmpty() &&
             secretIssues.isEmpty() && missingPreviews.isEmpty() &&
-            unsupportedAnnotationAliases.isEmpty()
+            unsupportedAnnotationAliases.isEmpty() && diIssues.isEmpty()
 }
 
 /**
@@ -43,7 +44,8 @@ internal class WeftAnalysis(
  *
  * The checks are intentionally conservative. A plugin symbol that cannot be tied to a declaration is
  * reported as unresolved rather than assumed missing, because the declaration may live in a
- * dependency; a build fixes that by listing the symbol in `weft { pluginTypes { ... } }`.
+ * dependency; a build fixes that by listing the symbol in `weft { pluginTypes { ... } }`. The offline
+ * scan also rejects hand-written Koin DSL modules and app-owned `Weft { install(...) }` factories.
  */
 internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
     fun analyze(files: List<KotlinSourceFile>): WeftAnalysis {
@@ -93,6 +95,7 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
         val secretIssues = parsed.flatMap { it.secretIssues }
             .distinctBy { it.rule to it.location.path to it.location.line to it.property }
         val previews = analyzePreviews(parsed)
+        val diIssues = WeftDiAnalyzer.analyze(files)
 
         return WeftAnalysis(
             installedTypes = installedTypes,
@@ -106,6 +109,7 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
             previewCount = previews.previewCount,
             missingPreviews = previews.missing,
             unsupportedAnnotationAliases = previews.unsupportedAliases,
+            diIssues = diIssues,
         )
     }
 

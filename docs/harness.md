@@ -7,7 +7,7 @@ The Weft harness converts a selected architecture profile into a reviewable proj
 - profiles: list available profiles and descriptions.
 - plan: print a profile's modules and intent without writing files.
 - scaffold: create WEFT.md, a project README, module READMEs, and empty module/source-set directories.
-- verify: validate profile JSON, required docs, skill frontmatter, Markdown links, module `AGENTS.md` landmarks, generated module layouts, the strict application dependency policy, and generated BOM coordinates/constraints.
+- verify: validate profile JSON, required docs, skill frontmatter, Markdown links, module `AGENTS.md` landmarks, generated module layouts, the strict application dependency policy, the dependency-injection wiring policy, and generated BOM coordinates/constraints.
 
 The scaffold records the selected backend, `module_layout: top-level-core-feature`, `auth_flow: oauth2-authorization-code-pkce`, `app_stack: weft-standard`, `navigation: nav3-koin-getall`, `dependency_policy: required-stack-and-strict-allowlist`, `gradle_structure: multi-project-with-build-logic`, and `ios_implementation: kotlin-first` in WEFT.md. A client-only scaffold records `backend: none` and contains no server or Supabase module. Every profile requires Ktor Client, Ktorfit, Kotlin Serialization, Koin Annotations, Montage, Navigation 3 through `weft-navigation`, a multi-project layout, and an included `build-logic` build. Every Gradle project applies a `weft.*` convention plugin. The supported backend paths are Spring Boot, Supabase, and client-only; client-only means no Weft-operated backend is generated. PKCE is a Weft native sign-in policy and does not inherently require an application backend. When Gradle build files are present, project verification checks the required module ownership, convention build, stack coordinates, direct dependency coordinates, `add`/`addProvider` declarations, and aliases from the default version catalog against `harness/dependency-policy.json`. It enforces the top-level `core/<capability>` and `feature/<capability>` namespaces and rejects a `shared/` wrapper directory. Montage KMP is the only Compose UI/design-system library an app module may declare; declaring Compose Material (`androidx.compose.material*`, `org.jetbrains.compose.material*`) directly is a policy violation, and a module declaring Compose UI foundations must also declare Montage. Both `verifyWeftDependencies` and `python3 scripts/weft.py verify` enforce these rules. Skills are also checked for backend-choice, PKCE, the required stack, and Kotlin-first Apple-platform rules. This version still does not generate Gradle build files, an Xcode project, dependency versions, or feature code. Do not describe its output as a buildable app.
 
@@ -30,6 +30,31 @@ same change; a generated or vendored consumer module can disable the rule with
 ## Compose preview policy
 
 Every concrete `@Composable` in scanned Weft sources is preview-required because the structural scanner cannot infer whether it renders UI. `verifyWeftPlugins` (offline, part of `check`) fails when a scanned concrete composable has no `@Preview @Composable` coverage, reporting the name and `file:line`; a scanned preview covers a target only through a unique unqualified direct call resolved by same-package visibility or a direct explicit import. The scanner recognizes `androidx.compose.runtime.Composable`, `androidx.compose.ui.tooling.preview.Preview`, and the legacy `org.jetbrains.compose.ui.tooling.preview.Preview`, including direct imports, import aliases, and source `typealias` chains to them; external typealiases are outside its guarantee. A non-previewable adapter uses `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` on that function only, with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` on the directly preceding line. The skills require deterministic fake state and no network or production credentials in previews; the structural scanner does not verify these data/network properties.
+
+## Dependency injection and Weft runtime wiring
+
+The offline checks report two blocked patterns: a hand-written Koin DSL graph and an app-owned `Weft { install(...) }` runtime factory. Each finding reports only `file:line`; the report does not reproduce source. It includes the accepted pattern and the reason-marked file-level opt-outs.
+
+Koin Annotations builds the graph, and capability contributions build the Weft runtime:
+
+```kotlin
+@Module
+@ComponentScan
+@Configuration
+class AppWeftModule {
+    @Single
+    fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+}
+
+@KoinApplication
+class AppKoinApplication
+
+startKoin<AppKoinApplication> {
+    properties(mapOf("weft.kakaoMap.nativeAppKey" to kakaoNativeAppKey))
+}
+```
+
+A runtime-only Weft factory may use `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only Koin DSL module with no annotation equivalent may use `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Each marker is file-level and requires a written reason. `verifyWeftPlugins` runs inside `check`, and `python3 scripts/weft.py verify` applies the same wiring checks to a generated project.
 
 ## Codex plugin
 

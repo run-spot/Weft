@@ -25,7 +25,28 @@ Use the module ownership and library baseline in [the required stack reference](
 ## Implement the required baseline
 
 - Keep Ktor Client, Ktorfit, Kotlin Serialization, and platform engines in `core/network`.
-- Use Koin Annotations and its Compiler Plugin at the app composition root. Keep `:weft-core` independent of Koin and aggregate `WeftContribution` values in the app.
+- Use Koin Annotations and its Compiler Plugin at the app composition root. Keep `:weft-core` independent of Koin and aggregate `WeftContribution` values in the app. Declare the annotated graph and contribution-built runtime as follows:
+
+  ```kotlin
+  @Module
+  @ComponentScan
+  @Configuration
+  class AppWeftModule {
+      @Single
+      fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+  }
+
+  @KoinApplication
+  class AppKoinApplication
+
+  startKoin<AppKoinApplication> {
+      properties(mapOf("weft.kakaoMap.nativeAppKey" to kakaoNativeAppKey))
+  }
+  ```
+
+  Use `@Module`, `@ComponentScan`, and `@Configuration` on the module class, `@Single` or `@Factory` on definitions, and constructor injection. Never build the graph with `module { single { ... } }`, `factory { ... }`, `singleOf(...)`, `factoryOf(...)`, `scoped(...)`, or `startKoin { modules(module { ... }) }`. Never enumerate plugins in app code with `Weft { install(...) }`; use `Weft(getAll<WeftContribution>())` or the `@Single` definition above.
+
+  A configuration that genuinely exists only at runtime may keep one manual factory with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`. A runtime-only DSL module with no annotation equivalent requires `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both markers are file-level and need a written reason; they are the only accepted opt-outs.
 - Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (androidx.compose.material*, org.jetbrains.compose.material*) directly is a policy violation. Use Montage theme, tokens, and components; add missing components to Montage or Weft through a policy change, never an app workaround.
 - Use Navigation 3 (`nav3`) with `run.thespot.weft:weft-navigation`: each feature module declares `@Serializable` `NavKey` routes and a `@Factory` `WeftNavEntry`, and the presentation module collects them with `koin.getAll<WeftNavEntry>()` before rendering `WeftNavHost`. Keep the `WeftNavTransitions` push, pop, and predictive defaults; do not add a second navigation library.
 - Use a Gradle multi-project build, a central `gradle/libs.versions.toml`, an included `build-logic`, and a `weft.*` convention plugin for every Gradle project module.

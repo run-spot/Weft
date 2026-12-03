@@ -195,6 +195,7 @@ class WeftGradlePluginTest {
         writeSource(
             "src/commonMain/kotlin/Map.kt",
             """
+            // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for plugin installation analysis
             object NaverMap : WeftPlugin<MapConfig, MapPlugin> {
                 override val type: KClass<MapPlugin> = MapPlugin::class
             }
@@ -209,6 +210,24 @@ class WeftGradlePluginTest {
             """,
         )
         projectWithPlugin().pluginsVerification().verify()
+    }
+
+    @Test
+    fun offlineCheckFailsOnManualKoinDsl() {
+        writeSource(
+            "src/commonMain/kotlin/Graph.kt",
+            """
+            import org.koin.dsl.module
+
+            val graph = module {
+                single { "graph" }
+            }
+            """,
+        )
+        val error = assertFailsWith<GradleException> {
+            projectWithPlugin().pluginsVerification().verify()
+        }
+        assertTrue(error.message.orEmpty().contains("Koin DSL"), error.message.orEmpty())
     }
 
     @Test
@@ -402,6 +421,7 @@ class WeftGradlePluginTest {
         writeSource(
             "src/commonMain/kotlin/Screen.kt",
             """
+            // WEFT_ALLOW_MANUAL_WEFT_INSTALL: fixture for offline health-check isolation
             import androidx.compose.runtime.Composable
             import androidx.compose.ui.tooling.preview.Preview
 

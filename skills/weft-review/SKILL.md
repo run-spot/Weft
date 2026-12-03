@@ -1,6 +1,6 @@
 ---
 name: weft-review
-description: "Review a KMP/CMP project's module boundaries, platform interop, toolchain claims, and generated Weft profile. Use for architecture reviews or before promoting a scaffold to a supported template."
+description: "Review a KMP/CMP project's module boundaries, platform interop, toolchain claims, generated Weft profile, Koin Annotations graph, and Weft runtime wiring. Use for architecture reviews, before promoting a scaffold to a supported template, and when reviewing dependency injection or app startup wiring inside an otherwise ordinary feature change."
 ---
 
 # Weft Review
@@ -23,6 +23,8 @@ Check:
 - Client-only profiles include neither a server nor a Supabase module. Spring Boot profiles include `serverApp/` and a server feature; Supabase profiles include the `supabase/` project boundary.
 - Every direct application dependency is in `harness/dependency-policy.json`; report any unapproved or unparsed dependency as a blocking policy violation.
 - Every app contains the required Ktor Client/Ktorfit/Kotlin Serialization, Koin Annotations/Compiler Plugin, Montage, and Navigation 3 dependencies in their profile-owned modules. Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (androidx.compose.material*, org.jetbrains.compose.material*) directly is a policy violation.
+- The composition root uses Koin Annotations only: `@Module`, `@ComponentScan`, `@Configuration`, `@Single`, and `@Factory`. A hand-written Koin DSL module (`module { single { ... } }`, `factory { ... }`, `singleOf`) or `startKoin { modules(module { ... }) }` is blocking, and `verifyWeftPlugins` reports it.
+- The Weft runtime is built from capability contributions: `Weft(getAll<WeftContribution>())` or `@Single fun weft(contributions: List<WeftContribution>)`. Enumerating `install(...)` in app code is blocking unless the file records a runtime-only configuration with `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>`.
 - Every Gradle project module has a hierarchical AGENTS.md landmark: the project root `AGENTS.md` maps the modules, and each module's own `AGENTS.md` names the module and covers its role, entry points and public API, dependencies and hierarchy, module rules, and verification commands. A missing, misnamed, or placeholder document is blocking; `verifyWeftAgents` reports it.
 - The app is a Gradle multi-project build with an included `build-logic` build, a central version catalog, and a `weft.*` convention plugin applied in every Gradle project module.
 - Navigation 3 is the only navigation policy: each feature module owns `@Serializable` `NavKey` routes and a `@Factory` `WeftNavEntry`, the presentation module collects them with `getAll<WeftNavEntry>()` and renders `WeftNavHost`, and the `WeftNavTransitions` push, pop, and predictive specs are used unless a recorded decision overrides them. A second navigation library is blocking.

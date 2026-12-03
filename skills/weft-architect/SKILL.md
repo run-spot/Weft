@@ -1,6 +1,6 @@
 ---
 name: weft-architect
-description: "Choose a KMP/CMP project shape, backend path, and module architecture from product requirements. Use before creating or migrating a multiplatform app; do not use for ordinary feature implementation."
+description: "Choose a KMP/CMP project shape, backend path, module architecture, and dependency-injection wiring. Use whenever you create, migrate, extend, or wire a Weft app: choosing a profile, adding a module or feature, or writing app startup, DI registration, or Weft runtime construction. Do not use for a styling-only change inside one existing screen."
 ---
 
 # Weft Architect
@@ -31,6 +31,37 @@ App screens and lifecycle behavior stay in Kotlin in every profile.
 Apply the dependency policy as a required stack plus hard allowlist. Every app uses Ktor Client, Kotlin Serialization JSON, and Ktorfit in `core/network`; Koin Annotations and the Koin Compiler Plugin at the composition root; Navigation 3 through `run.thespot.weft:weft-navigation` for app navigation; a Gradle multi-project build; and an included `build-logic` build with `weft.*` convention plugins. Montage KMP is the only Compose UI/design-system library an app module may declare, and declaring Compose Material (`androidx.compose.material*`, `org.jetbrains.compose.material*`) directly is a policy violation. Keep `requireMontageForComposeUi` enabled (the default) so a module using Compose UI foundations also declares Montage; when a component is missing, add it to Montage rather than working around it in the app. Preview every UI composable: every concrete `@Composable` in scanned sources ships with a `@Preview @Composable` wrapper that supplies deterministic sample state, and `verifyWeftPlugins` fails the build when that coverage is missing. A composable that cannot render in a preview uses a function-level `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` with an adjacent reason comment. The scanner does not prove sample data is fake or preview code is offline; review those requirements separately. Use the profile's standard module mapping and never present these choices as optional. App modules may also directly use approved Weft artifacts and listed Kotlin/Compose/platform foundations. Do not recommend an unlisted library as a convenience or waive the policy for a project. In particular, do not add the Supabase Kotlin SDK directly to an app module; use the Weft login abstraction and approved networking. If a capability is missing, record a policy blocker and propose adding it to Weft or Montage through an explicit policy change.
 
 Navigation 3 is the only navigation policy. Choose the Weft Navigation 3 pattern: each feature module declares its `@Serializable` `NavKey` routes and one `WeftNavEntry` annotated with Koin `@Factory`, the presentation module collects them with `koin.getAll<WeftNavEntry>()`, and the app renders `WeftNavHost`. The default `WeftNavTransitions` push, pop, and predictive transition set stays in place unless a design decision records an override. Never add Compose Navigation, Voyager, Decompose, or an app-owned back-stack library.
+
+## Wire dependency injection and the Weft runtime
+
+Use this app composition root:
+
+```kotlin
+@Module
+@ComponentScan
+@Configuration
+class AppWeftModule {
+    @Single
+    fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+}
+
+@KoinApplication
+class AppKoinApplication
+
+startKoin<AppKoinApplication> {
+    properties(mapOf("weft.kakaoMap.nativeAppKey" to kakaoNativeAppKey))
+}
+```
+
+Koin Annotations is the only accepted dependency injection graph: annotate the module class with `@Module`, `@ComponentScan`, and `@Configuration`; annotate definitions with `@Single` or `@Factory`; use constructor injection for dependencies.
+
+A hand-written Koin DSL module is a policy violation. Never use `module { single { ... } }`, `factory { ... }`, `singleOf(...)`, `factoryOf(...)`, `scoped(...)`, or `startKoin { modules(module { ... }) }`. The Koin Compiler Plugin assembles annotated modules, so a DSL module loses the compile-time graph check and `verifyWeftPlugins` fails the build.
+
+Build the Weft runtime from capability contributions with `Weft(getAll<WeftContribution>())` in a Koin definition, as in the `@Single` example above. Each capability module owns its plugin registration and reads credentials from Koin properties. Enumerating plugins with `Weft { install(Gps); install(Bluetooth) }` in app code duplicates capability registration and is a policy violation.
+
+The only exception is configuration that genuinely exists only at runtime, such as a native app key taken from the active session. Keep that `Weft { install(...) }` in one factory and write `// WEFT_ALLOW_MANUAL_WEFT_INSTALL: <reason>` in the file. A DSL module with no annotation equivalent uses `// WEFT_ALLOW_MANUAL_KOIN_DSL: <reason>`. Both markers are file-level, need a written reason, and are accepted by `verifyWeftPlugins`.
+
+Platform objects such as `Context` and `UIApplicationDelegate` services reach the graph as Koin properties or through a platform `@Module` in that platform's source set; they do not justify a DSL module.
 
 App client modules live in top-level `core/<capability>` and `feature/<capability>` namespaces, mapped to Gradle projects `:core:<capability>` and `:feature:<capability>`. Use `androidApp/`, `iosApp/`, optional `composeApp/`, and `build-logic/` as the app shells and included conventions. Do not add a `shared/` wrapper directory. CMP profiles put the UI and Koin graph in `composeApp`; KMP-core profiles put Kotlin UI and the graph in `feature/home`.
 
