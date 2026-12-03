@@ -53,7 +53,7 @@ You are the primary user of this repository. Read in this order, then work:
 
 1. **`AGENTS.md`** at the root — workflow, the architecture invariants, and the module map.
 2. **The nearest `AGENTS.md`** in the module you are about to touch. Every module has one; that is the point of the landmark rule (`verifyWeftAgents` enforces it).
-3. **`docs/README.md`** — the page for the job: `module-layout`, `navigation`, `maps`, `sensors`, `bluetooth`, `login`, `push-notifications`, `dependency-policy`, `harness`, `maven-central-publishing`.
+3. **`docs/README.md`** — the page for the job: `module-layout`, `navigation`, `maps`, `sensors`, `bluetooth`, `games`, `login`, `push-notifications`, `dependency-policy`, `harness`, `maven-central-publishing`.
 4. **The skill for the job** (below), which routes you through those docs in order.
 5. **`harness/dependency-policy.json`** before you add any dependency.
 6. **The target app's `WEFT.md`** — the recorded profile decisions you must not silently change.
@@ -67,8 +67,9 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-ui/SKILL.md`](skills/weft-ui/SKILL.md) | Writing a screen: `WeftTheme` tokens, `Weft*` components, edge-to-edge insets, `@Preview` coverage |
 | [`skills/weft-review/SKILL.md`](skills/weft-review/SKILL.md) | Auditing a project against its profile: module boundaries, DI graph, navigation, Swift usage, dependencies |
 | [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
+| [`skills/weft-game/SKILL.md`](skills/weft-game/SKILL.md) | Embedding a game engine: `UnityGame` via Unity as a Library on Android and `UnityFramework` on iOS, ProGuard/ABI rules, bridge protocol, Compose HUD |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The five focused skills above remain available in the repository.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The six focused skills above remain available in the repository.
 
 ### Ready-to-use prompts
 
@@ -198,11 +199,12 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 | `:weft-login` | `weft-login` | Supabase Auth (PKCE) and per-platform token storage | ✓ | ✓ | ✓ | ✓ |
 | `:weft-push` | `weft-push` | Firebase registration (FID), message processor, notification presentation | ✓ | ✓ | stub | stub |
 | `:weft-bluetooth` | `weft-bluetooth` | BLE central scanning and GATT communication | ✓ | ✓ | — | ✓ |
+| `:weft-game:unity` | `weft-game-unity` | `WeftGameEngine` capability: reflective `UnityPlayer` on Android, app-supplied `UnityFramework` bridge on iOS, `WeftGameView` with a Compose HUD | ✓ | ✓ | stub | stub |
 | `:weft-live` | `weft-live` | Live activities: Android Live Update notifications, Apple ActivityKit | ✓ | ✓ | — | — |
 | `:weft-gradle-plugin` | `weft-gradle-plugin` | `run.thespot.weft.verify` — the five `verifyWeft*` tasks | JVM build plugin | | | |
 | `:weft-bom` | `weft-bom` | Version constraints for the libraries above | metadata only | | | |
 
-`✓` means the capability has a working runtime; `stub` means the target compiles and keeps one shared composition root, but the capability reports itself unsupported; `—` means the target is not published for that module. Map providers fall back to an unsupported placeholder surface on Desktop and Web because neither has a Kakao or Naver maps SDK. GPS uses the W3C Geolocation API and Bluetooth uses Web Bluetooth (Chromium, secure context) on Web. Login stores tokens in Android Restore Credentials / iOS Keychain on mobile, owner-only files on Desktop, and `localStorage` on Web.
+`✓` means the capability has a working runtime; `stub` means the target compiles and keeps one shared composition root, but the capability reports itself unsupported; `—` means the target is not published for that module. Map providers fall back to an unsupported placeholder surface on Desktop and Web because neither has a Kakao or Naver maps SDK, and the Unity leaf does the same because a Unity export carries no Desktop JVM or browser player. GPS uses the W3C Geolocation API and Bluetooth uses Web Bluetooth (Chromium, secure context) on Web. Login stores tokens in Android Restore Credentials / iOS Keychain on mobile, owner-only files on Desktop, and `localStorage` on Web.
 
 Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19. Naver uses Android `com.naver.maps:map-sdk:3.24.1` and iOS `NMapsMap` 3.24.1. Both providers declare `type = MapPlugin::class`, so `weft.get<MapPlugin>()` returns whichever was installed and a second install fails with `DuplicateWeftPluginException`.
 
@@ -282,7 +284,7 @@ harness/               profiles, dependency-policy.json, fixtures
 scripts/weft.py        profiles / plan / scaffold / verify CLI
 scripts/verify.sh      repo verification: profiles, docs, skills, links, module landmarks
 build-logic/           weft.* Gradle conventions (KMP, Desktop+Wasm, Compose, Koin, publishing)
-weft-core, weft-navigation, weft-designsystem/*, weft-map/*, weft-sensor/*, weft-login,
+weft-core, weft-navigation, weft-designsystem/*, weft-map/*, weft-sensor/*, weft-game/*, weft-login,
 weft-push, weft-bluetooth, weft-live, weft-gradle-plugin, weft-bom
 demo/                  local Gradle composite consumer for the modules
 ```

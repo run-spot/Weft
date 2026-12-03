@@ -17,6 +17,7 @@
 - [Push notifications](architecture/push-notifications.md)
 - [Sensor capabilities](architecture/sensors.md)
 - [Bluetooth capability](architecture/bluetooth.md)
+- [Game engines](architecture/games.md)
 - [Maven Central publishing](architecture/maven-central-publishing.md)
 - [Backend choices and PKCE setup](architecture/backend.md)
 - [Supabase login with Weft](architecture/login.md)
