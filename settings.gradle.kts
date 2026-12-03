@@ -21,7 +21,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Weft"
 
-include(":weft-core", ":weft-login", ":weft-push", ":weft-bluetooth", ":weft-navigation", ":weft-live", ":weft-bom", ":weft-gradle-plugin")
+include(":weft-core", ":weft-login", ":weft-push", ":weft-bluetooth", ":weft-navigation", ":weft-live", ":weft-webview", ":weft-bom", ":weft-gradle-plugin")
 include(":weft-map:kakaomap")
 include(":weft-map:navermap")
 include(":weft-designsystem:montage")

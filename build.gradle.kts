@@ -16,6 +16,7 @@ val weftLibraryProjects = listOf(
     ":weft-push",
     ":weft-bluetooth",
     ":weft-navigation",
+    ":weft-webview",
 )
 val weftLiveReleaseEnabled = providers.gradleProperty("weftLiveReleaseEnabled")
     .map(String::toBoolean)
@@ -36,6 +37,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-push:publishToMavenCentral",
             ":weft-bluetooth:publishToMavenCentral",
             ":weft-navigation:publishToMavenCentral",
+            ":weft-webview:publishToMavenCentral",
             ":weft-gradle-plugin:publishToMavenCentral",
             ":weft-bom:publishToMavenCentral",
         ),
@@ -254,6 +256,7 @@ tasks.register("verifyWeftBomPublication") {
                     "weft-push",
                     "weft-bluetooth",
                     "weft-navigation",
+                    "weft-webview",
                 ),
             )
             if (weftLiveReleaseEnabled.get()) add("weft-live")

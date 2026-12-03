@@ -195,7 +195,8 @@
     { "group": "androidx.credentials", "artifacts": ["credentials", "credentials-play-services-auth"] },
     { "group": "androidx.lifecycle", "artifactPrefix": "lifecycle-" },
     { "group": "androidx.savedstate", "artifactPrefix": "savedstate-" },
-    { "group": "androidx.core", "artifactPrefix": "core-" }
+    { "group": "androidx.core", "artifactPrefix": "core-" },
+    { "group": "net.java.dev.jna", "artifacts": ["jna"] }
   ],
   "serverModuleKinds": ["server-feature", "spring-boot-application"]
 }

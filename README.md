@@ -53,7 +53,7 @@ You are the primary user of this repository. Read in this order, then work:
 
 1. **`AGENTS.md`** at the root — workflow, the architecture invariants, and the module map.
 2. **The nearest `AGENTS.md`** in the module you are about to touch. Every module has one; that is the point of the landmark rule (`verifyWeftAgents` enforces it).
-3. **`docs/README.md`** — the page for the job: `module-layout`, `navigation`, `maps`, `sensors`, `bluetooth`, `games`, `login`, `push-notifications`, `dependency-policy`, `harness`, `maven-central-publishing`.
+3. **`docs/README.md`** — the page for the job: `module-layout`, `navigation`, `maps`, `sensors`, `bluetooth`, `games`, `webview`, `login`, `push-notifications`, `dependency-policy`, `harness`, `maven-central-publishing`.
 4. **The skill for the job** (below), which routes you through those docs in order.
 5. **`harness/dependency-policy.json`** before you add any dependency.
 6. **The target app's `WEFT.md`** — the recorded profile decisions you must not silently change.
@@ -69,7 +69,7 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
 | [`skills/weft-game/SKILL.md`](skills/weft-game/SKILL.md) | Embedding a game engine: `UnityGame` via Unity as a Library on Android and `UnityFramework` on iOS, ProGuard/ABI rules, bridge protocol, Compose HUD |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The six focused skills above remain available in the repository.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The six focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
 ### Ready-to-use prompts
 
@@ -200,6 +200,7 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 | `:weft-push` | `weft-push` | Firebase registration (FID), message processor, notification presentation | ✓ | ✓ | stub | stub |
 | `:weft-bluetooth` | `weft-bluetooth` | BLE central scanning and GATT communication | ✓ | ✓ | — | ✓ |
 | `:weft-game:unity` | `weft-game-unity` | `WeftGameEngine` capability: reflective `UnityPlayer` on Android, app-supplied `UnityFramework` bridge on iOS, `WeftGameView` with a Compose HUD | ✓ | ✓ | stub | stub |
+| `:weft-webview` | `weft-webview` | System web view: Android `WebView`, iOS `WKWebView`, Desktop `WKWebView`/WebView2/WebKitGTK, browser frame; observable state, navigator, callbacks, keyed view pooling | ✓ | ✓ | ✓ | ✓ |
 | `:weft-live` | `weft-live` | Live activities: Android Live Update notifications, Apple ActivityKit | ✓ | ✓ | — | — |
 | `:weft-gradle-plugin` | `weft-gradle-plugin` | `run.thespot.weft.verify` — the five `verifyWeft*` tasks | JVM build plugin | | | |
 | `:weft-bom` | `weft-bom` | Version constraints for the libraries above | metadata only | | | |
@@ -285,7 +286,7 @@ scripts/weft.py        profiles / plan / scaffold / verify CLI
 scripts/verify.sh      repo verification: profiles, docs, skills, links, module landmarks
 build-logic/           weft.* Gradle conventions (KMP, Desktop+Wasm, Compose, Koin, publishing)
 weft-core, weft-navigation, weft-designsystem/*, weft-map/*, weft-sensor/*, weft-game/*, weft-login,
-weft-push, weft-bluetooth, weft-live, weft-gradle-plugin, weft-bom
+weft-push, weft-bluetooth, weft-webview, weft-live, weft-gradle-plugin, weft-bom
 demo/                  local Gradle composite consumer for the modules
 ```
 
