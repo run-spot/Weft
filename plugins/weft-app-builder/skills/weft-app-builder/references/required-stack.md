@@ -9,7 +9,7 @@ Every Weft app profile uses the same libraries and build boundaries. Versions re
 | HTTP | `io.ktor:ktor-client-core`, `io.ktor:ktor-client-okhttp` for Android, `io.ktor:ktor-client-darwin` for Apple targets, and `io.ktor:ktor-serialization-kotlinx-json` |
 | Typed API generation | `de.jensklingenberg.ktorfit:ktorfit-lib-light`, the Ktorfit Gradle plugin, and KSP |
 | App dependency injection | `io.insert-koin:koin-core`, `io.insert-koin:koin-annotations`, and `io.insert-koin.compiler.plugin` |
-| Compose design system | `run.thespot.montage:montage-kmp` |
+| Compose design system | exactly one of `run.thespot.weft:weft-designsystem-montage` (default), `run.thespot.weft:weft-designsystem-material3`, or `run.thespot.weft:weft-designsystem-miuix` |
 | Navigation | `run.thespot.weft:weft-navigation`, `org.jetbrains.androidx.navigation3:navigation3-ui`, `androidx.navigation3:navigation3-runtime`, and `org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3` |
 
 Do not use the deprecated Koin KSP processor. Ktorfit uses KSP; Koin uses its Compiler Plugin. Check their compatibility independently when selecting versions.
@@ -66,7 +66,9 @@ Navigation 3 is the only navigation library an app may use. Features own their r
 
 ## Compose design system
 
-Montage KMP is the only Compose UI/design-system library an app module may declare. Declaring Compose Material (androidx.compose.material*, org.jetbrains.compose.material*) directly is a policy violation. Compose runtime/UI/foundation are approved foundations, but modules declaring them must also declare `run.thespot.montage:montage-kmp`. If a component is missing, add it to Montage or Weft through a policy change. A genuine coordinate-specific exception uses `weft { allowedDependencies.add("group:name") }`.
+Every app installs exactly one Weft design system, chosen from `run.thespot.weft:weft-designsystem-montage` (Montage KMP, the default when the choice is unspecified), `run.thespot.weft:weft-designsystem-material3` (Compose Material 3), and `run.thespot.weft:weft-designsystem-miuix` (MIUIX). Declare one leaf in the presentation module and install its plugin once; two leaves or a second `install(...)` fail `verifyWeftDependencies` and `verifyWeftPlugins`, and the runtime rejects the second installation with `DuplicateWeftPluginException`.
+
+App and feature modules must not depend on or import the underlying libraries (`run.thespot.montage:montage-kmp`, Compose Material/Material3, MIUIX); that is a policy violation. Screens use the `WeftTheme` tokens and the `WeftText`, `WeftButton`, `WeftTextField`, `WeftSwitch`, `WeftCard`, `WeftTopBar`, `WeftDivider`, and `WeftSurface` components from `:weft-core`, which delegate to the installed design system. Compose runtime/UI/foundation are approved foundations, but a module declaring them must also declare its one design system (`weft { requireDesignSystemForComposeUi = true }`, the default). If a component is missing, add it to `:weft-core` and every `:weft-designsystem:*` leaf through a policy change. A genuine coordinate-specific exception uses `weft { allowedDependencies.add("group:name") }`.
 
 ## Compose previews
 

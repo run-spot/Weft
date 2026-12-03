@@ -7,6 +7,9 @@ val weftLibraryProjects = listOf(
     ":weft-core",
     ":weft-map:kakaomap",
     ":weft-map:navermap",
+    ":weft-designsystem:montage",
+    ":weft-designsystem:material3",
+    ":weft-designsystem:miuix",
     ":weft-sensor:gps",
     ":weft-login",
     ":weft-push",
@@ -23,6 +26,9 @@ val weftReleasePublishTasks = buildList {
             ":weft-core:publishToMavenCentral",
             ":weft-map:kakaomap:publishToMavenCentral",
             ":weft-map:navermap:publishToMavenCentral",
+            ":weft-designsystem:montage:publishToMavenCentral",
+            ":weft-designsystem:material3:publishToMavenCentral",
+            ":weft-designsystem:miuix:publishToMavenCentral",
             ":weft-sensor:gps:publishToMavenCentral",
             ":weft-login:publishToMavenCentral",
             ":weft-push:publishToMavenCentral",
@@ -59,6 +65,7 @@ tasks.register("verify") {
     dependsOn(
         "verifyWeftMapLayout",
         "verifyWeftSensorLayout",
+        "verifyWeftDesignSystemLayout",
         "verifyKakaoMapPublication",
         "verifyNaverMapPublication",
     )
@@ -94,6 +101,25 @@ tasks.register("verifyWeftSensorLayout") {
         }
         check(sensorNamespace.tasks.names.none { it.startsWith("publish") }) {
             "The :weft-sensor namespace project must not publish an artifact."
+        }
+    }
+}
+
+tasks.register("verifyWeftDesignSystemLayout") {
+    group = "verification"
+    description = "Checks that the design-system namespace contains only published design-system leaves."
+    doLast {
+        val designSystemNamespace = project(":weft-designsystem")
+        check(designSystemNamespace.childProjects.keys == setOf("montage", "material3", "miuix")) {
+            "Expected :weft-designsystem:montage, :weft-designsystem:material3, and " +
+                ":weft-designsystem:miuix as design-system leaves, found " +
+                "${designSystemNamespace.childProjects.keys}"
+        }
+        check(designSystemNamespace.tasks.findByName("check") == null) {
+            "The :weft-designsystem namespace project must not own a check task."
+        }
+        check(designSystemNamespace.tasks.names.none { it.startsWith("publish") }) {
+            "The :weft-designsystem namespace project must not publish an artifact."
         }
     }
 }
@@ -190,7 +216,21 @@ tasks.register("verifyWeftBomPublication") {
             ).joinToString(":")
         }
         val expectedArtifacts = buildList {
-            addAll(listOf("weft-core", "weft-kakaomap", "weft-navermap", "weft-gps", "weft-login", "weft-push", "weft-bluetooth", "weft-navigation"))
+            addAll(
+                listOf(
+                    "weft-core",
+                    "weft-kakaomap",
+                    "weft-navermap",
+                    "weft-designsystem-montage",
+                    "weft-designsystem-material3",
+                    "weft-designsystem-miuix",
+                    "weft-gps",
+                    "weft-login",
+                    "weft-push",
+                    "weft-bluetooth",
+                    "weft-navigation",
+                ),
+            )
             if (weftLiveReleaseEnabled.get()) add("weft-live")
         }
         // Gradle plugins resolve through pluginManagement or the buildscript classpath, not this app-library BOM.
@@ -284,6 +324,14 @@ gradle.taskGraph.whenReady {
         check(":weft-sensor:gps:check" in taskPaths) {
             "Root verification must check the :weft-sensor:gps leaf."
         }
+        check(":weft-designsystem:check" !in taskPaths) {
+            "Root verification must not request the :weft-designsystem namespace check task."
+        }
+        listOf("montage", "material3", "miuix").forEach { leaf ->
+            check(":weft-designsystem:$leaf:check" in taskPaths) {
+                "Root verification must check the :weft-designsystem:$leaf leaf."
+            }
+        }
         check(":weft-bluetooth:check" in taskPaths) {
             "Root verification must check the :weft-bluetooth leaf."
         }
@@ -309,6 +357,11 @@ gradle.taskGraph.whenReady {
         }
         check((":weft-live:publishToMavenCentral" in taskPaths) == weftLiveReleaseEnabled.get()) {
             "Coordinated live publication must match weftLiveReleaseEnabled."
+        }
+        listOf("montage", "material3", "miuix").forEach { leaf ->
+            check(":weft-designsystem:$leaf:publishToMavenCentral" in taskPaths) {
+                "Release publication must publish the :weft-designsystem:$leaf leaf."
+            }
         }
     }
 }

@@ -29,6 +29,10 @@ import run.thespot.weft.gradle.analysis.ModuleLandmark
 public class WeftGradlePlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("weft", WeftExtension::class.java)
+        // A design-system leaf owns its underlying UI library; no other module may declare one.
+        if (project.path.startsWith(":weft-designsystem:")) {
+            extension.designSystemModule.convention(true)
+        }
         val moduleDirectory = moduleDirectory(project)
         val moduleNames = moduleNames(project, moduleDirectory)
 
@@ -77,12 +81,14 @@ public class WeftGradlePlugin : Plugin<Project> {
         project.tasks.register("verifyWeftDependencies", WeftDependenciesVerifyTask::class.java) { task ->
             task.group = "verification"
             task.description =
-                "Fails when a dependency declared in this module is not on the Weft allowlist."
+                "Fails when a dependency declared in this module is not on the Weft allowlist, when " +
+                    "more than one design system is declared, or when Compose UI is declared without one."
             task.declaredDependencies.set(project.provider { collectDeclaredDependencies(project) })
+            task.declaredProjectDependencies.set(project.provider { collectProjectDependencies(project) })
+            task.designSystemModule.set(extension.designSystemModule)
             task.allowedDependencyGroups.set(extension.allowedDependencyGroups)
             task.allowedDependencies.set(extension.allowedDependencies)
-            task.requireMontageForComposeUi.set(extension.requireMontageForComposeUi)
-            task.requiredDesignSystem.set("run.thespot.montage:montage-kmp")
+            task.requireDesignSystemForComposeUi.set(extension.requireDesignSystemForComposeUi)
         }
 
         project.tasks.register("verifyWeftHealth", WeftHealthCheckTask::class.java) { task ->

@@ -1,14 +1,59 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "uiStack": {
-    "designSystem": { "group": "run.thespot.montage", "artifact": "montage-kmp", "required": true },
+    "designSystems": [
+      {
+        "id": "montage",
+        "group": "run.thespot.weft",
+        "artifact": "weft-designsystem-montage",
+        "project": ":weft-designsystem:montage",
+        "underlying": [{ "group": "run.thespot.montage" }],
+        "default": true
+      },
+      {
+        "id": "material3",
+        "group": "run.thespot.weft",
+        "artifact": "weft-designsystem-material3",
+        "project": ":weft-designsystem:material3",
+        "underlying": [
+          { "group": "androidx.compose.material" },
+          { "groupPrefix": "androidx.compose.material." },
+          { "group": "androidx.compose.material3" },
+          { "groupPrefix": "androidx.compose.material3." },
+          { "group": "org.jetbrains.compose.material" },
+          { "groupPrefix": "org.jetbrains.compose.material." },
+          { "group": "org.jetbrains.compose.material3" },
+          { "groupPrefix": "org.jetbrains.compose.material3." }
+        ],
+        "default": false
+      },
+      {
+        "id": "miuix",
+        "group": "run.thespot.weft",
+        "artifact": "weft-designsystem-miuix",
+        "project": ":weft-designsystem:miuix",
+        "underlying": [{ "groupPrefix": "top.yukonga.miuix" }],
+        "default": false
+      }
+    ],
+    "defaultDesignSystem": "montage",
     "forbiddenDirectDependencies": [
+      { "group": "run.thespot.montage" },
+      { "groupPrefix": "top.yukonga.miuix" },
       { "group": "androidx.compose.material" }, { "groupPrefix": "androidx.compose.material." },
       { "group": "androidx.compose.material3" }, { "groupPrefix": "androidx.compose.material3." },
       { "group": "org.jetbrains.compose.material" }, { "groupPrefix": "org.jetbrains.compose.material." },
       { "group": "org.jetbrains.compose.material3" }, { "groupPrefix": "org.jetbrains.compose.material3." }
     ],
-    "rule": "Montage KMP is the only Compose UI/design-system library an app module may declare directly. Compose Material/Material3 put a second design system beside Montage and are forbidden as direct dependencies; if a component is missing, add it to Montage or Weft through a policy change."
+    "forbiddenImportPrefixes": [
+      "run.thespot.montage.",
+      "androidx.compose.material.",
+      "androidx.compose.material3.",
+      "org.jetbrains.compose.material.",
+      "org.jetbrains.compose.material3.",
+      "top.yukonga.miuix."
+    ],
+    "rule": "A Weft app installs exactly one design system: :weft-designsystem:montage (the default when the choice is unspecified), :weft-designsystem:material3, or :weft-designsystem:miuix. App and feature modules never depend on or import an underlying library (montage-kmp, Compose Material/Material3, MIUIX) directly; screens use the Weft* components and WeftTheme tokens from :weft-core."
   },
   "mode": "strict-direct-dependency-allowlist",
   "requiredApplicationStack": {
@@ -18,7 +63,7 @@
       { "role": "network", "group": "io.ktor", "artifact": "ktor-client-darwin" },
       { "role": "network", "group": "io.ktor", "artifact": "ktor-serialization-kotlinx-json" },
       { "role": "network", "group": "de.jensklingenberg.ktorfit", "artifactPrefix": "ktorfit-lib" },
-      { "role": "presentation", "group": "run.thespot.montage", "artifact": "montage-kmp" },
+      { "role": "presentation", "anyDesignSystem": true },
       { "role": "presentation", "group": "run.thespot.weft", "artifact": "weft-navigation" },
       { "role": "presentation", "group": "org.jetbrains.androidx.navigation3", "artifact": "navigation3-ui" },
       { "role": "presentation", "group": "org.jetbrains.androidx.lifecycle", "artifact": "lifecycle-viewmodel-navigation3" },
@@ -40,7 +85,6 @@
   },
   "allowedCoordinates": [
     { "group": "run.thespot.weft", "artifactPrefix": "weft-" },
-    { "group": "run.thespot.montage", "artifacts": ["montage-kmp"] },
     { "group": "io.ktor", "artifactPrefix": "ktor-client-" },
     { "group": "io.ktor", "artifacts": ["ktor-serialization-kotlinx-json"] },
     { "group": "io.insert-koin", "artifactPrefix": "koin-" },

@@ -24,4 +24,7 @@ rootProject.name = "Weft"
 include(":weft-core", ":weft-login", ":weft-push", ":weft-bluetooth", ":weft-navigation", ":weft-live", ":weft-bom", ":weft-gradle-plugin")
 include(":weft-map:kakaomap")
 include(":weft-map:navermap")
+include(":weft-designsystem:montage")
+include(":weft-designsystem:material3")
+include(":weft-designsystem:miuix")
 include(":weft-sensor:gps")

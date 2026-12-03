@@ -34,7 +34,7 @@ KMP-core profiles omit `composeApp/`. They use `core/network/` for Ktor Client/K
 
 ## Compose Multiplatform shared UI
 
-CMP profiles add `composeApp/` and place the shared Compose root, client composition, Montage UI, and iOS framework target there. The KMP feature modules remain top-level `feature/<capability>/` projects, alongside `core/<capability>/` modules.
+CMP profiles add `composeApp/` and place the shared Compose root, client composition, Weft design-system UI, and iOS framework target there. The KMP feature modules remain top-level `feature/<capability>/` projects, alongside `core/<capability>/` modules.
 
 - `androidApp/` owns the `com.android.application` configuration, entry Activity, manifest, variants, and signing.
 - `composeApp/` owns the Android KMP library target, shared Compose entry point, client composition, and iOS framework target.

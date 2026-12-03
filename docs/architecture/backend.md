@@ -8,7 +8,7 @@ This is a Weft product policy, not a PKCE protocol requirement. Native apps are 
 
 A client-only profile generates no Weft-operated backend, server module, or Supabase project module. Keep app state on the device. If the app calls a remote API, it must belong to an external service the team already depends on. When users sign in to that service, the app may use an external PKCE-capable OIDC issuer and `weft-login`; the issuer and API remain outside the generated project.
 
-Keep provider secrets, OAuth client secrets, privileged API keys, and other confidential credentials out of the client. Public client identifiers and endpoint URLs may be configured in the app when the external service requires them. The strict application dependency allowlist is unchanged: client-only apps still use the required Ktor Client/Ktorfit/Kotlin Serialization, Koin Annotations, and Montage stack. Client capabilities remain organized in top-level `core/<capability>` and `feature/<capability>` projects.
+Keep provider secrets, OAuth client secrets, privileged API keys, and other confidential credentials out of the client. Public client identifiers and endpoint URLs may be configured in the app when the external service requires them. The strict application dependency allowlist is unchanged: client-only apps still use the required Ktor Client/Ktorfit/Kotlin Serialization, Koin Annotations, and one Weft design system. Client capabilities remain organized in top-level `core/<capability>` and `feature/<capability>` projects.
 
 ## Shared native-app authentication rules
 

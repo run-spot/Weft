@@ -12,7 +12,8 @@ kotlin {
     android {
         namespace = "run.thespot.weft.demo.shared"
         compileSdk = 37
-        minSdk = 24
+        // Montage, the demo design system, declares Android minSdk 26.
+        minSdk = 26
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -36,6 +37,7 @@ kotlin {
             implementation(libs.compose.ui)
 
             implementation("run.thespot.weft:weft-core:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-login:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-push:0.1.0-SNAPSHOT")

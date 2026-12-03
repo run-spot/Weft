@@ -21,9 +21,9 @@ The Kotlin compatibility guide lists Kotlin 2.4.20–2.4.21 with Gradle 7.6.3–
 
 The initial bridge-library build pins Kotlin 2.4.21, Gradle 9.7.0, and AGP 9.3.1, with Android compile SDK 37, min SDK 24, and JVM target 17. Compose 1.12 requires compileSdk 37, and AGP 9.3 supports API 37. Keep the tuple **candidate** until repository CI builds the Android and Apple targets and separate consumers validate the publications. The Kakao leaf is the first implemented provider; local checks are not a full platform compatibility claim.
 
-## Montage compatibility observation (2026-12-02)
+## Design-system compatibility observation (2026-12-03)
 
-Measured on macOS x86_64 with AGP 9.3.1 and Gradle 9.7.0: `montage-kmp:0.0.12` `DesignSystemTheme` and `WantedButton` compiled on Kotlin 2.4.21 / Compose Multiplatform 1.12.1 when Compose runtime/UI 1.12.1 were explicit dependencies.
+Measured on macOS x86_64 with AGP 9.3.1 and Gradle 9.7.0: `weft-core`, `weft-designsystem-montage` (`montage-kmp:0.0.12`), `weft-designsystem-material3` (`org.jetbrains.compose.material3:material3:1.9.0`), and `weft-designsystem-miuix` (`top.yukonga.miuix.kmp:miuix-ui:0.9.4`) compile for the iOS simulator target on Kotlin 2.4.21 / Compose Multiplatform 1.12.1. Montage needs Compose runtime/UI 1.12.1 as explicit dependencies; Material 3 1.9.0 declares Compose 1.9.1 as its runtime dependency, which resolves up to the app's 1.12.1 line; MIUIX 0.9.4 declares Compose foundation 1.12.0. The root `verify` build is the support claim, not this observation alone.
 Measured module metadata declares Compose runtime, UI, foundation, and Material3 dependencies with `implementation` scope only; consumer compile visibility is not exported by those declarations.
 Unverified: iOS target consumption and the Kotlin 2.2.20 / Compose Multiplatform 1.10.0 tuple.
 
@@ -37,8 +37,8 @@ Kotlin's SwiftPM import guide labels the feature Alpha and currently documents K
 2. Check Android's KMP library plugin documentation.
 3. Check Compose Multiplatform compatibility for the selected Kotlin version.
 4. Check that the selected Kotlin/KSP/Ktorfit and Kotlin/Koin Compiler Plugin versions are compatible; these use separate code-generation paths.
-5. Check Montage's published Kotlin and Compose Multiplatform target requirements.
-6. Build both CMP and KMP-core profiles on macOS CI, including Ktorfit generation, Koin graph validation, and Montage UI compilation.
+5. Check the selected design system library's published Kotlin and Compose Multiplatform target requirements.
+6. Build both CMP and KMP-core profiles on macOS CI, including Ktorfit generation, Koin graph validation, and design-system UI compilation (Montage, Material 3, or MIUIX).
 7. Keep unverified combinations as candidates; do not promote them to defaults.
 8. Record the review date, documentation URLs, exact version tuple, and CI run.
 

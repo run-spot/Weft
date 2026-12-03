@@ -32,11 +32,13 @@ internal class WeftAnalysis(
     val missingPreviews: List<MissingPreview>,
     val unsupportedAnnotationAliases: List<UnsupportedAnnotationAlias>,
     val diIssues: List<DiIssue>,
+    val duplicateDesignSystemInstalls: List<InstallSite>,
 ) {
     val isValid: Boolean
         get() = missingLookups.isEmpty() && credentialIssues.isEmpty() &&
             secretIssues.isEmpty() && missingPreviews.isEmpty() &&
-            unsupportedAnnotationAliases.isEmpty() && diIssues.isEmpty()
+            unsupportedAnnotationAliases.isEmpty() && diIssues.isEmpty() &&
+            duplicateDesignSystemInstalls.isEmpty()
 }
 
 /**
@@ -96,6 +98,11 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
             .distinctBy { it.rule to it.location.path to it.location.line to it.property }
         val previews = analyzePreviews(parsed)
         val diIssues = WeftDiAnalyzer.analyze(files)
+        // Every design system installs under the same plugin type, so a second installation is a
+        // configuration Weft rejects at runtime; the offline scan reports it before that build runs.
+        val duplicateDesignSystems = installs
+            .filter { it.capabilityType == DESIGN_SYSTEM_TYPE }
+            .drop(1)
 
         return WeftAnalysis(
             installedTypes = installedTypes,
@@ -110,6 +117,7 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
             missingPreviews = previews.missing,
             unsupportedAnnotationAliases = previews.unsupportedAliases,
             diIssues = diIssues,
+            duplicateDesignSystemInstalls = duplicateDesignSystems,
         )
     }
 
@@ -256,6 +264,9 @@ internal class WeftPluginAnalyzer(private val options: WeftAnalysisOptions) {
     }
 
     private companion object {
+        /** The plugin type every design system installs under. */
+        const val DESIGN_SYSTEM_TYPE = "WeftDesignSystem"
+
         /** A Kakao Local API search that answers 200 only for a valid REST API key. */
         const val KAKAO_LOCAL_API_PROBE =
             "https://dapi.kakao.com/v2/local/search/address.json?query=%EC%84%9C%EC%9A%B8"

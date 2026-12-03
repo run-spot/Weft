@@ -9,11 +9,11 @@ Weft helps a team answer four questions before generating project code:
 3. Which backend path fits: a team-operated Spring Boot service, Supabase, or client-only with no backend?
 4. Which modules should own each responsibility?
 
-Weft combines architecture guidance, focused Codex skills, project profiles, and a scaffold CLI. Every app profile requires the same Ktor Client/Ktorfit/Kotlin Serialization network stack, Koin Annotations composition root, Montage design system, multi-module layout, and included Gradle convention build.
+Weft combines architecture guidance, focused Codex skills, project profiles, and a scaffold CLI. Every app profile requires the same Ktor Client/Ktorfit/Kotlin Serialization network stack, Koin Annotations composition root, one interchangeable Weft design system (Montage by default), multi-module layout, and included Gradle convention build.
 
 ## Current status
 
-Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). Weft also ships the standard Navigation 3 host (`nav3` + Koin `@Factory` + `getAll()` + RunTheSpot-style transitions). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; Bluetooth, live activity, navigation, and the Gradle verification plugin join the coordinated release set. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` now ships in the coordinated release and BOM; remote SwiftPM and external Apple consumer validation remain open. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
+Weft is an early open-source project. Its CLI creates a decision-recorded app layout, while the repository also hosts a KMP bridge-library workspace. `:weft-core` provides the plugin installation contract, health-check contract, provider-neutral map models, the interchangeable design-system contract (`WeftDesignSystem`, `WeftTheme` tokens, and the `Weft*` components), and Compose APIs (`LocalWeft`, `WeftApp`, and `WeftMap`). Weft also ships the standard Navigation 3 host (`nav3` + Koin `@Factory` + `getAll()` + RunTheSpot-style transitions). The `:weft-map` namespace contains Kakao (`weft-kakaomap`) and Naver (`weft-navermap`) provider leaves; the `:weft-designsystem` namespace contains the `montage` (default), `material3`, and `miuix` UI leaves. Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19; Naver uses Android Maps SDK and iOS `SPM-NMapsMap` 3.24.1. The six established default artifacts and BOM were published as version 0.1.1; Bluetooth, live activity, navigation, and the Gradle verification plugin join the coordinated release set. `:weft-sensor:gps` provides native Android and Apple location streams, but permission and device validation remain open. `:weft-bluetooth` provides BLE central scanning, GATT connections, and characteristic operations on Android and iOS. `:weft-live` now ships in the coordinated release and BOM; remote SwiftPM and external Apple consumer validation remain open. Login includes Supabase Auth PKCE and Android Restore Credentials; push includes Firebase registration and Android/iOS notification presentation. See the module milestones before relying on a capability in production.
 
 ## Start here
 
@@ -38,12 +38,12 @@ Weft is an early open-source project. Its CLI creates a decision-recorded app la
 ```bash
 python3 scripts/weft.py profiles
 python3 scripts/weft.py plan --profile cmp-supabase
-python3 scripts/weft.py scaffold --profile cmp-supabase --name sample-app --output /tmp/sample-app
+python3 scripts/weft.py scaffold --profile cmp-supabase --name sample-app --output /tmp/sample-app --design-system montage
 python3 scripts/weft.py verify --project /tmp/sample-app
 python3 scripts/weft.py verify
 ```
 
-The scaffold records the required app stack and profile decisions, then creates the planned module tree with top-level `core/<capability>` and `feature/<capability>` modules and `build-logic`. The six profiles cover Kotlin platform UI and Compose Multiplatform with Spring Boot, Supabase, or client-only backends. Choose client-only when no backend is needed; its state stays on the device and external APIs remain services the team already depends on. Every profile records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. A client-only WEFT.md records `backend: none` and `module_layout: top-level-core-feature`; generated manifests use `generator_version: 0.2.0`. Ktorfit/KSP, Koin Compiler Plugin, Montage, and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The current scaffold records these requirements but does not generate build files or pin versions, so its output is not build-ready.
+The scaffold records the required app stack and profile decisions, then creates the planned module tree with top-level `core/<capability>` and `feature/<capability>` modules and `build-logic`. The six profiles cover Kotlin platform UI and Compose Multiplatform with Spring Boot, Supabase, or client-only backends. Choose client-only when no backend is needed; its state stays on the device and external APIs remain services the team already depends on. Every profile records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. A client-only WEFT.md records `backend: none` and `module_layout: top-level-core-feature`; generated manifests use `generator_version: 0.2.0`. Ktorfit/KSP, Koin Compiler Plugin, the selected design system (Montage, Material 3, or MIUIX), and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The current scaffold records these requirements but does not generate build files or pin versions, so its output is not build-ready.
 
 ## Use the Codex plugin
 
@@ -286,9 +286,10 @@ See [Maven Central publishing](docs/architecture/maven-central-publishing.md) fo
 
 ## Skills
 
-The repository contains four installable Codex skills under `skills/`:
+The repository contains five installable Codex skills under `skills/`:
 
 - `weft-architect` chooses a project shape and records architecture decisions.
+- `weft-ui` writes screen UI with the `WeftTheme` tokens and `Weft*` components, including edge-to-edge safe-area handling through `WeftScaffold`.
 - `weft-scaffold` generates a project layout from a Weft profile.
 - `weft-apple-bridge` designs Kotlin-to-Apple SDK boundaries and distribution.
 - `weft-review` checks a project against its recorded profile and Weft guidance.

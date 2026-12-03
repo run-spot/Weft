@@ -9,7 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "run.thespot.weft.demo.android"
-        minSdk = 24
+        // Montage, the demo design system, declares Android minSdk 26.
+        minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"

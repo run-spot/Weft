@@ -15,7 +15,7 @@ It registers three tasks and the `weft { }` extension:
 
 | Task | Network | Wired into `check` | Purpose |
 | --- | --- | --- | --- |
-| `verifyWeftPlugins` | no | yes | Every required `.get<T>()` has an installed plugin or configured `installedTypes` entry, every credential literal in an `install(...)` block is real, every concrete composable has preview coverage, and no secret or privileged credential ships in client code |
+| `verifyWeftPlugins` | no | yes | Every required `.get<T>()` has an installed plugin or configured `installedTypes` entry, every credential literal in an `install(...)` block is real, every concrete composable has preview coverage, exactly one design system is installed, and no secret or privileged credential ships in client code |
 | `verifyWeftAgents` | no | yes | Every Weft-managed module keeps a hierarchical `AGENTS.md` landmark with the sections an agent needs |
 | `verifyWeftDependencies` | no | only with `weft { enforceDependencyWhitelist = true }` | Every declared dependency is on the Weft allowlist |
 | `verifyWeftHealth` | yes | no | Every configured and module-declared health check answers correctly |
@@ -160,9 +160,10 @@ weft {
 }
 ~~~
 
-- Direct `androidx.compose.material*` and `org.jetbrains.compose.material*` groups are forbidden, including Material, Material3, and material-icons. `requireMontageForComposeUi` defaults to true and requires `run.thespot.montage:montage-kmp` alongside Compose UI-layer coordinates. A legitimate Montage-free library may disable it explicitly; exact-coordinate exceptions use `allowedDependencies`.
-- The default groups include `run.thespot.montage` and `de.jensklingenberg.ktorfit` for the required
-  Weft app stack, as well as the existing Weft and platform groups.
+- Direct `androidx.compose.material*`, `org.jetbrains.compose.material*`, `run.thespot.montage`, and `top.yukonga.miuix` groups are forbidden in an app or feature module, including Material 3 and material-icons. `requireDesignSystemForComposeUi` defaults to true and requires exactly one `run.thespot.weft:weft-designsystem-*` leaf alongside Compose UI-layer coordinates; a second leaf fails the build. A `:weft-designsystem:*` leaf is the only module that may declare its underlying UI library, and it sets `designSystemModule` (the plugin does this from the project path). A legitimate UI-foundation library may disable the requirement explicitly; exact-coordinate exceptions use `allowedDependencies`.
+- The default groups include `run.thespot.montage`, `top.yukonga.miuix`, and `de.jensklingenberg.ktorfit` for the design-system leaves and the required
+  Weft app stack, as well as the existing Weft and platform groups. The underlying design-system groups are approved so a leaf passes; the forbidden-rule above still blocks them in an app or feature module.
+- A module may declare at most one `run.thespot.weft:weft-designsystem-*` artifact or one `:weft-designsystem:*` project dependency; two fail with both coordinates and their configurations. `verifyWeftPlugins` separately fails source that installs two design systems, with the `file:line` of each rejected installation.
 - An `allowedDependencyGroups` entry approves its own group and any dotted child, so `io.ktor`
   covers `io.ktor.client.core`; an entry ending in `.*` approves the whole family, as `androidx.*`
   does. The default list is `run.thespot.weft`, `org.jetbrains.kotlin`, `org.jetbrains.compose`,

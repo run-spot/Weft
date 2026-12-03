@@ -4,6 +4,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ExternalModuleDependency
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
@@ -13,17 +14,30 @@ import org.gradle.work.DisableCachingByDefault
 import run.thespot.weft.gradle.analysis.DependencyWhitelist
 
 /**
- * Fails when a dependency declared directly in this module is not on the Weft allowlist.
+ * Fails when a dependency declared directly in this module is not on the Weft allowlist, when the
+ * module declares more than one design system, or when it declares Compose UI without one.
  *
- * Only declared external modules are inspected: a project or file dependency has no Maven
- * coordinate, and approved libraries may bring any transitive dependency their API needs. Test
+ * Only declared external modules and project dependencies are inspected: a file dependency has no
+ * Maven coordinate, and approved libraries may bring any transitive dependency their API needs. Test
  * source sets are skipped because they do not ship with the app.
+ *
+ * A design-system leaf (`:weft-designsystem:*`) is the one place an underlying UI library is allowed;
+ * it skips the forbidden-UI and single-design-system rules and is checked by its own compile and
+ * tests instead.
  */
 @DisableCachingByDefault(because = "The offline dependency scan only reports findings and produces no reusable outputs.")
 public abstract class WeftDependenciesVerifyTask : DefaultTask() {
     /** Declared dependencies as `configuration|group:name`, collected while the project is configured. */
     @get:Input
     public abstract val declaredDependencies: ListProperty<String>
+
+    /** Project dependencies as `configuration|:path`, collected while the project is configured. */
+    @get:Input
+    public abstract val declaredProjectDependencies: ListProperty<String>
+
+    /** Whether this module is a `:weft-designsystem:*` leaf. */
+    @get:Input
+    public abstract val designSystemModule: Property<Boolean>
 
     /** Groups (and dotted children, or `*` patterns) that are approved. */
     @get:Input
@@ -33,13 +47,9 @@ public abstract class WeftDependenciesVerifyTask : DefaultTask() {
     @get:Input
     public abstract val allowedDependencies: SetProperty<String>
 
-    /** Whether a module declaring Compose UI artifacts must directly declare Montage KMP. */
+    /** Whether a module declaring Compose UI artifacts must directly declare one Weft design system. */
     @get:Input
-    public abstract val requireMontageForComposeUi: Property<Boolean>
-
-    /** Required design-system coordinate in `group:name` form. */
-    @get:Input
-    public abstract val requiredDesignSystem: Property<String>
+    public abstract val requireDesignSystemForComposeUi: Property<Boolean>
 
     @TaskAction
     public fun verify() {
@@ -58,14 +68,33 @@ public abstract class WeftDependenciesVerifyTask : DefaultTask() {
                 name = coordinate.substring(colon + 1),
             )
         }
+        val projectPaths = declaredProjectDependencies.get().mapNotNull { entry ->
+            val separator = entry.indexOf('|')
+            if (separator <= 0) return@mapNotNull null
+            entry.substring(separator + 1)
+        }.distinct()
+        val isDesignSystemLeaf = designSystemModule.getOrElse(false)
 
-        val forbidden = usages.filter { DependencyWhitelist.isForbiddenUi(it) && it.coordinate !in modules }.distinctBy { it.coordinate to it.configuration }
-        if (forbidden.isNotEmpty()) throw GradleException(DependencyWhitelist.uiReport(forbidden))
-        val required = requiredDesignSystem.get()
-        val uiUsages = usages.filter { DependencyWhitelist.isComposeUi(it) && it.coordinate !in modules }
-        if (requireMontageForComposeUi.get() && uiUsages.isNotEmpty() && usages.none { it.coordinate == required }) {
-            throw GradleException(DependencyWhitelist.montageRequiredReport(uiUsages, required))
+        if (!isDesignSystemLeaf) {
+            val designSystems = usages
+                .filter { it.coordinate in DependencyWhitelist.designSystemArtifacts }
+                .map { it.coordinate }
+                .distinct() +
+                projectPaths.filter { it in DependencyWhitelist.designSystemProjectPaths }
+            if (designSystems.size > 1) {
+                throw GradleException(DependencyWhitelist.designSystemSelectionReport(designSystems))
+            }
+
+            val forbidden = usages.filter { DependencyWhitelist.isForbiddenUi(it) && it.coordinate !in modules }
+                .distinctBy { it.coordinate to it.configuration }
+            if (forbidden.isNotEmpty()) throw GradleException(DependencyWhitelist.uiReport(forbidden))
+
+            val uiUsages = usages.filter { DependencyWhitelist.isComposeUi(it) && it.coordinate !in modules }
+            if (requireDesignSystemForComposeUi.get() && uiUsages.isNotEmpty() && designSystems.isEmpty()) {
+                throw GradleException(DependencyWhitelist.designSystemRequiredReport(uiUsages))
+            }
         }
+
         val violations = usages.filterNot { DependencyWhitelist.isApproved(it, modules, groups) }
             .distinctBy { it.coordinate to it.configuration }
         if (violations.isNotEmpty()) throw GradleException(DependencyWhitelist.report(violations))
@@ -91,6 +120,19 @@ internal fun collectDeclaredDependencies(project: Project): List<String> {
             if (dependency !is ExternalModuleDependency) continue
             val group = dependency.group.takeIf { it.isNotBlank() } ?: continue
             declared += "${configuration.name}|$group:${dependency.name}"
+        }
+    }
+    return declared.toList()
+}
+
+/** Collects this module's project dependencies, so the design-system selection check can see them. */
+internal fun collectProjectDependencies(project: Project): List<String> {
+    val declared = linkedSetOf<String>()
+    for (configuration in project.configurations) {
+        if (!isDependencyDeclarationConfiguration(configuration.name)) continue
+        for (dependency in configuration.dependencies) {
+            if (dependency !is ProjectDependency) continue
+            declared += "${configuration.name}|${dependency.path}"
         }
     }
     return declared.toList()
