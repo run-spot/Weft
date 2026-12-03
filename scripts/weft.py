@@ -78,12 +78,17 @@ ADD_DEPENDENCY_RE = re.compile(r"\b(dependencies\s*\.\s*)?add(?:Provider|AllLate
 COORDINATE_RE = re.compile(r"(?P<group>[A-Za-z0-9_.-]+):(?P<artifact>[A-Za-z0-9_.-]+)")
 GRADLE_PROJECT_KINDS = {
     "android-application",
+    "jvm-application",
+    "wasm-application",
     "compose-multiplatform-app",
     "kmp-library",
     "kmp-feature",
     "spring-boot-application",
     "server-feature",
 }
+CANONICAL_TARGETS = ("android", "ios", "desktop", "wasm")
+TARGET_ALIASES = {"jvm": "desktop", "web": "wasm"}
+KMP_MODULE_KINDS = {"kmp-library", "kmp-feature", "compose-multiplatform-app"}
 REPOSITORY_TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".py", ".sh"}
 GENERATED_PATH_PARTS = {".git", ".gradle", "build", "checkouts", "swiftPMCheckout"}
 REQUIRED_SKILL_RULES = {
@@ -575,7 +580,240 @@ def load_dependency_policy() -> dict[str, Any]:
         for prefix in forbidden_prefixes
     ):
         raise WeftError("dependency policy forbiddenModulePrefixes must be a list of path components")
+    targets_block = policy.get("targets")
+    if not isinstance(targets_block, dict):
+        raise WeftError("dependency policy must define targets")
+    order = targets_block.get("order")
+    if (
+        not isinstance(order, list)
+        or len(order) != len(CANONICAL_TARGETS)
+        or set(order) != set(CANONICAL_TARGETS)
+        or any(not isinstance(item, str) for item in order)
+    ):
+        raise WeftError(
+            "dependency policy targets.order must list exactly android, ios, desktop, wasm"
+        )
+    entries = targets_block.get("entries")
+    if not isinstance(entries, list) or len(entries) != len(order):
+        raise WeftError("dependency policy targets.entries must cover every target in targets.order")
+    seen_target_ids: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise WeftError("each targets.entries item must be a JSON object")
+        for field in ("id", "title", "sourceSet", "gradleTarget", "convention"):
+            value = entry.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise WeftError(f"targets.entries item must define a non-empty {field}")
+        target_id = entry["id"]
+        if target_id not in order or target_id in seen_target_ids:
+            raise WeftError(f"targets.entries has an unknown or duplicate target id: {target_id}")
+        seen_target_ids.add(target_id)
+        compile_tasks = entry.get("compileTasks")
+        if (
+            not isinstance(compile_tasks, list)
+            or not compile_tasks
+            or any(not isinstance(task, str) or not task.strip() for task in compile_tasks)
+        ):
+            raise WeftError(f"targets.entries[{target_id}].compileTasks must be a non-empty list of task names")
+        engine = entry.get("engine")
+        if (
+            not isinstance(engine, dict)
+            or not isinstance(engine.get("group"), str)
+            or not engine["group"].strip()
+            or not isinstance(engine.get("artifact"), str)
+            or not engine["artifact"].strip()
+        ):
+            raise WeftError(f"targets.entries[{target_id}].engine must define group and artifact")
+        entrypoints = entry.get("entrypoints")
+        if not isinstance(entrypoints, list) or not entrypoints:
+            raise WeftError(f"targets.entries[{target_id}].entrypoints must be a non-empty list")
+        for spec in entrypoints:
+            if not isinstance(spec, dict) or not isinstance(spec.get("path"), str) or not spec["path"].strip():
+                raise WeftError(f"targets.entries[{target_id}].entrypoints items must define path")
+            for optional_field in ("glob", "contains"):
+                if optional_field in spec and (
+                    not isinstance(spec[optional_field], str) or not spec[optional_field].strip()
+                ):
+                    raise WeftError(
+                        f"targets.entries[{target_id}].entrypoints {optional_field} must be a non-empty string"
+                    )
+        if "appModule" in entry:
+            app_module = entry["appModule"]
+            if (
+                not isinstance(app_module, dict)
+                or not {"path", "kind", "responsibility", "sourceSets"} <= app_module.keys()
+                or any(not isinstance(app_module[k], str) or not app_module[k].strip() for k in ("path", "kind", "responsibility"))
+                or not isinstance(app_module["sourceSets"], list)
+            ):
+                raise WeftError(f"targets.entries[{target_id}].appModule is malformed")
+    if seen_target_ids != set(order):
+        raise WeftError("dependency policy targets.entries must cover every target in targets.order")
+    default_targets = targets_block.get("default")
+    if (
+        not isinstance(default_targets, list)
+        or not default_targets
+        or any(not isinstance(item, str) or item not in order for item in default_targets)
+        or len(set(default_targets)) != len(default_targets)
+    ):
+        raise WeftError("dependency policy targets.default must be a non-empty subset of targets.order")
     return policy
+
+
+def target_entries(policy: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    by_id = {entry["id"]: entry for entry in policy["targets"]["entries"]}
+    return {target_id: by_id[target_id] for target_id in policy["targets"]["order"]}
+
+
+def parse_targets(
+    value: Any,
+    policy: dict[str, Any],
+    default: list[str] | None = None,
+) -> list[str]:
+    order = policy["targets"]["order"]
+    known = set(order)
+    fallback = list(policy["targets"]["default"] if default is None else default)
+    if value is None:
+        normalized_default = [target_id for target_id in order if target_id in fallback]
+        if not normalized_default:
+            raise WeftError(f"at least one target must be selected; choose from {', '.join(order)}")
+        return normalized_default
+
+    raw_tokens: list[str] = []
+    if isinstance(value, str):
+        raw_tokens.extend(token for token in re.split(r"[\s,]+", value.strip()) if token)
+    elif isinstance(value, (list, tuple, set)):
+        for item in value:
+            if not isinstance(item, str):
+                raise WeftError("targets must be strings")
+            raw_tokens.extend(token for token in re.split(r"[\s,]+", item.strip()) if token)
+    else:
+        raise WeftError("targets must be a string or an iterable of strings")
+
+    selected: set[str] = set()
+    for raw in raw_tokens:
+        normalized = TARGET_ALIASES.get(raw.strip().lower(), raw.strip().lower())
+        if normalized not in known:
+            raise WeftError(f"unknown target '{raw}'; choose from {', '.join(order)}")
+        selected.add(normalized)
+
+    ordered = [target_id for target_id in order if target_id in selected]
+    if not ordered:
+        raise WeftError(f"at least one target must be selected; choose from {', '.join(order)}")
+    return ordered
+
+
+def profile_targets(profile: dict[str, Any], policy: dict[str, Any]) -> list[str]:
+    return parse_targets(profile.get("defaultTargets"), policy, policy["targets"]["default"])
+
+
+def target_app_module_path(target_id: str, policy: dict[str, Any]) -> str:
+    entry = target_entries(policy)[target_id]
+    if "appModule" in entry and entry["appModule"]:
+        return entry["appModule"]["path"]
+    return {"android": "androidApp", "ios": "iosApp"}[target_id]
+
+
+def target_modules(policy: dict[str, Any], targets: list[str]) -> list[dict[str, Any]]:
+    entries = target_entries(policy)
+    modules: list[dict[str, Any]] = []
+    for target_id in policy["targets"]["order"]:
+        if target_id not in targets:
+            continue
+        app_module = entries[target_id].get("appModule")
+        if app_module:
+            modules.append({
+                "path": app_module["path"],
+                "kind": app_module["kind"],
+                "responsibility": app_module["responsibility"],
+                "sourceSets": list(app_module["sourceSets"]),
+            })
+    return modules
+
+
+def effective_modules(
+    profile: dict[str, Any],
+    targets: list[str],
+    policy: dict[str, Any],
+) -> list[dict[str, Any]]:
+    selected = set(targets)
+    modules: list[dict[str, Any]] = []
+    seen_paths: set[str] = set()
+    for module in profile["modules"]:
+        kind = module["kind"]
+        if kind == "android-application" and "android" not in selected:
+            continue
+        if kind == "ios-application" and "ios" not in selected:
+            continue
+        path = module["path"]
+        if path in seen_paths:
+            continue
+        seen_paths.add(path)
+        modules.append(module)
+    for shell in target_modules(policy, targets):
+        path = shell["path"]
+        if path in seen_paths:
+            continue
+        seen_paths.add(path)
+        modules.append(shell)
+    return modules
+
+
+def module_source_sets(
+    module: dict[str, Any],
+    targets: list[str],
+    policy: dict[str, Any],
+) -> list[str]:
+    kind = module["kind"]
+    if kind in KMP_MODULE_KINDS:
+        entries = target_entries(policy)
+        return [
+            "commonMain",
+            *[
+                entries[target_id]["sourceSet"]
+                for target_id in policy["targets"]["order"]
+                if target_id in targets
+            ],
+        ]
+    if kind == "android-application" and "android" in targets:
+        return ["main"]
+    return list(module["sourceSets"])
+
+
+def manifest_targets(
+    manifest: str,
+    policy: dict[str, Any],
+    default: list[str],
+) -> tuple[list[str], list[str]]:
+    match = re.search(r"^targets:(.*)$", manifest, re.MULTILINE)
+    if not match:
+        return list(default), []
+    order = policy["targets"]["order"]
+    known = set(order)
+    raw_value = match.group(1).strip()
+    if not raw_value:
+        return list(default), [
+            f"WEFT.md targets: must list at least one target ({', '.join(order)})"
+        ]
+    tokens = [token for token in re.split(r"[\s,]+", raw_value) if token]
+    selected: set[str] = set()
+    errors: list[str] = []
+    for raw in tokens:
+        normalized = TARGET_ALIASES.get(raw.strip().lower(), raw.strip().lower())
+        if normalized not in known:
+            errors.append(
+                f"WEFT.md targets: unknown target '{raw}'; choose from {', '.join(order)}"
+            )
+            continue
+        if normalized in selected:
+            errors.append(f"WEFT.md targets: duplicate target '{normalized}'")
+            continue
+        selected.add(normalized)
+    ordered = [target_id for target_id in order if target_id in selected]
+    if not ordered:
+        return list(default), errors or [
+            f"WEFT.md targets: must list at least one target ({', '.join(order)})"
+        ]
+    return ordered, errors
 
 
 def validate_profile(profile_name: str, profile: dict[str, Any]) -> dict[str, Any]:
@@ -588,6 +826,7 @@ def validate_profile(profile_name: str, profile: dict[str, Any]) -> dict[str, An
             "description",
             "uiSharing",
             "backend",
+            "defaultTargets",
             "standardModules",
             "modules",
     }
@@ -604,6 +843,18 @@ def validate_profile(profile_name: str, profile: dict[str, Any]) -> dict[str, An
         raise WeftError(f"{profile_name} must list one or more modules")
 
     dependency_policy = load_dependency_policy()
+    known_targets = set(dependency_policy["targets"]["order"])
+    default_targets = profile["defaultTargets"]
+    if (
+        not isinstance(default_targets, list)
+        or not default_targets
+        or any(not isinstance(target_id, str) or target_id not in known_targets for target_id in default_targets)
+        or len(set(default_targets)) != len(default_targets)
+    ):
+        raise WeftError(
+            f"{profile_name}: defaultTargets must be a non-empty list of unique canonical targets "
+            f"({', '.join(dependency_policy['targets']['order'])})"
+        )
     required_stack = dependency_policy["requiredApplicationStack"]
     gradle_policy = required_stack["gradle"]
     module_namespaces = gradle_policy["moduleNamespaces"]
@@ -707,7 +958,13 @@ def show_profiles(profiles: dict[str, dict[str, Any]]) -> None:
         print(f"  {profile['description']}")
 
 
-def show_plan(profile: dict[str, Any]) -> None:
+def show_plan(profile: dict[str, Any], targets: Any = None) -> None:
+    policy = load_dependency_policy()
+    default_targets = profile_targets(profile, policy)
+    selected_targets = parse_targets(targets, policy, default_targets)
+    entries = target_entries(policy)
+    modules = effective_modules(profile, selected_targets, policy)
+
     print(f"# {profile['title']} ({profile['id']})")
     print()
     print(profile["description"])
@@ -717,6 +974,7 @@ def show_plan(profile: dict[str, Any]) -> None:
         print("- Backend: none (client-only; no Weft-operated backend)")
     else:
         print(f"- Backend: {profile['backend']}")
+    print(f"- Targets: {', '.join(selected_targets)}")
     print("- Module layout: top-level :core:<capability> and :feature:<capability> namespaces; no shared/ wrapper")
     if profile["backend"] == "none":
         print("- Authentication: OAuth 2.0 Authorization Code with PKCE against an external issuer when the app signs users in")
@@ -728,16 +986,27 @@ def show_plan(profile: dict[str, Any]) -> None:
     print("- Dependency policy: required stack plus strict direct-dependency allowlist")
     print("- iOS implementation: Kotlin-first; Swift is limited to Xcode bootstrap, widgets/extensions, and SDK façades")
     print("- Toolchain: choose an officially compatible tuple; no versions are pinned by this plan.")
+    if targets is not None:
+        print()
+        print("## Target entry points")
+        for target_id in selected_targets:
+            entry = entries[target_id]
+            shell = target_app_module_path(target_id, policy)
+            entrypoint_paths = ", ".join(spec["path"] for spec in entry["entrypoints"])
+            print(
+                f"- {entry['title']} (`{target_id}`): source set `{entry['sourceSet']}`, "
+                f"app module `{shell}`, entry points: {entrypoint_paths}"
+            )
     print()
     print("## Modules")
-    for module in profile["modules"]:
+    for module in modules:
         print(f"- `{module['path']}` ({module['kind']}): {module['responsibility']}")
     print()
     print("Stack module ownership:")
     for role, module_path in profile["standardModules"].items():
         print(f"- {role}: {module_path}")
     print()
-    print("This plan records the required build architecture. The current scaffold is still structural and needs validated build files.")
+    print("This plan records the required build architecture. The scaffold generates a structural build skeleton and entry points, not a build-verified app.")
 
 
 MODULE_RELATIONS = {
@@ -753,9 +1022,17 @@ MODULE_RELATIONS = {
         "- Depends on: the Kotlin framework built by the shared UI module.",
         "- Depended on by: nothing; this module is a product entry point.",
     ),
+    "jvm-application": (
+        "- Depends on: the shared UI module (`composeApp` in CMP profiles, or `feature/home` in KMP-core profiles).",
+        "- Depended on by: nothing; this module is a product entry point.",
+    ),
+    "wasm-application": (
+        "- Depends on: the shared UI module (`composeApp` in CMP profiles, or `feature/home` in KMP-core profiles).",
+        "- Depended on by: nothing; this module is a product entry point.",
+    ),
     "compose-multiplatform-app": (
         "- Depends on: `core/<capability>` and `feature/<capability>` modules.",
-        "- Depended on by: `androidApp` and `iosApp`.",
+        "- Depended on by: the selected platform app shells (`androidApp`, `iosApp`, `desktopApp`, `webApp`).",
     ),
     "kmp-library": (
         "- Depends on: the platform and library baseline only; never on a feature module.",
@@ -890,8 +1167,13 @@ def write_module(root: Path, module: dict[str, Any], composition_root: bool = Fa
     )
 
 
-def project_agents_template(name: str, profile: dict[str, Any]) -> str:
+def project_agents_template(
+    name: str,
+    profile: dict[str, Any],
+    modules: list[dict[str, Any]] | None = None,
+) -> str:
     """The root map that makes every module landmark hierarchical instead of isolated."""
+    active_modules = profile["modules"] if modules is None else modules
     lines = [
         f"# `{name}` project map",
         "",
@@ -906,7 +1188,7 @@ def project_agents_template(name: str, profile: dict[str, Any]) -> str:
         "## Modules",
         "",
     ]
-    for module in profile["modules"]:
+    for module in active_modules:
         lines.append(
             f"- `{module['path']}` (`{module_gradle_path(module['path'])}`) — {module['responsibility']}"
         )
@@ -938,11 +1220,801 @@ def project_agents_template(name: str, profile: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def project_package_name(name: str) -> str:
+    identifier = re.sub(r"[^a-z0-9]", "", name.lower())
+    if not identifier or identifier[0].isdigit():
+        identifier = "app" + identifier
+    return "run.thespot." + identifier
+
+
+def project_package_path(name: str) -> Path:
+    return Path(*project_package_name(name).split("."))
+
+
+def write_text_file(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+def write_build_logic(target: Path) -> None:
+    build_logic = target / "build-logic"
+    write_text_file(
+        build_logic / "settings.gradle.kts",
+        """pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    versionCatalogs {
+        create("libs") {
+            from(files("../gradle/libs.versions.toml"))
+        }
+    }
+}
+
+rootProject.name = "build-logic"
+""",
+    )
+    write_text_file(
+        build_logic / "build.gradle.kts",
+        """plugins {
+    `kotlin-dsl`
+}
+
+dependencies {
+    implementation(libs.kotlin.gradle.plugin)
+    implementation(libs.agp.gradle.plugin)
+    implementation(libs.compose.gradle.plugin)
+}
+""",
+    )
+    conventions = build_logic / "src" / "main" / "kotlin"
+    write_text_file(
+        conventions / "weft.kmp-library.gradle.kts",
+        """import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+    id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "run.thespot" + project.path.replace(":", ".").replace("-", ".")
+        compileSdk = providers.gradleProperty("android.compileSdk").orElse("36").get().toInt()
+        minSdk = providers.gradleProperty("android.minSdk").orElse("26").get().toInt()
+
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.target-android.gradle.kts",
+        """import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+}
+
+kotlin {
+    androidTarget {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.target-ios.gradle.kts",
+        """plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+}
+
+kotlin {
+    // Compose Multiplatform does not publish iosX64; keep device and Apple Silicon simulator targets.
+    iosArm64()
+    iosSimulatorArm64()
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.target-desktop.gradle.kts",
+        """import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+}
+
+kotlin {
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.target-wasm.gradle.kts",
+        """@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+}
+
+kotlin {
+    // A browser()/nodejs() test environment is intentionally omitted because it injects
+    // project repositories and fails FAIL_ON_PROJECT_REPOS.
+    wasmJs()
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.network.gradle.kts",
+        """// Plugin versions come from the validated toolchain tuple recorded in WEFT.md.
+plugins {
+    id("com.google.devtools.ksp")
+    id("de.jensklingenberg.ktorfit")
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.koin.gradle.kts",
+        """// Plugin versions come from the validated toolchain tuple recorded in WEFT.md.
+plugins {
+    id("io.insert-koin.compiler.plugin")
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.android-app.gradle.kts",
+        """plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.compose")
+}
+
+android {
+    namespace = "run.thespot" + project.path.replace(":", ".").replace("-", ".")
+    compileSdk = providers.gradleProperty("android.compileSdk").orElse("36").get().toInt()
+
+    defaultConfig {
+        minSdk = providers.gradleProperty("android.minSdk").orElse("26").get().toInt()
+    }
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.jvm-app.gradle.kts",
+        """plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.compose")
+}
+
+compose.desktop {
+    application {
+        // Application modules configure `mainClass` in their own build.gradle.kts.
+    }
+}
+""",
+    )
+    write_text_file(
+        conventions / "weft.wasm-app.gradle.kts",
+        """@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+kotlin {
+    // A browser()/nodejs() test environment is intentionally omitted because it injects
+    // project repositories and fails FAIL_ON_PROJECT_REPOS.
+    wasmJs()
+}
+""",
+    )
+
+
+def write_version_catalog(target: Path, design_system: str) -> None:
+    catalog = f"""[versions]
+kotlin = "2.4.21"
+agp = "9.3.1"
+compose = "1.12.1"
+koin = "4.2.2"
+koin-compiler = "1.2.1"
+ktor = "3.6.2"
+kotlinx-coroutines = "1.10.2"
+kotlinx-serialization = "1.11.0"
+navigation3 = "1.2.0"
+lifecycle-navigation3 = "2.10.0"
+activity = "1.13.0"
+weft = "0.2.0"
+ktorfit = "2.7.5"
+
+[libraries]
+compose-runtime = {{ module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }}
+compose-foundation = {{ module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }}
+compose-ui = {{ module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }}
+compose-desktop = {{ module = "org.jetbrains.compose.desktop:desktop-jvm", version.ref = "compose" }}
+koin-core = {{ module = "io.insert-koin:koin-core", version.ref = "koin" }}
+koin-annotations = {{ module = "io.insert-koin:koin-annotations", version.ref = "koin" }}
+koin-compose = {{ module = "io.insert-koin:koin-compose", version.ref = "koin" }}
+kotlinx-coroutines-core = {{ module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }}
+kotlinx-serialization-json = {{ module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }}
+ktor-client-core = {{ module = "io.ktor:ktor-client-core", version.ref = "ktor" }}
+ktor-client-okhttp = {{ module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }}
+ktor-client-darwin = {{ module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }}
+ktor-client-cio = {{ module = "io.ktor:ktor-client-cio", version.ref = "ktor" }}
+ktor-client-js = {{ module = "io.ktor:ktor-client-js", version.ref = "ktor" }}
+ktor-serialization-kotlinx-json = {{ module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }}
+ktor-client-content-negotiation = {{ module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }}
+ktorfit-lib = {{ module = "de.jensklingenberg.ktorfit:ktorfit-lib-light", version.ref = "ktorfit" }}
+weft-navigation = {{ module = "run.thespot.weft:weft-navigation", version.ref = "weft" }}
+weft-designsystem-{design_system} = {{ module = "run.thespot.weft:weft-designsystem-{design_system}", version.ref = "weft" }}
+navigation3-ui = {{ module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3" }}
+lifecycle-viewmodel-navigation3 = {{ module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle-navigation3" }}
+androidx-activity-compose = {{ module = "androidx.activity:activity-compose", version.ref = "activity" }}
+kotlin-gradle-plugin = {{ module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }}
+agp-gradle-plugin = {{ module = "com.android.tools.build:gradle", version.ref = "agp" }}
+compose-gradle-plugin = {{ module = "org.jetbrains.compose:compose-gradle-plugin", version.ref = "compose" }}
+
+[plugins]
+weft-verify = {{ id = "run.thespot.weft.verify", version.ref = "weft" }}
+"""
+    write_text_file(target / "gradle" / "libs.versions.toml", catalog)
+
+
+def write_module_build_file(
+    target: Path,
+    module: dict[str, Any],
+    profile: dict[str, Any],
+    name: str,
+    design_system: str,
+    targets: list[str],
+    policy: dict[str, Any],
+) -> None:
+    kind = module["kind"]
+    if kind not in GRADLE_PROJECT_KINDS:
+        return
+    module_path = module["path"]
+    standard = profile["standardModules"]
+    presentation_gradle = module_gradle_path(standard["presentation"])
+    network_gradle = module_gradle_path(standard["network"])
+    pkg = project_package_name(name)
+    entries = target_entries(policy)
+    design_system_alias = f"libs.weft.designsystem.{design_system}"
+
+    if kind in KMP_MODULE_KINDS:
+        plugin_ids = ["weft.kmp-library"]
+        if module_path == standard["network"]:
+            plugin_ids.append("weft.network")
+        if module_path == standard["compositionRoot"] or kind == "kmp-feature":
+            plugin_ids.append("weft.koin")
+        for target_id in targets:
+            plugin_ids.append(entries[target_id]["convention"])
+        plugin_lines = "\n".join(f'    id("{plugin_id}")' for plugin_id in plugin_ids)
+
+        source_set_blocks: list[str] = []
+        if module_path == standard["network"]:
+            source_set_blocks.append(
+                """        commonMain.dependencies {
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
+            implementation(libs.ktorfit.lib)
+        }"""
+            )
+            engine_aliases = {
+                "android": "libs.ktor.client.okhttp",
+                "ios": "libs.ktor.client.darwin",
+                "desktop": "libs.ktor.client.cio",
+                "wasm": "libs.ktor.client.js",
+            }
+            for target_id in targets:
+                source_set = entries[target_id]["sourceSet"]
+                engine_alias = engine_aliases[target_id]
+                source_set_blocks.append(
+                    f"""        {source_set}.dependencies {{
+            implementation({engine_alias})
+        }}"""
+                )
+        elif module_path == standard["presentation"]:
+            dep_lines = [f'            implementation(project("{network_gradle}"))']
+            if module_path != "feature/home":
+                dep_lines.append('            implementation(project(":feature:home"))')
+            dep_lines.extend([
+                f"            implementation({design_system_alias})",
+                "            implementation(libs.weft.navigation)",
+                "            implementation(libs.navigation3.ui)",
+                "            implementation(libs.lifecycle.viewmodel.navigation3)",
+                "            implementation(libs.koin.core)",
+                "            implementation(libs.koin.annotations)",
+                "            implementation(libs.compose.runtime)",
+                "            implementation(libs.compose.foundation)",
+                "            implementation(libs.compose.ui)",
+            ])
+            deps_body = "\n".join(dep_lines)
+            source_set_blocks.append(
+                f"""        commonMain.dependencies {{
+{deps_body}
+        }}"""
+            )
+        elif kind == "kmp-feature":
+            source_set_blocks.append(
+                f"""        commonMain.dependencies {{
+            implementation(project("{network_gradle}"))
+            implementation(libs.koin.annotations)
+            implementation(libs.compose.runtime)
+        }}"""
+            )
+        else:
+            source_set_blocks.append(
+                """        commonMain.dependencies {
+            implementation(libs.kotlinx.coroutines.core)
+        }"""
+            )
+
+        body = "\n\n".join(source_set_blocks)
+        content = f"""plugins {{
+{plugin_lines}
+}}
+
+kotlin {{
+    sourceSets {{
+{body}
+    }}
+}}
+"""
+    elif kind == "android-application":
+        content = f"""plugins {{
+    id("weft.android-app")
+}}
+
+dependencies {{
+    implementation(project("{presentation_gradle}"))
+    implementation(libs.androidx.activity.compose)
+}}
+"""
+    elif kind == "jvm-application":
+        content = f"""plugins {{
+    id("weft.jvm-app")
+}}
+
+dependencies {{
+    implementation(project("{presentation_gradle}"))
+    implementation(libs.compose.desktop)
+}}
+
+compose.desktop {{
+    application {{
+        mainClass = "{pkg}.desktop.MainKt"
+    }}
+}}
+"""
+    elif kind == "wasm-application":
+        content = f"""plugins {{
+    id("weft.wasm-app")
+}}
+
+kotlin {{
+    sourceSets {{
+        wasmJsMain.dependencies {{
+            implementation(project("{presentation_gradle}"))
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.foundation)
+        }}
+    }}
+}}
+"""
+    elif kind == "spring-boot-application":
+        content = """plugins {
+    id("weft.jvm-app")
+}
+
+dependencies {
+    implementation(project(":server:feature:catalog"))
+}
+"""
+    else:
+        content = """plugins {
+    id("weft.jvm-app")
+}
+"""
+    write_text_file(target / module_path / "build.gradle.kts", content)
+
+
+def write_gradle_skeleton(
+    target: Path,
+    profile: dict[str, Any],
+    name: str,
+    design_system: str,
+    targets: list[str],
+    modules: list[dict[str, Any]],
+    policy: dict[str, Any],
+) -> None:
+    include_lines: list[str] = []
+    for module in modules:
+        if module["kind"] not in GRADLE_PROJECT_KINDS:
+            continue
+        if module["kind"] == "wasm-application":
+            include_lines.append(
+                "// The Web target resolves everything from these repositories; no browser test environment is enabled, because"
+            )
+            include_lines.append(
+                "// it would inject project repositories and fail FAIL_ON_PROJECT_REPOS."
+            )
+        include_lines.append(f'include("{module_gradle_path(module["path"])}")')
+
+    settings_content = (
+        """pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = \""""
+        + name
+        + """\"
+
+includeBuild("build-logic")
+
+"""
+        + "\n".join(include_lines)
+        + "\n"
+    )
+    write_text_file(target / "settings.gradle.kts", settings_content)
+    write_text_file(
+        target / "build.gradle.kts",
+        "// Every plugin version and library coordinate comes from gradle/libs.versions.toml.\n",
+    )
+    write_text_file(
+        target / "gradle.properties",
+        "android.useAndroidX=true\nkotlin.code.style=official\n",
+    )
+    write_version_catalog(target, design_system)
+    write_build_logic(target)
+    for module in modules:
+        write_module_build_file(target, module, profile, name, design_system, targets, policy)
+
+
+def write_project_sources(
+    target: Path,
+    profile: dict[str, Any],
+    name: str,
+    targets: list[str],
+) -> None:
+    pkg = project_package_name(name)
+    pkg_path = project_package_path(name)
+    composition_root = target / profile["standardModules"]["compositionRoot"] / "src" / "commonMain" / "kotlin" / pkg_path
+    write_text_file(
+        composition_root / "DependencyInjection.kt",
+        f"""package {pkg}
+
+import org.koin.core.annotation.ComponentScan
+import org.koin.core.annotation.Configuration
+import org.koin.core.annotation.KoinApplication
+import org.koin.core.annotation.Module
+import org.koin.core.annotation.Single
+import run.thespot.weft.core.Weft
+import run.thespot.weft.core.WeftConfig
+import run.thespot.weft.core.WeftContribution
+
+@Module
+@ComponentScan
+@Configuration
+class AppWeftModule {{
+    @Single
+    fun weft(contributions: List<WeftContribution>): Weft = Weft(contributions)
+
+    @Single(binds = [WeftContribution::class])
+    fun appContribution(): AppWeftContribution = AppWeftContribution()
+}}
+
+@KoinApplication
+class AppKoinApplication
+
+class AppWeftContribution : WeftContribution {{
+    override fun install(config: WeftConfig) {{
+        // Capability plugins contribute themselves through Koin Annotations.
+    }}
+}}
+""",
+    )
+    write_text_file(
+        composition_root / "Navigation.kt",
+        f"""package {pkg}
+
+import androidx.compose.runtime.Composable
+import org.koin.mp.KoinPlatform
+import {pkg}.feature.home.HomeRoute
+import run.thespot.weft.navigation.WeftNavEntry
+import run.thespot.weft.navigation.WeftNavHost
+
+@Composable
+fun AppNavigation() {{
+    // Koin starts AppKoinApplication first, so every feature entry is already registered here.
+    val koin = KoinPlatform.getKoin()
+    val navEntries: List<WeftNavEntry> = koin.getAll<WeftNavEntry>()
+    WeftNavHost(entries = navEntries, startRoute = HomeRoute)
+}}
+""",
+    )
+    write_text_file(
+        composition_root / "App.kt",
+        f"""package {pkg}
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import run.thespot.weft.core.Weft
+import run.thespot.weft.core.WeftApp
+import run.thespot.weft.core.designsystem.WeftScaffold
+import run.thespot.weft.core.designsystem.WeftText
+
+@Composable
+fun App(weft: Weft) {{
+    WeftApp(weft) {{
+        AppNavigation()
+    }}
+}}
+
+@Preview
+@Composable
+private fun AppPreview() {{
+    // A preview renders static Weft components; the navigation host needs the started Koin graph.
+    WeftApp(Weft(emptyList())) {{
+        WeftScaffold {{ padding ->
+            WeftText("Home", modifier = Modifier.padding(padding))
+        }}
+    }}
+}}
+""",
+    )
+
+    home_dir = target / "feature" / "home" / "src" / "commonMain" / "kotlin" / pkg_path / "feature" / "home"
+    write_text_file(
+        home_dir / "HomeScreen.kt",
+        f"""package {pkg}.feature.home
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation3.runtime.EntryProviderScope
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+import org.koin.core.annotation.Factory
+import run.thespot.weft.core.designsystem.WeftScaffold
+import run.thespot.weft.core.designsystem.WeftText
+import run.thespot.weft.navigation.WeftNavEntry
+import run.thespot.weft.navigation.weftNavRoute
+
+@Serializable
+data object HomeRoute : NavKey
+
+@Factory(binds = [WeftNavEntry::class])
+class HomeNavEntry : WeftNavEntry {{
+    override val routes = listOf(weftNavRoute<HomeRoute>())
+
+    override fun install(scope: EntryProviderScope<NavKey>) {{
+        scope.entry<HomeRoute> {{
+            HomeScreen()
+        }}
+    }}
+}}
+
+@Preview
+@Composable
+fun HomeScreen() {{
+    WeftScaffold {{ padding ->
+        WeftText("Home", modifier = Modifier.padding(padding))
+    }}
+}}
+""",
+    )
+
+    network_dir = target / "core" / "network" / "src" / "commonMain" / "kotlin" / pkg_path / "core" / "network"
+    write_text_file(
+        network_dir / "WeftNetworkClient.kt",
+        f"""package {pkg}.core.network
+
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+
+class WeftNetworkClient(
+    private val json: Json = Json {{ ignoreUnknownKeys = true }},
+) {{
+    val httpClient: HttpClient = HttpClient {{
+        install(ContentNegotiation) {{
+            json(json)
+        }}
+    }}
+}}
+""",
+    )
+
+    if "android" in targets:
+        write_text_file(
+            target / "androidApp" / "src" / "main" / "AndroidManifest.xml",
+            f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="{name}">
+        <activity
+            android:name="{pkg}.android.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+""",
+        )
+        write_text_file(
+            target / "androidApp" / "src" / "main" / "kotlin" / pkg_path / "android" / "MainActivity.kt",
+            f"""package {pkg}.android
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import {pkg}.App
+import run.thespot.weft.core.Weft
+
+class MainActivity : ComponentActivity() {{
+    override fun onCreate(savedInstanceState: Bundle?) {{
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        // Supply the Koin-resolved Weft instance once AppKoinApplication starts.
+        val weft = Weft(emptyList())
+        setContent {{
+            App(weft)
+        }}
+    }}
+}}
+""",
+        )
+
+    if "ios" in targets:
+        write_text_file(
+            target / "iosApp" / "iosApp" / "iOSApp.swift",
+            """import SwiftUI
+import UIKit
+
+@main
+struct iOSApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
+
+// Forward into the Kotlin ComposeUIViewController factory exported by the shared framework.
+func makeRootViewController() -> UIViewController {
+    ComposeUIViewController { /* Forward into Kotlin App(weft) here. */ }
+}
+""",
+        )
+        write_text_file(
+            target / "iosApp" / "iosApp" / "ContentView.swift",
+            """import SwiftUI
+import UIKit
+
+struct ContentView: View {
+    var body: some View {
+        ComposeRootHost()
+            .ignoresSafeArea(.keyboard)
+    }
+}
+
+private struct ComposeRootHost: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        makeRootViewController()
+    }
+
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+""",
+        )
+
+    if "desktop" in targets:
+        write_text_file(
+            target / "desktopApp" / "src" / "jvmMain" / "kotlin" / pkg_path / "desktop" / "Main.kt",
+            f"""package {pkg}.desktop
+
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import {pkg}.App
+import run.thespot.weft.core.Weft
+
+fun main() = application {{
+    // Supply the Koin-resolved Weft instance once AppKoinApplication starts.
+    val weft = Weft(emptyList())
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "{name}",
+    ) {{
+        App(weft)
+    }}
+}}
+""",
+        )
+
+    if "wasm" in targets:
+        write_text_file(
+            target / "webApp" / "src" / "wasmJsMain" / "kotlin" / pkg_path / "web" / "Main.kt",
+            f"""package {pkg}.web
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.window.ComposeViewport
+import {pkg}.App
+import run.thespot.weft.core.Weft
+
+@OptIn(ExperimentalComposeUiApi::class)
+fun main() {{
+    // Supply the Koin-resolved Weft instance once AppKoinApplication starts.
+    val weft = Weft(emptyList())
+    ComposeViewport(viewportContainerId = "compose-root") {{
+        App(weft)
+    }}
+}}
+""",
+        )
+        write_text_file(
+            target / "webApp" / "src" / "wasmJsMain" / "resources" / "index.html",
+            f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{name}</title>
+</head>
+<body>
+    <div id="compose-root"></div>
+    <script src="webApp.js"></script>
+</body>
+</html>
+""",
+        )
+
+
 def scaffold(
     profile: dict[str, Any],
     name: str,
     output: Path,
     design_system: str = "montage",
+    targets: Any = None,
 ) -> None:
     if not PROJECT_NAME_RE.fullmatch(name):
         raise WeftError("project name must be 2–63 lowercase letters, digits, or hyphens and start with a letter")
@@ -952,6 +2024,7 @@ def scaffold(
         raise WeftError(
             "design system must be one of " + ", ".join(available_design_systems)
         )
+    selected_targets = parse_targets(targets, policy, profile_targets(profile, policy))
 
     target = output.expanduser().resolve()
     if target == ROOT or target in ROOT.parents:
@@ -960,11 +2033,33 @@ def scaffold(
         raise WeftError(f"output directory is not empty: {target}")
 
     target.mkdir(parents=True, exist_ok=True)
+    modules = effective_modules(profile, selected_targets, policy)
     composition_root_path = profile["standardModules"]["compositionRoot"]
-    for module in profile["modules"]:
-        write_module(target, module, module["path"] == composition_root_path)
+    for module in modules:
+        resolved_module = {
+            **module,
+            "sourceSets": module_source_sets(module, selected_targets, policy),
+        }
+        write_module(target, resolved_module, module["path"] == composition_root_path)
 
-    module_lines = [f"- `{module['path']}`: {module['responsibility']}" for module in profile["modules"]]
+    write_gradle_skeleton(target, profile, name, design_system, selected_targets, modules, policy)
+    write_project_sources(target, profile, name, selected_targets)
+
+    entries = target_entries(policy)
+    target_lines = []
+    for target_id in selected_targets:
+        entry = entries[target_id]
+        shell = target_app_module_path(target_id, policy)
+        entrypoint_paths = ", ".join(f"`{spec['path']}`" for spec in entry["entrypoints"])
+        target_lines.append(
+            f"- **{entry['title']}** (`{target_id}`): source set `{entry['sourceSet']}`, "
+            f"app module `{shell}`, entry points: {entrypoint_paths}."
+        )
+    target_lines.append(
+        "- Unselected platforms are not scaffolded and are added later with `--targets`."
+    )
+
+    module_lines = [f"- `{module['path']}`: {module['responsibility']}" for module in modules]
     if profile["backend"] == "none":
         backend_decisions = [
             "- Record device-local persistence and any external API or OIDC issuer used by the client.",
@@ -980,9 +2075,10 @@ def scaffold(
         "",
         f"project: {name}",
         f"profile: {profile['id']}",
-        "generator_version: 0.2.0",
+        "generator_version: 0.3.0",
         "ui_sharing: " + profile["uiSharing"],
         "backend: " + profile["backend"],
+        "targets: " + ", ".join(selected_targets),
         "module_layout: top-level-core-feature",
         "module_agents: hierarchical-per-module",
         "auth_flow: oauth2-authorization-code-pkce",
@@ -996,6 +2092,10 @@ def scaffold(
         "ios_implementation: kotlin-first",
         "toolchain_status: undecided",
         "",
+        "## Targets",
+        "",
+        *target_lines,
+        "",
         "## Decisions to finish",
         "",
         "- Select an exact Kotlin/Gradle/AGP/Compose/Xcode tuple using the Weft toolchain policy.",
@@ -1004,6 +2104,7 @@ def scaffold(
         "- Implement the Navigation 3 host: weft-navigation, a WeftNavEntry @Factory in every feature module, and getAll<WeftNavEntry>() in the presentation module.",
         "- Add build-logic convention plugins, apply a weft.* convention in every Gradle project, and enforce dependency verification by default.",
         "- Add build scripts and CI, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
+        "- Run the selected target set through `./gradlew check` and each platform's own entry point before calling the app build-ready.",
         "- Write the startup smoke test: start the real Koin application, resolve `Weft`, and resolve every installed plugin type and `WeftNavEntry`, so a Koin registry overwrite or a detached contribution fails in CI instead of at first launch.",
         *backend_decisions,
         "- Keep app startup, UIApplicationDelegate-level behavior, app UI, and business logic in Kotlin; limit Swift app code to an Xcode bootstrap/forwarder.",
@@ -1015,14 +2116,17 @@ def scaffold(
         *module_lines,
     ]
     (target / "WEFT.md").write_text("\n".join(manifest) + "\n", encoding="utf-8")
-    (target / MODULE_AGENTS_FILE).write_text(project_agents_template(name, profile), encoding="utf-8")
+    (target / MODULE_AGENTS_FILE).write_text(
+        project_agents_template(name, profile, modules), encoding="utf-8"
+    )
     (target / "README.md").write_text(
-        f"# {name}\n\nGenerated with Weft profile `{profile['id']}`.\n\n"
-        "This is a structural scaffold, not a build-ready app. It records the mandatory Weft app stack; see WEFT.md for the build and validation work still required.\n",
+        f"# {name}\n\nGenerated with Weft profile `{profile['id']}` for targets `{', '.join(selected_targets)}`.\n\n"
+        "This is a structural scaffold, not a build-ready app. It writes the Gradle skeleton, conventions, and selected platform entry points; see WEFT.md for the toolchain and validation work still required.\n",
         encoding="utf-8",
     )
     print(f"Created structural scaffold at {target}")
-    print("Next: implement the required stack and build-logic conventions, select a verified toolchain tuple, then validate Android and iOS.")
+    print(f"Targets: {', '.join(selected_targets)}")
+    print("Next: select a verified toolchain tuple, review build-logic conventions, and run ./gradlew check for the selected targets.")
 
 
 def verify_skills() -> list[str]:
@@ -1365,9 +2469,17 @@ def verify_repository_module_agents() -> list[str]:
     return errors
 
 
-def verify_project_module_agents(project: Path, project_name: str, profile: dict[str, Any]) -> list[str]:
+def verify_project_module_agents(
+    project: Path,
+    project_name: str,
+    profile: dict[str, Any],
+    targets: list[str] | None = None,
+) -> list[str]:
     """Checks the generated project's root map and every module landmark below it."""
     errors: list[str] = []
+    policy = load_dependency_policy()
+    selected_targets = profile_targets(profile, policy) if targets is None else targets
+    modules = effective_modules(profile, selected_targets, policy)
     root_document = project / MODULE_AGENTS_FILE
     if not root_document.is_file():
         errors.append(
@@ -1379,10 +2491,10 @@ def verify_project_module_agents(project: Path, project_name: str, profile: dict
         parent_doc_exists = any((root_document.parent / link).is_file() for link in links)
         for finding in module_landmark_findings(text, [project_name, project.name], parent_doc_exists):
             errors.append(f"{MODULE_AGENTS_FILE}: {finding}")
-        for module in profile["modules"]:
+        for module in modules:
             if f"`{module['path']}`" not in text:
                 errors.append(f"{MODULE_AGENTS_FILE} must map module `{module['path']}`")
-    for module in profile["modules"]:
+    for module in modules:
         gradle_path = ":" + module["path"].replace("/", ":")
         names = [gradle_path, module["path"], module["path"].rsplit("/", 1)[-1]]
         errors.extend(
@@ -1431,6 +2543,116 @@ def verify_relative_markdown_links() -> list[str]:
     return errors
 
 
+def verify_target_scaffold(
+    project: Path,
+    profile: dict[str, Any],
+    targets: list[str],
+    policy: dict[str, Any],
+) -> list[str]:
+    errors: list[str] = []
+    entries = target_entries(policy)
+    selected = set(targets)
+
+    # 1. Stale platform shells for unselected targets.
+    for target_id in policy["targets"]["order"]:
+        if target_id in selected:
+            continue
+        shell_path = target_app_module_path(target_id, policy)
+        if (project / shell_path).exists():
+            errors.append(
+                f"{shell_path} exists but {target_id} is not a selected target; "
+                f"scaffold it with --targets {target_id} or remove it"
+            )
+
+    # 2. Entry points for every selected target.
+    for target_id in targets:
+        entry = entries[target_id]
+        for spec in entry["entrypoints"]:
+            rel_path = spec["path"]
+            full_path = project / rel_path
+            glob_pattern = spec.get("glob")
+            contains = spec.get("contains")
+            if glob_pattern:
+                if not full_path.is_dir():
+                    marker = f" containing `{contains}`" if contains else ""
+                    errors.append(
+                        f"missing {entry['title']} ({target_id}) entry point directory `{rel_path}` "
+                        f"(expected `{glob_pattern}`{marker}; restore the {target_id} entry point)"
+                    )
+                else:
+                    matches = [p for p in sorted(full_path.glob(glob_pattern)) if p.is_file()]
+                    if not matches:
+                        marker = f" containing `{contains}`" if contains else ""
+                        errors.append(
+                            f"missing {entry['title']} ({target_id}) entry point under "
+                            f"`{rel_path}/{glob_pattern}`{marker}; add the {target_id} entry point file"
+                        )
+                    elif contains and not any(
+                        contains in p.read_text(encoding="utf-8") for p in matches
+                    ):
+                        errors.append(
+                            f"{entry['title']} ({target_id}) entry point under `{rel_path}/{glob_pattern}` "
+                            f"must contain `{contains}`"
+                        )
+            else:
+                if not full_path.is_file():
+                    marker = f" containing `{contains}`" if contains else ""
+                    errors.append(
+                        f"missing {entry['title']} ({target_id}) entry point `{rel_path}`{marker}; "
+                        f"restore the {target_id} entry point"
+                    )
+                elif contains and contains not in full_path.read_text(encoding="utf-8"):
+                    errors.append(
+                        f"{entry['title']} ({target_id}) entry point `{rel_path}` must contain `{contains}`"
+                    )
+
+    # 3. KMP target declarations on every effective KMP module.
+    modules = effective_modules(profile, targets, policy)
+    for module in modules:
+        if module["kind"] not in KMP_MODULE_KINDS:
+            continue
+        build_file = project / module["path"] / "build.gradle.kts"
+        build_text = build_file.read_text(encoding="utf-8") if build_file.is_file() else ""
+        for target_id in targets:
+            entry = entries[target_id]
+            convention = entry["convention"]
+            convention_applied = bool(
+                re.search(rf'id\s*\(\s*["\']{re.escape(convention)}["\']\s*\)', build_text)
+            )
+            gradle_target_present = entry["gradleTarget"] in build_text
+            if not (convention_applied or gradle_target_present):
+                errors.append(
+                    f'{module["path"]}/build.gradle.kts must apply id("{convention}") for the {entry["title"]} target'
+                )
+
+    # 4. Convention files in build-logic.
+    for target_id in targets:
+        entry = entries[target_id]
+        convention = entry["convention"]
+        conv_file = project / "build-logic" / "src" / "main" / "kotlin" / f"{convention}.gradle.kts"
+        if not conv_file.is_file():
+            errors.append(
+                f"missing target convention `build-logic/src/main/kotlin/{convention}.gradle.kts` "
+                f"for the {entry['title']} ({target_id}) target"
+            )
+
+    # 5. App module AGENTS.md must name its target.
+    for target_id in targets:
+        entry = entries[target_id]
+        shell_path = target_app_module_path(target_id, policy)
+        agents_file = project / shell_path / MODULE_AGENTS_FILE
+        if agents_file.is_file():
+            agents_text = agents_file.read_text(encoding="utf-8").casefold()
+            has_title = entry["title"].casefold() in agents_text
+            has_id = bool(re.search(rf"\b{re.escape(entry['id'].casefold())}\b", agents_text))
+            if not (has_title or has_id):
+                errors.append(
+                    f"{shell_path}/AGENTS.md must describe the {entry['title']} entry point"
+                )
+
+    return errors
+
+
 def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     project = project_path.expanduser().resolve()
@@ -1442,6 +2664,14 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     if not profile_match or profile_match.group(1) not in profiles:
         return ["WEFT.md has a missing or unknown profile id"]
     profile = profiles[profile_match.group(1)]
+    try:
+        policy = load_dependency_policy()
+    except WeftError as error:
+        return [f"cannot load dependency allowlist: {error}"]
+    targets, target_errors = manifest_targets(manifest, policy, profile_targets(profile, policy))
+    errors.extend(target_errors)
+    modules = effective_modules(profile, targets, policy)
+
     backend_match = re.search(r"^backend:\s*(\S+)\s*$", manifest, re.MULTILINE)
     if not backend_match or backend_match.group(1) != profile["backend"]:
         errors.append("WEFT.md backend must match the selected profile")
@@ -1451,13 +2681,13 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
         errors.append("WEFT.md must record module_agents: hierarchical-per-module")
     if not re.search(r"^auth_flow:\s*oauth2-authorization-code-pkce\s*$", manifest, re.MULTILINE):
         errors.append("WEFT.md must record OAuth 2.0 Authorization Code with PKCE")
-    for module in profile["modules"]:
+    for module in modules:
         module_path = project / module["path"]
         if not module_path.is_dir():
             errors.append(f"missing module directory: {module['path']}")
         if not (module_path / "README.md").is_file():
             errors.append(f"missing module README: {module['path']}/README.md")
-        for source_set in module["sourceSets"]:
+        for source_set in module_source_sets(module, targets, policy):
             source_path = module_path / "src" / source_set
             if not source_path.is_dir():
                 errors.append(f"missing planned source set: {module['path']}/src/{source_set}")
@@ -1474,10 +2704,6 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     for key, value in required_manifest.items():
         if not re.search(rf"^{re.escape(key)}:\s*{re.escape(value)}\s*$", manifest, re.MULTILINE):
             errors.append(f"WEFT.md must record {key}: {value}")
-    try:
-        policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        return [f"cannot load dependency allowlist: {error}"]
     selected_design_systems = design_system_ids(policy)
     manifest_design_system = re.search(r"^design_system:\s*(\S+)\s*$", manifest, re.MULTILINE)
     if not manifest_design_system or manifest_design_system.group(1) not in selected_design_systems:
@@ -1493,14 +2719,15 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
         errors.append("missing project README.md")
     elif "structural scaffold" not in project_readme.read_text(encoding="utf-8"):
         errors.append("project README must state whether this scaffold is build-ready")
-    errors.extend(verify_project_dependencies(project, profile))
+    errors.extend(verify_target_scaffold(project, profile, targets, policy))
+    errors.extend(verify_project_dependencies(project, profile, targets=targets))
     errors.extend(verify_navigation_layout(project, profile))
     errors.extend(verify_di_layout(project))
     errors.extend(verify_capability_installations(project))
-    errors.extend(verify_gradle_structure(project, profile))
+    errors.extend(verify_gradle_structure(project, profile, targets=targets))
     project_name_match = re.search(r"^project:\s*(\S+)\s*$", manifest, re.MULTILINE)
     project_name = project_name_match.group(1) if project_name_match else project.name
-    errors.extend(verify_project_module_agents(project, project_name, profile))
+    errors.extend(verify_project_module_agents(project, project_name, profile, targets=targets))
     return errors
 
 
@@ -1701,14 +2928,19 @@ def verify_design_system_imports(project: Path, policy: dict[str, Any]) -> list[
 def coordinate_is_approved(group: str, artifact: str, policy: dict[str, Any]) -> bool:
     for rule in policy.get("allowedCoordinates", []):
         if "groupPrefix" in rule:
-            group_matches = group.startswith(rule["groupPrefix"])
+            prefix = rule["groupPrefix"]
+            group_matches = group.startswith(prefix) or (prefix.endswith(".") and group == prefix[:-1])
         else:
             group_matches = group == rule.get("group")
         if not group_matches:
             continue
-        allowed_artifacts = rule.get("artifacts", [])
+        allowed_artifacts = rule.get("artifacts")
         artifact_prefix = rule.get("artifactPrefix")
-        if artifact in allowed_artifacts or (artifact_prefix and artifact.startswith(artifact_prefix)):
+        if allowed_artifacts is None and artifact_prefix is None:
+            return True
+        if (allowed_artifacts and artifact in allowed_artifacts) or (
+            artifact_prefix and artifact.startswith(artifact_prefix)
+        ):
             return True
     return False
 
@@ -1864,7 +3096,11 @@ def normalized_gradle_path(value: str) -> str:
     return path if path.startswith(":") else ":" + path
 
 
-def verify_gradle_structure(project: Path, profile: dict[str, Any]) -> list[str]:
+def verify_gradle_structure(
+    project: Path,
+    profile: dict[str, Any],
+    targets: list[str] | None = None,
+) -> list[str]:
     gradle_files = [*project.rglob("*.gradle.kts"), *project.rglob("*.gradle")]
     if not gradle_files:
         return []
@@ -1887,6 +3123,8 @@ def verify_gradle_structure(project: Path, profile: dict[str, Any]) -> list[str]
         forbidden_prefixes = gradle_policy["forbiddenModulePrefixes"]
     except (WeftError, KeyError, TypeError):
         return ["dependency policy is missing required Gradle structure settings"]
+
+    selected_targets = profile_targets(profile, policy) if targets is None else targets
 
     included_build = gradle_policy["includedBuild"]
     if not re.search(
@@ -1925,7 +3163,9 @@ def verify_gradle_structure(project: Path, profile: dict[str, Any]) -> list[str]
                 )
 
     required_project_modules = [
-        module for module in profile["modules"] if module["kind"] in GRADLE_PROJECT_KINDS
+        module
+        for module in effective_modules(profile, selected_targets, policy)
+        if module["kind"] in GRADLE_PROJECT_KINDS
     ]
     for module in required_project_modules:
         gradle_path = normalized_gradle_path(module["path"])
@@ -2224,17 +3464,22 @@ def verify_capability_installations(project: Path) -> list[str]:
     return errors
 
 
-def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[str]:
+def verify_project_dependencies(
+    project: Path,
+    profile: dict[str, Any],
+    targets: list[str] | None = None,
+) -> list[str]:
     errors: list[str] = []
     gradle_files = [*project.rglob("*.gradle.kts"), *project.rglob("*.gradle")]
     if not gradle_files:
         return errors
     try:
-        policy = json.loads(DEPENDENCY_POLICY_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        policy = load_dependency_policy()
+    except WeftError as error:
         return [f"cannot load dependency allowlist: {error}"]
     if policy.get("schemaVersion") != 4 or policy.get("mode") != "strict-direct-dependency-allowlist":
         return ["dependency allowlist has an unsupported schema or mode"]
+    selected_targets = set(profile_targets(profile, policy) if targets is None else targets)
 
     aliases = load_catalog_coordinates(project)
     declared_by_role: dict[str, set[tuple[str, str]]] = {
@@ -2340,6 +3585,9 @@ def verify_project_dependencies(project: Path, profile: dict[str, Any]) -> list[
     if len(design_systems) > 1:
         errors.append(design_system_selection_error(design_systems))
     for dependency in required_stack.get("dependencies", []):
+        dep_target = dependency.get("target")
+        if dep_target is not None and dep_target not in selected_targets:
+            continue
         role = dependency["role"]
         if dependency.get("anyDesignSystem"):
             matches = any(
@@ -2420,6 +3668,12 @@ def main() -> int:
 
     plan_parser = subparsers.add_parser("plan", help="print a profile plan without writing files")
     plan_parser.add_argument("--profile", required=True)
+    plan_parser.add_argument(
+        "--targets",
+        action="append",
+        default=None,
+        help="comma- or space-separated targets: android, ios, desktop, wasm (aliases: jvm, web)",
+    )
 
     scaffold_parser = subparsers.add_parser("scaffold", help="create a structural project scaffold")
     scaffold_parser.add_argument("--profile", required=True)
@@ -2430,6 +3684,12 @@ def main() -> int:
         default="montage",
         choices=["montage", "material3", "miuix"],
         help="the single Weft design system the app installs (default: montage)",
+    )
+    scaffold_parser.add_argument(
+        "--targets",
+        action="append",
+        default=None,
+        help="comma- or space-separated targets: android, ios, desktop, wasm (aliases: jvm, web)",
     )
 
     verify_parser = subparsers.add_parser("verify", help="validate Weft or a generated project")
@@ -2443,11 +3703,17 @@ def main() -> int:
         elif args.command == "plan":
             if args.profile not in profiles:
                 raise WeftError(f"unknown profile: {args.profile}")
-            show_plan(profiles[args.profile])
+            show_plan(profiles[args.profile], targets=args.targets)
         elif args.command == "scaffold":
             if args.profile not in profiles:
                 raise WeftError(f"unknown profile: {args.profile}")
-            scaffold(profiles[args.profile], args.name, args.output, args.design_system)
+            scaffold(
+                profiles[args.profile],
+                args.name,
+                args.output,
+                args.design_system,
+                targets=args.targets,
+            )
         elif args.command == "verify":
             errors = verify_toolkit(profiles)
             if args.project:

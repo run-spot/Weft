@@ -5,6 +5,7 @@
   "description": "Share most Android and iOS UI with Compose Multiplatform and operate a separate Spring Boot service with PKCE-compatible authentication.",
   "uiSharing": "compose",
   "backend": "spring-boot",
+  "defaultTargets": ["android", "ios"],
   "standardModules": {
     "network": "core/network",
     "presentation": "composeApp",

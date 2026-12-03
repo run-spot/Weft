@@ -37,13 +37,13 @@ Weft is an early open-source project. Its CLI creates a decision-recorded app la
 
 ```bash
 python3 scripts/weft.py profiles
-python3 scripts/weft.py plan --profile cmp-supabase
-python3 scripts/weft.py scaffold --profile cmp-supabase --name sample-app --output /tmp/sample-app --design-system montage
+python3 scripts/weft.py plan --profile cmp-supabase --targets android,ios,desktop,wasm
+python3 scripts/weft.py scaffold --profile cmp-supabase --name sample-app --output /tmp/sample-app --design-system montage --targets android,ios
 python3 scripts/weft.py verify --project /tmp/sample-app
 python3 scripts/weft.py verify
 ```
 
-The scaffold records the required app stack and profile decisions, then creates the planned module tree with top-level `core/<capability>` and `feature/<capability>` modules and `build-logic`. The six profiles cover Kotlin platform UI and Compose Multiplatform with Spring Boot, Supabase, or client-only backends. Choose client-only when no backend is needed; its state stays on the device and external APIs remain services the team already depends on. Every profile records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. A client-only WEFT.md records `backend: none` and `module_layout: top-level-core-feature`; generated manifests use `generator_version: 0.2.0`. Ktorfit/KSP, Koin Compiler Plugin, the selected design system (Montage, Material 3, or MIUIX), and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The current scaffold records these requirements but does not generate build files or pin versions, so its output is not build-ready.
+The scaffold records the required app stack, selected targets, and profile decisions, then creates the planned module tree with top-level `core/<capability>` and `feature/<capability>` modules, `build-logic`, `settings.gradle.kts`, `gradle/libs.versions.toml`, per-module build files, and the selected platform app shells and entry points. Use `--targets` to select any combination of `android`, `ios`, `desktop` (`jvm`), and `wasm` (`web`); all six profiles default to `android, ios`. The six profiles cover Kotlin platform UI and Compose Multiplatform with Spring Boot, Supabase, or client-only backends. Choose client-only when no backend is needed; its state stays on the device and external APIs remain services the team already depends on. Every profile records OAuth 2.0 Authorization Code with PKCE for native sign-in. This is a Weft policy, not a protocol requirement for PKCE. A client-only WEFT.md records `backend: none` and `module_layout: top-level-core-feature`; generated manifests use `generator_version: 0.3.0`. Ktorfit/KSP, Koin Compiler Plugin, the selected design system (Montage, Material 3, or MIUIX), and Kotlin/Gradle/AGP/Compose/Xcode versions must be selected as a compatible tuple. The scaffold writes a structural build skeleton and entry points, but does not pin a validated toolchain tuple, generate an Xcode project, or prove a build, so its output is not yet build-ready.
 
 ## Use the Codex plugin
 

@@ -5,6 +5,7 @@
   "description": "Share Kotlin domain and data behavior, keep app UI in Kotlin, and operate a separate Spring Boot service with PKCE-compatible authentication.",
   "uiSharing": "kotlin-platform",
   "backend": "spring-boot",
+  "defaultTargets": ["android", "ios"],
   "standardModules": {
     "network": "core/network",
     "presentation": "feature/home",

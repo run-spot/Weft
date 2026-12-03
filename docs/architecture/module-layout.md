@@ -4,21 +4,23 @@ Split modules by ownership and change boundary, not by platform name alone. Do n
 
 ## Required app build structure
 
-Every Weft app is a multi-project Gradle build with `androidApp/`, `iosApp/`, optional `composeApp/`, top-level `core/<capability>/` and `feature/<capability>/` modules, and an included `build-logic/` build. The client module paths map directly to Gradle projects `:core:<capability>` and `:feature:<capability>`. A `shared/` wrapper directory is not part of the Weft app layout.
+Every Weft app is a multi-project Gradle build with the selected platform app shells (`androidApp/`, `iosApp/`, `desktopApp/`, `webApp/`), optional `composeApp/`, top-level `core/<capability>/` and `feature/<capability>/` modules, and an included `build-logic/` build. The client module paths map directly to Gradle projects `:core:<capability>` and `:feature:<capability>`. A `shared/` wrapper directory is not part of the Weft app layout.
 
 Only backend profiles add a backend boundary: Spring Boot profiles use `serverApp/` and `server/feature/<capability>/`; Supabase profiles use `supabase/`. Client-only profiles add neither. Keep dependency versions in the root `gradle/libs.versions.toml`. Add each Gradle project through `settings.gradle.kts`, and apply a `weft.*` convention plugin in every Gradle project module. Do not place app modules in one monolithic Gradle project or repeat toolchain configuration across modules.
 
 The common client structure is:
 
 ~~~text
-androidApp/                 # Android application, entry Activity, manifest, variants, signing
-iosApp/                     # Xcode project and thin Swift bootstrap into Kotlin
-composeApp/                 # CMP shared Compose root and iOS framework target; optional
+androidApp/                 # Android application, entry Activity, manifest, variants, signing (android target)
+iosApp/                     # Xcode project and thin Swift bootstrap into Kotlin (ios target)
+desktopApp/                 # Desktop JVM entry point, Compose for Desktop window host, mainClass (desktop target)
+webApp/                     # Web Wasm entry point, index.html, ComposeViewport bootstrap (wasm target)
+composeApp/                 # CMP shared Compose root and target source sets; optional
 core/
-  network/                  # Ktor/Ktorfit contracts and platform HTTP adapters
+  network/                  # Ktor/Ktorfit contracts and per-target HTTP adapters (commonMain + selected targets)
 feature/
   home/                     # first capability feature and profile-owned UI/composition root for KMP-core
-build-logic/                # included build providing versioned app conventions
+build-logic/                # included build providing versioned weft.* and weft.target-* conventions
 serverApp/                  # Spring Boot application; Spring profiles only
 server/feature/catalog/     # server capability; Spring profiles only
 supabase/                   # Supabase project boundary; Supabase profiles only
@@ -30,17 +32,19 @@ The client modules are top-level `:core:<capability>` and `:feature:<capability>
 
 KMP-core profiles omit `composeApp/`. They use `core/network/` for Ktor Client/Ktorfit contracts and adapters and `feature/home/` for the first capability, Kotlin UI, and Koin composition root. Android and iOS product UI, startup policy, and lifecycle behavior remain Kotlin-owned in their respective app implementations; Swift is a thin Xcode bootstrap except for approved widgets/extensions or an Objective-C-visible SDK façade.
 
-`commonMain` uses Kotlin standard APIs and allowlisted multiplatform libraries. Android SDK implementations belong in `androidMain`; Apple SDK integrations belong in `iosMain` or an explicitly declared SwiftPM bridge. Keep Android framework types out of common contracts.
+`commonMain` uses Kotlin standard APIs and allowlisted multiplatform libraries. Per-target source sets on KMP modules match the selected targets: `androidMain` for Android SDK adapters, `iosMain` for Apple SDK integrations or SwiftPM bridges, `jvmMain` for Desktop JVM adapters, and `wasmJsMain` for Web Wasm browser adapters. Keep Android framework types out of common contracts.
 
 ## Compose Multiplatform shared UI
 
 CMP profiles add `composeApp/` and place the shared Compose root, client composition, Weft design-system UI, and iOS framework target there. The KMP feature modules remain top-level `feature/<capability>/` projects, alongside `core/<capability>/` modules.
 
-- `androidApp/` owns the `com.android.application` configuration, entry Activity, manifest, variants, and signing.
-- `composeApp/` owns the Android KMP library target, shared Compose entry point, client composition, and iOS framework target.
-- `core/<capability>/` owns shared client contracts and adapters for networking, storage, and platform services.
-- `feature/<capability>/` owns contracts and behavior organized by capability.
-- `iosApp/` owns Xcode settings and a minimal Swift bootstrap/forwarder. Product UI, startup policy, and app lifecycle behavior belong in Kotlin.
+- `androidApp/` owns the `com.android.application` configuration, entry Activity, manifest, variants, and signing when `android` is selected.
+- `desktopApp/` owns the Desktop JVM Compose entry point (`application { mainClass }` and `fun main(`) when `desktop` is selected.
+- `webApp/` owns the Web Wasm browser host page (`index.html`) and `ComposeViewport` bootstrap when `wasm` is selected.
+- `composeApp/` owns the shared Compose entry point, client composition, and selected KMP target source sets (`commonMain`, plus `androidMain`, `iosMain`, `jvmMain`, and/or `wasmJsMain`).
+- `core/<capability>/` owns shared client contracts and per-target adapters for networking, storage, and platform services.
+- `feature/<capability>/` owns contracts and behavior organized by capability across `commonMain` and selected target source sets.
+- `iosApp/` owns Xcode settings and a minimal Swift bootstrap/forwarder when `ios` is selected. Product UI, startup policy, and app lifecycle behavior belong in Kotlin.
 
 For AGP 9+, do not apply the Android application plugin and KMP Android library configuration to the same module. Use `com.android.kotlin.multiplatform.library` for a KMP Android target such as `composeApp`, and keep `androidApp` as a separate `com.android.application` module. The default Weft profile places the app entry Activity and manifest in the Android shell. If an existing project places them in the KMP library's Android source set, validate manifest merging and install/build behavior in CI and record the decision.
 

@@ -5,6 +5,7 @@
   "description": "Share most Android and iOS UI with Compose Multiplatform and use Supabase Auth and managed backend services.",
   "uiSharing": "compose",
   "backend": "supabase",
+  "defaultTargets": ["android", "ios"],
   "standardModules": {
     "network": "core/network",
     "presentation": "composeApp",

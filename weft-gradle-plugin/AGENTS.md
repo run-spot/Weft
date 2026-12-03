@@ -11,12 +11,13 @@ plugins {
 }
 ~~~
 
-It registers three tasks and the `weft { }` extension:
+It registers five tasks and the `weft { }` extension:
 
 | Task | Network | Wired into `check` | Purpose |
 | --- | --- | --- | --- |
 | `verifyWeftPlugins` | no | yes | Every required `.get<T>()` has an installed plugin or configured `installedTypes` entry, every credential literal in an `install(...)` block is real, every concrete composable has preview coverage, exactly one design system is installed, and no secret or privileged credential ships in client code |
 | `verifyWeftAgents` | no | yes | Every Weft-managed module keeps a hierarchical `AGENTS.md` landmark with the sections an agent needs |
+| `verifyWeftTargets` | no | yes | Every declared platform target (`android`, `ios`, `desktop`, `wasm`; aliases `jvm`, `web`) has its convention, source set, compile task, entry points, `AGENTS.md` mention, and target-scoped HTTP engines |
 | `verifyWeftDependencies` | no | only with `weft { enforceDependencyWhitelist = true }` | Every declared dependency is on the Weft allowlist |
 | `verifyWeftHealth` | yes | no | Every configured and module-declared health check answers correctly |
 
@@ -27,8 +28,8 @@ dependency set until it adopts the policy. Weft app convention plugins enable th
 
 ## Entry points
 
-- `WeftGradlePlugin` registers the `weft { }` extension and the `verifyWeftPlugins`, `verifyWeftAgents`, `verifyWeftDependencies`, and `verifyWeftHealth` tasks.
-- `WeftPluginsVerifyTask`, `WeftAgentsVerifyTask`, `WeftDependenciesVerifyTask`, and `WeftHealthCheckTask` each hold one check, and `analysis/` holds the Gradle-free scanners they call.
+- `WeftGradlePlugin` registers the `weft { }` extension and the `verifyWeftPlugins`, `verifyWeftAgents`, `verifyWeftTargets`, `verifyWeftDependencies`, and `verifyWeftHealth` tasks.
+- `WeftPluginsVerifyTask`, `WeftAgentsVerifyTask`, `WeftTargetsVerifyTask`, `WeftDependenciesVerifyTask`, and `WeftHealthCheckTask` each hold one check, and `analysis/` holds the Gradle-free scanners they call.
 - An app applies the plugin by id `run.thespot.weft.verify`.
 
 ## `verifyWeftPlugins`

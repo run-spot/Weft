@@ -333,6 +333,29 @@ internal object WeftReport {
         )
     }
 
+    /**
+     * Reports why a module's declared platform targets failed verification.
+     *
+     * Each problem names the module, target, and required fix so the failure can be resolved
+     * without consulting external documentation.
+     */
+    fun targets(modulePath: String, moduleDirectory: String, problems: List<String>): String = buildString {
+        val location = if (moduleDirectory.isBlank()) "this build" else moduleDirectory
+        appendLine(
+            "Weft target verification failed for `$modulePath` ($location): " +
+                "${problems.size} issue${if (problems.size == 1) "" else "s"} in the declared targets.",
+        )
+        problems.forEach { problem ->
+            appendLine()
+            appendLine("- $problem")
+        }
+        appendLine()
+        append(
+            "Declare supported targets (`android`, `ios`, `desktop`, `wasm`; aliases `jvm`, `web`) with matching " +
+                "`weft.target-*` conventions, platform source sets, target-scoped HTTP engines, and AGENTS.md coverage.",
+        )
+    }
+
     /** The successful-run summary: what the scan covered, without reproducing any source. */
     fun verificationSummary(fileCount: Int, analysis: WeftAnalysis): String =
         "Weft plugins verified in $fileCount file(s): " +
