@@ -73,7 +73,7 @@ import kotlin.reflect.KClass
  *
  * Montage supplies the color scheme, type scale, and shape tokens, plus its solid, outlined, and
  * text buttons and its text field. The remaining primitives (text, switch, card, top bar, divider,
- * surface) are drawn here with Compose foundation, because Montage 0.0.12 does not publish a plain
+ * surface) are drawn here with Compose foundation, because Montage 0.0.13 does not publish a plain
  * composable for them. Only this module may depend on Montage; an app uses the `Weft*` components
  * from `:weft-core`.
  */

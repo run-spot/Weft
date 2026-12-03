@@ -53,8 +53,12 @@ tasks.register("verify") {
         "checkPomFileForAndroidPublication",
         "checkPomFileForIosArm64Publication",
         "checkPomFileForIosSimulatorArm64Publication",
+        "checkPomFileForJvmPublication",
+        "checkPomFileForWasmJsPublication",
     )
     weftVerificationProjects.forEach { libraryPath ->
+        // Target-specific POM checks exist only in modules that declare those targets, so this
+        // matching filter remains safe for mobile-only modules.
         // Native cinterop targets can be disabled on hosts without the required toolchain
         // (for example, Kakao's iOS targets on Linux). Depend on the publication checks
         // registered by each leaf instead of resolving absent platform task paths.
