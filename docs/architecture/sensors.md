@@ -70,6 +70,21 @@ The `distanceFilterMeters` configuration is a platform request hint. Location se
 updates less often or with lower precision than requested. Consumers should inspect accuracy and
 apply their product's filtering policy before recording a route.
 
+On Desktop (`jvm`), `weft-gps` keeps shared composition roots compiling and fails collection of
+`locationUpdates` immediately with `GpsException(GpsFailureReason.LOCATION_UNAVAILABLE, ...)`
+because Desktop JVM has no standard OS location service. No Desktop initialization call is
+required and no synthetic coordinates are emitted.
+
+On Web (`wasmJs`), `weft-gps` uses the browser's `navigator.geolocation` watch API and reads
+updates from a JS-side session registry on a 250 ms polling loop, clearing the browser watch when
+collection is cancelled. Browser geolocation requires a secure context (`https` or `localhost`);
+missing `navigator.geolocation` fails with `GpsFailureReason.PLATFORM_NOT_INITIALIZED`, denied
+permission fails with `GpsFailureReason.PERMISSION_REQUIRED`, unavailable positions fail with
+`GpsFailureReason.LOCATION_UNAVAILABLE`, and timeouts or unexpected session teardown fail with
+`GpsFailureReason.PLATFORM_FAILURE`. The Web adapter applies `distanceFilterMeters` client-side
+against the last emitted location using haversine distance. As on mobile platforms, the app still
+owns user disclosure and permission-prompt timing.
+
 ## References
 
 Reviewed 2026-11-27.

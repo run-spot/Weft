@@ -1,5 +1,6 @@
 plugins {
     id("weft.kmp-library")
+    id("weft.kmp-desktop")
     id("weft.compose")
     id("weft.maven-publish")
 }

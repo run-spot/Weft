@@ -90,3 +90,9 @@ and [LabelManager.removePoiStyle](https://apis.map.kakao.com/ios_v2/references/C
 The `MapPlugin` renderer contract is shared, while provider support can vary. Naver keeps its
 existing camera and marker functionality; the new commands, callbacks, and marker styling options
 are currently implemented only by the Kakao Android and iOS adapters.
+
+Desktop (`jvm`) and Web (`wasmJs`) builds keep `:weft-map:kakaomap` and `:weft-map:navermap`
+compilable in shared composition roots without loading a vendor SDK or DOM bridge. Both targets
+render a plain placeholder surface and report the provider's typed exception (`KakaoMapException`
+or `NaverMapException`) once through `onError`, without invoking `onReady` or rendering overlay
+children. Kakao and NAVER native map SDKs remain Android and iOS only.
