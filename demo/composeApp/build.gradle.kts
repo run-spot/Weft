@@ -18,6 +18,12 @@ kotlin {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
+
+        // The graph test resolves the real Koin application on the JVM, so the module needs the
+        // Android host test variant.
+        withHostTest {
+            isReturnDefaultValues = true
+        }
     }
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
@@ -36,16 +42,28 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.ui)
 
-            implementation("run.thespot.weft:weft-core:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
+            // The app owns the runtime, so it names the capability plugins it installs and the
+            // feature modules whose demo entries Koin collects.
+            api(project(":demo-core"))
+            implementation(project(":feature-designsystem"))
+            implementation(project(":feature-webview"))
+            implementation(project(":feature-map"))
+            implementation(project(":feature-navigation"))
+            implementation(project(":feature-sensors"))
+            implementation(project(":feature-platform"))
+
             implementation("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-login:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-push:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-navigation:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-game-unity:0.1.0-SNAPSHOT")
+
             implementation(libs.koin.core)
             implementation(libs.koin.annotations)
             implementation(libs.koin.compose)
             implementation(libs.kotlinx.serialization.json)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

@@ -24,15 +24,27 @@ dependencyResolutionManagement {
 
 rootProject.name = "weft-demo"
 
-include(":androidApp", ":composeApp", ":iosApp")
+// The demo shell and one module per capability: :demo-core holds the WeftDemoEntry contract and the
+// app-level state, each :feature-* module owns its demo screen and its own Koin module, and
+// :composeApp collects the registrations with getAll<WeftDemoEntry>().
+include(":demo-core")
+include(":feature-designsystem", ":feature-webview", ":feature-map", ":feature-navigation", ":feature-sensors", ":feature-platform")
+include(":composeApp", ":androidApp", ":iosApp")
 
 includeBuild("..") {
     dependencySubstitution {
         substitute(module("run.thespot.weft:weft-core")).using(project(":weft-core"))
         substitute(module("run.thespot.weft:weft-designsystem-montage")).using(project(":weft-designsystem:montage"))
+        substitute(module("run.thespot.weft:weft-designsystem-material3")).using(project(":weft-designsystem:material3"))
+        substitute(module("run.thespot.weft:weft-designsystem-miuix")).using(project(":weft-designsystem:miuix"))
         substitute(module("run.thespot.weft:weft-kakaomap")).using(project(":weft-map:kakaomap"))
         substitute(module("run.thespot.weft:weft-login")).using(project(":weft-login"))
         substitute(module("run.thespot.weft:weft-push")).using(project(":weft-push"))
         substitute(module("run.thespot.weft:weft-navigation")).using(project(":weft-navigation"))
+        substitute(module("run.thespot.weft:weft-webview")).using(project(":weft-webview"))
+        substitute(module("run.thespot.weft:weft-gps")).using(project(":weft-sensor:gps"))
+        substitute(module("run.thespot.weft:weft-bluetooth")).using(project(":weft-bluetooth"))
+        substitute(module("run.thespot.weft:weft-live")).using(project(":weft-live"))
+        substitute(module("run.thespot.weft:weft-game-unity")).using(project(":weft-game:unity"))
     }
 }

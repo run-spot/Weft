@@ -1,0 +1,48 @@
+# composeApp - the demo shell
+
+Read the build map in [../AGENTS.md](../AGENTS.md) first; this file is the landmark for the
+`:composeApp` module only.
+
+## Role
+
+`composeApp` is the demo app shared by both platform entry points. It owns the Koin module list, the
+Weft runtime, the app scaffold with its snackbar host, and the only navigation host. Its catalog
+lists every `WeftDemoEntry` that Koin collected, sorted by `order`, and tapping a card pushes
+`DemoDetailRoute(id)`; `DemoHostNavEntry` resolves that id from the injected list and calls the
+feature's `Content(onBack = { controller.pop() })`. The runtime installs the selected design system,
+the Kakao provider once a key exists, both sensors, and the Unity engine, and it is rebuilt with
+`remember(designSystem, kakaoKey)` when one of those choices changes.
+
+## Entry points
+
+- `WeftDemoApp` - `KoinApplication`, runtime, scaffold, navigation host.
+- `DemoAppKoinModule` - `@Module @ComponentScan @Configuration` for the app-owned definitions.
+- `DemoNavigator` - `@Single(binds = [WeftNavController::class])`.
+- `DemoHostNavEntry` - `@Factory(binds = [WeftNavEntry::class])`, the catalog and detail routes.
+- `DemoCatalogScreen`, `MissingDemoScreen` - the list and its not-registered fallback.
+- `WeftDemoApp` is also the exported iOS framework entry (`WeftDemo`).
+
+## Dependencies
+
+Depends on `:demo-core` and on every `:feature-*` module, plus the capability plugins it installs
+(`weft-kakaomap`, `weft-gps`, `weft-bluetooth`, `weft-game-unity`). `:androidApp` and `:iosApp` depend
+on this module and nothing else of the demo.
+
+## Rules
+
+- A feature module's Koin module must be listed in `WeftDemoApp`'s `modules(...)`; that list is the
+  only place a demo becomes visible.
+- Do not wrap `WeftNavHost` in `key(weft)`: rebuilding the runtime must keep the back stack, which is
+  what makes the design-system switch observable on the current screen.
+- `Weft { install(...) }` here carries `WEFT_ALLOW_MANUAL_WEFT_INSTALL` with its reason: the runtime
+  is configuration (a runtime design-system choice and an optional map key), not feature wiring.
+- Keep the runtime free of plugins the demo cannot configure; login, push, and live activity stay
+  uninstalled.
+- Every composable keeps an `@Preview`; previews do not create the Koin graph.
+
+## Verification
+
+```sh
+./gradlew -p demo :composeApp:check
+./gradlew -p demo :androidApp:assembleDebug
+```
