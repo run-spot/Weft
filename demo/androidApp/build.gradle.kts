@@ -19,6 +19,9 @@ android {
 
 dependencies {
     implementation(project(":composeApp"))
+    // The activity initializes the two sensor adapters it installs.
+    implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
+    implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
 }

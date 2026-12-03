@@ -1,0 +1,47 @@
+# demo - the Weft capability consumer
+
+Read the repository map in [../AGENTS.md](../AGENTS.md) first; this file is the landmark for the
+`demo` build only.
+
+## Role
+
+`demo` is a local Gradle composite consumer of the published-shaped Weft modules. It is not part of
+the root build and publishes nothing. Its purpose is to prove, per capability, that the library
+works from a Kotlin-only app: one Android app, one iOS app, and a shell that discovers the demo
+screens at runtime instead of naming them. Demo UI lives only here, which is why the library
+artifacts under `weft-*` stay free of demo code.
+
+## Structure
+
+`demo-core` holds the `WeftDemoEntry` contract, the app-level `DemoSession`, the shared routes, and
+the shared screen frame. Each `feature-*` module owns one capability tour and registers it with Koin.
+`composeApp` collects the registrations with `getAll<WeftDemoEntry>()` and renders the catalog, the
+detail route, and the Weft runtime. `androidApp` and `iosApp` are the platform entry points; read the
+`AGENTS.md` of the module you are changing next to this file.
+
+## Rules
+
+- A feature module never names another feature module, and never imports an underlying UI library:
+  screens use the `Weft*` components and `WeftTheme` tokens from `weft-core`.
+- Each demo binds `@Single(binds = [WeftDemoEntry::class])` on its own concrete class, so Koin keeps
+  six distinct primary keys and the Weft DI analyzer's shared-binding rule is satisfied.
+- New capability demo: one module, one `@Module @ComponentScan @Configuration` class, one entry
+  class, one line in `composeApp`'s `modules(...)` list. No route and no catalog edit.
+- The app installs exactly one design system at a time and rebuilds the runtime on a switch. The
+  host is not wrapped in `key(weft)`, and a screen that triggers a switch re-states its route so a
+  recreated host cannot leave the user on an empty history.
+- Every UI composable carries an `@Preview` that renders through `DemoPreview` (a Montage runtime
+  with no Koin graph), and every screen sits in `DemoPage`'s scrollable frame.
+
+## Verification
+
+From the repository root:
+
+```sh
+./gradlew -p demo :composeApp:check
+./gradlew -p demo :androidApp:assembleDebug
+```
+
+The demo is a separate build, so the root `./gradlew verify` and `./scripts/verify.sh` do not compile
+it; run the two commands above before opening a change. iOS packaging
+(`./gradlew -p demo :iosApp:packageIosSimulatorApp`) needs a macOS host with Xcode.

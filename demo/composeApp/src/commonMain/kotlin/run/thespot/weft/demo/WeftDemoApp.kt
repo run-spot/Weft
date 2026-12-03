@@ -1,77 +1,91 @@
 package run.thespot.weft.demo
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import org.koin.compose.KoinApplication
 import org.koin.compose.getKoin
+import run.thespot.weft.bluetooth.Bluetooth
 import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftApp
 import run.thespot.weft.core.designsystem.WeftScaffold
 import run.thespot.weft.core.designsystem.WeftSnackbarHost
-import run.thespot.weft.designsystem.montage.MontageDesignSystem
+import run.thespot.weft.demo.core.DemoCatalogRoute
+import run.thespot.weft.demo.core.DemoSession
+import run.thespot.weft.game.unity.UnityGame
 import run.thespot.weft.map.kakaomap.KakaoMap
 import run.thespot.weft.navigation.WeftNavController
 import run.thespot.weft.navigation.WeftNavEntry
 import run.thespot.weft.navigation.WeftNavHost
+import run.thespot.weft.sensor.gps.Gps
 
-/** Shared demo UI. The native entry points call this composable from Android and iOS. */
+/**
+ * The demo shell. Android and iOS entry points call this composable.
+ *
+ * The app builds one Weft runtime and renders one navigation host:
+ *
+ * 1. Koin loads the contract module, the app module, and one module per demo feature.
+ * 2. `getAll<WeftDemoEntry>()` collects every feature's demo, so the shell lists capabilities it does
+ *    not know by name.
+ * 3. The runtime installs exactly one design system - the one the design-system demo selects - plus
+ *    the map provider (only once a key exists), the two sensors, and the Unity engine.
+ *
+ * Changing the design system or installing the map provider rebuilds the runtime with
+ * `remember(key)`. The host stays in the same composition, so its saved back stack normally
+ * survives; a screen that drives such a change re-states its route, so a recreated host cannot leave
+ * the user with an empty history.
+ */
 @Composable
 public fun WeftDemoApp() {
-    KoinApplication(application = { modules(DemoKoinModule().module()) }) {
+    KoinApplication(
+        application = {
+            modules(DemoAppKoinModule().module())
+        },
+    ) {
         val koin = getKoin()
-        // Resolve the graph once per Koin application: a new list identity would rebuild the host
-        // configuration and reset the saved back stack.
-        val entries = remember(koin) { koin.getAll<WeftNavEntry>() }
+        // Resolve the graph once per Koin application: a new entries identity would rebuild the
+        // navigation configuration and reset the saved back stack.
+        val navEntries = remember(koin) { koin.getAll<WeftNavEntry>() }
         val controller = remember(koin) { koin.get<WeftNavController>() }
         val session = remember(koin) { koin.get<DemoSession>() }
-        // WEFT_ALLOW_MANUAL_WEFT_INSTALL: the demo installs the map only when a session supplies a
-        // native app key, which cannot be expressed as a fixed Koin property.
-        val weft = remember(session.activeNativeAppKey) {
+
+        val designSystem = session.designSystem
+        val kakaoKey = session.activeNativeAppKey
+        // WEFT_ALLOW_MANUAL_WEFT_INSTALL: the demo runtime is configuration, not feature wiring -
+        // the design system is chosen at runtime and the map provider exists only after a key is
+        // supplied, neither of which can be a fixed Koin property.
+        val weft = remember(designSystem, kakaoKey) {
             Weft {
-                install(MontageDesignSystem)
-                if (session.activeNativeAppKey.isNotBlank()) {
+                install(designSystem.plugin)
+                if (kakaoKey.isNotBlank()) {
                     install(KakaoMap) {
-                        nativeAppKey = session.activeNativeAppKey
+                        nativeAppKey = kakaoKey
                     }
                 }
+                install(Gps)
+                install(Bluetooth)
+                install(UnityGame)
             }
         }
 
-        key(weft) {
-            WeftApp(weft) {
-                // WeftScaffold keeps the status bar, display cutout, gesture bar, and iOS safe
-                // area clear; the content applies the padding it receives.
-                WeftScaffold(
-                    topBar = { Header() },
-                    snackbarHost = { WeftSnackbarHost(session.snackbar) },
-                ) { innerPadding ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
-                    ) {
-                        DemoNavigationBar(
-                            currentRoute = controller.currentRoute,
-                            onSelect = { route -> controller.replaceAll(route) },
-                        )
-                        Spacer(Modifier.height(18.dp))
-                        WeftNavHost(
-                            entries = entries,
-                            startRoute = OverviewRoute,
-                            controller = controller,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+        WeftApp(weft) {
+            WeftScaffold(
+                snackbarHost = { WeftSnackbarHost(session.snackbar) },
+            ) { innerPadding ->
+                WeftNavHost(
+                    entries = navEntries,
+                    startRoute = DemoCatalogRoute,
+                    controller = controller,
+                    // The app scaffold owns the window insets; consuming them here keeps each
+                    // demo screen's own scaffold from adding a second status-bar gap.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding),
+                )
             }
         }
     }
