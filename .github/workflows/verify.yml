@@ -64,7 +64,11 @@ jobs:
           :weft-game:unity:compileKotlinIosArm64
           :weft-game:unity:compileKotlinIosSimulatorArm64
           :weft-bluetooth:compileKotlinIosArm64
-          :weft-bluetooth:compileKotlinIosSimulatorArm64 :weft-navigation:compileKotlinIosArm64 :weft-navigation:compileKotlinIosSimulatorArm64
+          :weft-bluetooth:compileKotlinIosSimulatorArm64
+          :weft-navigation:compileKotlinIosArm64
+          :weft-navigation:compileKotlinIosSimulatorArm64
+          :weft-webview:compileKotlinIosArm64
+          :weft-webview:compileKotlinIosSimulatorArm64
           :weft-push:linkDebugFrameworkIosArm64
           :weft-push:linkDebugFrameworkIosSimulatorArm64
           :weft-live:linkDebugFrameworkIosArm64

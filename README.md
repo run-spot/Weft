@@ -235,11 +235,11 @@ Composables read the runtime from `LocalWeft.current` rather than taking a `Weft
 
 ## Published artifacts
 
-Latest published release: **0.2.0**. It covers `weft-core`, `weft-bom`, and the capability leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-login`, `weft-push`, `weft-bluetooth`) for Android and iOS. Navigation, the design-system leaves, live activity, the Gradle plugin, and Desktop/Web publications are in the coordinated release set and ship with the next tag.
+Latest published release: **0.3.0**. It publishes the whole coordinated set: `weft-core`, `weft-bom`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`, `weft-game-unity`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports.
 
 ```kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:0.2.0"))
+    implementation(platform("run.thespot.weft:weft-bom:0.3.0"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }
