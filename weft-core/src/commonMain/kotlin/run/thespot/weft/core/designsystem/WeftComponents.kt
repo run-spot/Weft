@@ -135,6 +135,8 @@ public fun WeftCard(
  *
  * @param topBar optional bar above the content, usually a [WeftTopBar].
  * @param bottomBar optional bar below the content.
+ * @param snackbarHost optional host for a [WeftSnackbar], placed above the bottom bar and the
+ *   bottom safe area.
  * @param contentWindowInsets insets the scaffold keeps clear; [WindowInsets.safeDrawing] by default.
  * @param content screen content; apply the received padding to its root.
  */
@@ -143,6 +145,7 @@ public fun WeftScaffold(
     modifier: Modifier = Modifier,
     topBar: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
+    snackbarHost: (@Composable () -> Unit)? = null,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -150,6 +153,7 @@ public fun WeftScaffold(
         modifier = modifier,
         topBar = topBar,
         bottomBar = bottomBar,
+        snackbarHost = snackbarHost,
         contentWindowInsets = contentWindowInsets,
         content = content,
     )

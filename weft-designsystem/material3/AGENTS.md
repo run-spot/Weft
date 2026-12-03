@@ -13,7 +13,8 @@ inside this module; the public contract is `:weft-core`'s `WeftDesignSystem`.
 - `Material3DesignSystem.kt` exposes the `Material3DesignSystem` plugin object, its
   `WeftDesignSystemConfig` (`darkTheme`), and the implementation that renders the shared components
   with `MaterialTheme`, `Button`, `OutlinedButton`, `TextButton`, `OutlinedTextField`, `Switch`,
-  `Card`, `TopAppBar`, `HorizontalDivider`, and `Surface`.
+  `Card`, `TopAppBar`, `HorizontalDivider`, `Surface`, `Scaffold`, `ModalBottomSheet`,
+  `AlertDialog`, and `Snackbar`.
 - `koin/Material3DesignSystemWeftContribution.kt` installs the plugin without configuration.
 - `koin/Material3DesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
 

@@ -13,6 +13,9 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.ui)
             api(libs.compose.foundation)
+            // The snackbar host retires a message after its duration, so the contract reaches
+            // kotlinx.coroutines.delay through a LaunchedEffect.
+            implementation(libs.kotlinx.coroutines.core)
         }
     }
 }

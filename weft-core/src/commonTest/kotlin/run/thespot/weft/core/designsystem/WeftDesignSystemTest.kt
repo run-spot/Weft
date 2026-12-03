@@ -119,6 +119,7 @@ class WeftDesignSystemTest {
         val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
         var topPadding: Dp? = null
         var topBarCalls = 0
+        var snackbarHostCalls = 0
 
         compose {
             WeftApp(weft) {
@@ -126,6 +127,7 @@ class WeftDesignSystemTest {
                 // explicit insets; the default WindowInsets.safeDrawing is a platform value.
                 WeftScaffold(
                     topBar = { topBarCalls += 1 },
+                    snackbarHost = { snackbarHostCalls += 1 },
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 ) { padding ->
                     topPadding = padding.calculateTopPadding()
@@ -135,6 +137,74 @@ class WeftDesignSystemTest {
 
         assertEquals(8.dp, topPadding)
         assertEquals(1, topBarCalls)
+        assertEquals(1, snackbarHostCalls)
+    }
+
+    @Test
+    fun snackbarStateShowsAndDismisses() {
+        val state = WeftSnackbarState()
+        assertTrue(state.current == null)
+
+        var actionCalls = 0
+        state.show(
+            message = "Saved",
+            actionLabel = "Undo",
+            duration = WeftSnackbarDuration.Long,
+            action = { actionCalls += 1 },
+        )
+
+        val data = state.current
+        assertEquals("Saved", data?.message)
+        assertEquals("Undo", data?.actionLabel)
+        assertEquals(WeftSnackbarDuration.Long, data?.duration)
+        data?.action?.invoke()
+        assertEquals(1, actionCalls)
+
+        state.dismiss()
+        assertTrue(state.current == null)
+    }
+
+    @Test
+    fun snackbarActionLabelRequiresAnAction() {
+        val state = WeftSnackbarState()
+        assertFailsWith<IllegalArgumentException> {
+            state.show(message = "Saved", actionLabel = "Undo")
+        }
+        assertFailsWith<IllegalArgumentException> { state.show(message = " ") }
+    }
+
+    @Test
+    fun weftSnackbarHostRendersTheCurrentMessage() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val state = WeftSnackbarState()
+        state.show(message = "Offline", duration = WeftSnackbarDuration.Indefinite)
+        textSink.lastSnackbarMessage = null
+
+        compose {
+            WeftApp(weft) {
+                WeftSnackbarHost(state)
+            }
+        }
+
+        assertEquals("Offline", textSink.lastSnackbarMessage)
+    }
+
+    @Test
+    fun weftDialogAndBottomSheetDelegate() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.dialogCalls = 0
+        textSink.bottomSheetCalls = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftBottomSheet(visible = true, onDismissRequest = {}) {}
+                WeftDialog(visible = true, onDismissRequest = {}, title = "Delete?") {}
+            }
+        }
+
+        assertEquals(1, textSink.bottomSheetCalls)
+        assertEquals(1, textSink.dialogCalls)
+        assertEquals("Delete?", textSink.lastDialogTitle)
     }
 
     @Test
@@ -181,6 +251,10 @@ private class RecordingTextSink {
     var calls: Int = 0
     var lastText: String? = null
     var lastRole: WeftTextRole? = null
+    var lastSnackbarMessage: String? = null
+    var dialogCalls: Int = 0
+    var lastDialogTitle: String? = null
+    var bottomSheetCalls: Int = 0
 }
 
 private val textSink: RecordingTextSink = RecordingTextSink()
@@ -205,11 +279,47 @@ private class FakeDesignSystem(
         modifier: Modifier,
         topBar: (@Composable () -> Unit)?,
         bottomBar: (@Composable () -> Unit)?,
+        snackbarHost: (@Composable () -> Unit)?,
         contentWindowInsets: WindowInsets,
         content: @Composable (PaddingValues) -> Unit,
     ) {
         topBar?.invoke()
+        snackbarHost?.invoke()
         content(PaddingValues(8.dp))
+    }
+
+    @Composable
+    override fun bottomSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        modifier: Modifier,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        textSink.bottomSheetCalls += 1
+    }
+
+    @Composable
+    override fun dialog(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String,
+        text: String?,
+        confirmButton: (@Composable () -> Unit)?,
+        dismissButton: (@Composable () -> Unit)?,
+        content: (@Composable ColumnScope.() -> Unit)?,
+        modifier: Modifier,
+    ) {
+        textSink.dialogCalls += 1
+        textSink.lastDialogTitle = title
+    }
+
+    @Composable
+    override fun snackbar(
+        data: WeftSnackbarData,
+        onDismiss: () -> Unit,
+        modifier: Modifier,
+    ) {
+        textSink.lastSnackbarMessage = data.message
     }
 
     @Composable

@@ -4,9 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.koin.core.annotation.Single
+import run.thespot.weft.core.designsystem.WeftSnackbarState
 
 @Single
 public class DemoSession {
+    /** App-level feedback bar, hosted by the demo scaffold. */
+    public val snackbar: WeftSnackbarState = WeftSnackbarState()
+
     public var enteredNativeAppKey: String by mutableStateOf("")
         private set
 

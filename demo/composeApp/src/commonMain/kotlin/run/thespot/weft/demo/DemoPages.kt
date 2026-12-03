@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,6 +26,7 @@ import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftCard
+import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextField
@@ -167,6 +172,7 @@ internal fun MapPage(session: DemoSession) {
     val activeNativeAppKey = session.activeNativeAppKey
     val mapError = session.mapError
     val mapPluginInstalled = LocalWeft.current.getOrNull<MapPlugin>() != null
+    var confirmRemove by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -196,7 +202,10 @@ internal fun MapPage(session: DemoSession) {
                     WeftButton(
                         text = "Install map provider",
                         enabled = enteredNativeAppKey.isNotBlank(),
-                        onClick = session::installMapProvider,
+                        onClick = {
+                            session.installMapProvider()
+                            session.snackbar.show("Kakao map provider installed")
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         variant = WeftButtonVariant.Primary,
                     )
@@ -218,7 +227,7 @@ internal fun MapPage(session: DemoSession) {
                     Spacer(Modifier.height(12.dp))
                     WeftButton(
                         text = "Remove provider",
-                        onClick = session::removeMapProvider,
+                        onClick = { confirmRemove = true },
                         modifier = Modifier.fillMaxWidth(),
                         variant = WeftButtonVariant.Secondary,
                     )
@@ -301,6 +310,31 @@ internal fun MapPage(session: DemoSession) {
             )
         }
     }
+
+    WeftDialog(
+        visible = confirmRemove,
+        onDismissRequest = { confirmRemove = false },
+        title = "Remove the map provider?",
+        text = "The Kakao native app key stays in memory only and is cleared.",
+        confirmButton = {
+            WeftButton(
+                text = "Remove",
+                variant = WeftButtonVariant.Primary,
+                onClick = {
+                    session.removeMapProvider()
+                    confirmRemove = false
+                    session.snackbar.show("Map provider removed")
+                },
+            )
+        },
+        dismissButton = {
+            WeftButton(
+                text = "Cancel",
+                variant = WeftButtonVariant.Text,
+                onClick = { confirmRemove = false },
+            )
+        },
+    )
 }
 
 @Composable

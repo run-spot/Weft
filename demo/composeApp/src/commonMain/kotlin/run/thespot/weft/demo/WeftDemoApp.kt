@@ -15,6 +15,7 @@ import org.koin.compose.getKoin
 import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftApp
 import run.thespot.weft.core.designsystem.WeftScaffold
+import run.thespot.weft.core.designsystem.WeftSnackbarHost
 import run.thespot.weft.designsystem.montage.MontageDesignSystem
 import run.thespot.weft.map.kakaomap.KakaoMap
 import run.thespot.weft.navigation.WeftNavController
@@ -48,7 +49,10 @@ public fun WeftDemoApp() {
             WeftApp(weft) {
                 // WeftScaffold keeps the status bar, display cutout, gesture bar, and iOS safe
                 // area clear; the content applies the padding it receives.
-                WeftScaffold(topBar = { Header() }) { innerPadding ->
+                WeftScaffold(
+                    topBar = { Header() },
+                    snackbarHost = { WeftSnackbarHost(session.snackbar) },
+                ) { innerPadding ->
                     Column(
                         modifier = Modifier
                             .fillMaxSize()

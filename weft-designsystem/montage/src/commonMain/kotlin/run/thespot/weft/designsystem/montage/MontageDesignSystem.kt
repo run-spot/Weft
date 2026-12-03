@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.animation.core.animateDpAsState
 import com.wanted.android.wanted.design.actions.button.WantedOutlinedButton
 import com.wanted.android.wanted.design.actions.button.WantedSolidButton
@@ -51,6 +55,7 @@ import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
 import run.thespot.weft.core.designsystem.WeftShapes
+import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTheme
@@ -148,22 +153,159 @@ private class MontageWeftDesignSystem(
         modifier: Modifier,
         topBar: (@Composable () -> Unit)?,
         bottomBar: (@Composable () -> Unit)?,
+        snackbarHost: (@Composable () -> Unit)?,
         contentWindowInsets: WindowInsets,
         content: @Composable (PaddingValues) -> Unit,
     ) {
         // Montage publishes no scaffold, so the frame applies the insets on its own container and
         // hands the content zero padding. The bars sit inside the safe area, as an app expects.
-        Column(
+        Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(DesignSystemTheme.colors.backgroundNormalNormal)
-                .windowInsetsPadding(contentWindowInsets),
+                .background(DesignSystemTheme.colors.backgroundNormalNormal),
         ) {
-            topBar?.invoke()
-            Box(modifier = Modifier.weight(1f)) {
-                content(PaddingValues(0.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(contentWindowInsets),
+            ) {
+                topBar?.invoke()
+                Box(modifier = Modifier.weight(1f)) {
+                    content(PaddingValues(0.dp))
+                }
+                bottomBar?.invoke()
             }
-            bottomBar?.invoke()
+            snackbarHost?.let { host ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(bottom = 12.dp),
+                ) {
+                    host()
+                }
+            }
+        }
+    }
+
+    @Composable
+    override fun bottomSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        modifier: Modifier,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        if (!visible) return
+        val colors = DesignSystemTheme.colors
+        Box(modifier = modifier.fillMaxSize()) {
+            // The scrim is a sibling below the sheet, so a tap on the sheet never reaches it.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.materialDimmer)
+                    .clickable(onClick = onDismissRequest),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .background(colors.backgroundElevatedNormal)
+                    .navigationBarsPadding()
+                    .padding(20.dp),
+                content = content,
+            )
+        }
+    }
+
+    @Composable
+    override fun dialog(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String,
+        text: String?,
+        confirmButton: (@Composable () -> Unit)?,
+        dismissButton: (@Composable () -> Unit)?,
+        content: (@Composable ColumnScope.() -> Unit)?,
+        modifier: Modifier,
+    ) {
+        if (!visible) return
+        val colors = DesignSystemTheme.colors
+        Dialog(onDismissRequest = onDismissRequest) {
+            Column(
+                modifier = modifier
+                    .widthIn(max = 560.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.backgroundElevatedNormal)
+                    .padding(20.dp),
+            ) {
+                BasicText(
+                    text = title,
+                    style = DesignSystemTheme.typography.title1Bold.copy(color = colors.labelNormal),
+                )
+                if (text != null) {
+                    Spacer(Modifier.height(8.dp))
+                    BasicText(
+                        text = text,
+                        style = DesignSystemTheme.typography.body1ReadingRegular
+                            .copy(color = colors.labelAlternative),
+                    )
+                }
+                content?.invoke(this)
+                if (confirmButton != null || dismissButton != null) {
+                    Spacer(Modifier.height(20.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        dismissButton?.invoke()
+                        confirmButton?.invoke()
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    override fun snackbar(
+        data: WeftSnackbarData,
+        onDismiss: () -> Unit,
+        modifier: Modifier,
+    ) {
+        val colors = DesignSystemTheme.colors
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.backgroundElevatedAlternative)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = data.message,
+                modifier = Modifier.weight(1f),
+                style = DesignSystemTheme.typography.body2Regular.copy(color = colors.labelNormal),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            data.actionLabel?.let { label ->
+                Spacer(Modifier.width(12.dp))
+                BasicText(
+                    text = label,
+                    modifier = Modifier
+                        .clickable {
+                            data.action?.invoke()
+                            onDismiss()
+                        }
+                        .padding(4.dp),
+                    style = DesignSystemTheme.typography.label1Medium
+                        .copy(color = colors.primaryNormal),
+                )
+            }
         }
     }
 

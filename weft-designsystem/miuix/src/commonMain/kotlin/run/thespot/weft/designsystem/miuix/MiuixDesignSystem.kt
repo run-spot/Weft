@@ -1,15 +1,24 @@
 package run.thespot.weft.designsystem.miuix
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -25,6 +34,7 @@ import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
 import run.thespot.weft.core.designsystem.WeftShapes
+import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTheme
@@ -35,6 +45,8 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixDivider
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Surface as MiuixSurface
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
@@ -137,6 +149,7 @@ private class MiuixWeftDesignSystem(
         modifier: Modifier,
         topBar: (@Composable () -> Unit)?,
         bottomBar: (@Composable () -> Unit)?,
+        snackbarHost: (@Composable () -> Unit)?,
         contentWindowInsets: WindowInsets,
         content: @Composable (PaddingValues) -> Unit,
     ) {
@@ -146,9 +159,102 @@ private class MiuixWeftDesignSystem(
             modifier = modifier,
             topBar = { topBar?.invoke() },
             bottomBar = { bottomBar?.invoke() },
+            snackbarHost = {
+                Box(modifier = Modifier.navigationBarsPadding().imePadding()) {
+                    snackbarHost?.invoke()
+                }
+            },
             contentWindowInsets = contentWindowInsets,
             content = content,
         )
+    }
+
+    @Composable
+    override fun bottomSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        modifier: Modifier,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        OverlayBottomSheet(
+            show = visible,
+            modifier = modifier,
+            onDismissRequest = onDismissRequest,
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+                content()
+            }
+        }
+    }
+
+    @Composable
+    override fun dialog(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String,
+        text: String?,
+        confirmButton: (@Composable () -> Unit)?,
+        dismissButton: (@Composable () -> Unit)?,
+        content: (@Composable ColumnScope.() -> Unit)?,
+        modifier: Modifier,
+    ) {
+        OverlayDialog(
+            show = visible,
+            modifier = modifier,
+            title = title,
+            summary = text,
+            onDismissRequest = onDismissRequest,
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+                content?.invoke(this)
+                if (confirmButton != null || dismissButton != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        dismissButton?.invoke()
+                        confirmButton?.invoke()
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    override fun snackbar(
+        data: WeftSnackbarData,
+        onDismiss: () -> Unit,
+        modifier: Modifier,
+    ) {
+        MiuixSurface(
+            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MiuixTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MiuixText(
+                    text = data.message,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MiuixTheme.textStyles.main,
+                )
+                data.actionLabel?.let { label ->
+                    Spacer(Modifier.width(12.dp))
+                    MiuixTextButton(
+                        text = label,
+                        onClick = {
+                            data.action?.invoke()
+                            onDismiss()
+                        },
+                    )
+                }
+            }
+        }
     }
 
     @Composable

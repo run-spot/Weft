@@ -52,12 +52,61 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Top bar | `WeftTopBar(title, navigationIcon, actions)` |
 | Separator | `WeftDivider()` |
 | Background | `WeftSurface(color, shape) { ... }` |
-| Screen frame | `WeftScaffold(topBar, bottomBar, contentWindowInsets) { innerPadding -> ... }` |
+| Screen frame | `WeftScaffold(topBar, bottomBar, snackbarHost, contentWindowInsets) { innerPadding -> ... }` |
+| Modal sheet | `WeftBottomSheet(visible, onDismissRequest) { ... }` |
+| Dialog | `WeftDialog(visible, onDismissRequest, title, text, confirmButton, dismissButton)` |
+| Feedback bar | `WeftSnackbarHost(rememberWeftSnackbarState())` + `state.show(...)` |
 
 Spacing, layout, scrolling, and alignment come from Compose foundation (`Column`, `Row`,
 `LazyColumn`, `Modifier.padding`), which is an approved foundation. If a component is missing, add
 it to `:weft-core` and every design-system leaf through a policy change; do not import a provider
 component into the screen.
+
+## Overlays and feedback
+
+A sheet, a dialog, and a snackbar are part of the design-system contract, so they look and behave
+like the rest of the screen on every leaf and on both platforms.
+
+- **Bottom sheet:** `WeftBottomSheet(visible = ..., onDismissRequest = ...) { ... }` dims the screen,
+dismisses on a tap outside or back, and lays its content out above the bottom safe area.
+- **Dialog:** `WeftDialog(visible, onDismissRequest, title, text = ..., confirmButton = { WeftButton(...) }, dismissButton = { WeftButton(variant = WeftButtonVariant.Text) { ... } })`
+for a confirmation or a short decision. Pass `content` instead of `text` for a custom body.
+- **Snackbar:** keep one `val snackbar = rememberWeftSnackbarState()`, pass
+`snackbarHost = { WeftSnackbarHost(snackbar) }` to `WeftScaffold`, and call
+`snackbar.show("Saved", actionLabel = "Undo", action = { undo() })` from an event handler.
+
+The scaffold places the snackbar above the bottom bar and applies the bottom safe area
+(`navigationBarsPadding`) and the keyboard inset (`imePadding`), so the bar never sits under the
+gesture bar or a keyboard. A sheet or dialog opened from a screen keeps its buttons inside the
+`innerPadding` of that screen; do not add a second set of insets for them.
+
+```kotlin
+val snackbar = rememberWeftSnackbarState()
+var confirmDelete by remember { mutableStateOf(false) }
+
+WeftScaffold(snackbarHost = { WeftSnackbarHost(snackbar) }) { innerPadding ->
+    Column(Modifier.padding(innerPadding)) {
+        WeftButton("Delete drive", onClick = { confirmDelete = true })
+    }
+}
+
+WeftDialog(
+    visible = confirmDelete,
+    onDismissRequest = { confirmDelete = false },
+    title = "Delete this drive?",
+    text = "The recording cannot be restored.",
+    confirmButton = {
+        WeftButton("Delete", onClick = {
+            deleteDrive()
+            confirmDelete = false
+            snackbar.show("Drive deleted", actionLabel = "Undo", action = { restoreDrive() })
+        })
+    },
+    dismissButton = {
+        WeftButton("Cancel", variant = WeftButtonVariant.Text, onClick = { confirmDelete = false })
+    },
+)
+```
 
 ## Edge-to-edge and the safe area
 
@@ -104,7 +153,8 @@ Rules that keep the safe area intact:
 - A bottom bar or floating action that must clear the gesture bar keeps `Modifier.navigationBarsPadding()`
   when it is not already inside a scaffold slot.
 - A screen with a keyboard applies `Modifier.imePadding()` to its input area, or to the scroll
-  container that holds it, so the keyboard does not cover the field.
+  container that holds it, so the keyboard does not cover the field. A snackbar gets the same
+  treatment from `WeftScaffold`'s `snackbarHost` slot.
 - A nested scroll inside a padded area calls `Modifier.consumeWindowInsets(innerPadding)` so the
   same insets are not applied twice.
 - iOS needs no extra code: the same `WindowInsets.safeDrawing` carries the safe area. Do not wrap

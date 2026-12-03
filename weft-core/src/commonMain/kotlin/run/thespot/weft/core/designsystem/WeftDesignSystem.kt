@@ -65,8 +65,39 @@ public interface WeftDesignSystem {
         modifier: Modifier,
         topBar: (@Composable () -> Unit)?,
         bottomBar: (@Composable () -> Unit)?,
+        snackbarHost: (@Composable () -> Unit)?,
         contentWindowInsets: WindowInsets,
         content: @Composable (PaddingValues) -> Unit,
+    )
+
+    /** Draws a modal bottom sheet, or nothing when [visible] is false. */
+    @Composable
+    public fun bottomSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        modifier: Modifier,
+        content: @Composable ColumnScope.() -> Unit,
+    )
+
+    /** Draws a modal confirmation dialog, or nothing when [visible] is false. */
+    @Composable
+    public fun dialog(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String,
+        text: String?,
+        confirmButton: (@Composable () -> Unit)?,
+        dismissButton: (@Composable () -> Unit)?,
+        content: (@Composable ColumnScope.() -> Unit)?,
+        modifier: Modifier,
+    )
+
+    /** Draws one snackbar message above the bottom edge. */
+    @Composable
+    public fun snackbar(
+        data: WeftSnackbarData,
+        onDismiss: () -> Unit,
+        modifier: Modifier,
     )
 
     /** Draws [text] in [role], with the optional overrides a screen may need. */

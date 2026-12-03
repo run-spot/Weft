@@ -13,8 +13,8 @@ contract is `:weft-core`'s `WeftDesignSystem`.
 
 - `MiuixDesignSystem.kt` exposes the `MiuixDesignSystem` plugin object, its
   `WeftDesignSystemConfig` (`darkTheme`), and the implementation that renders text, buttons, text
-  fields, switches, cards, top bars, dividers, and surfaces with MIUIX components under
-  `MiuixTheme`.
+  fields, switches, cards, top bars, dividers, surfaces, the scaffold, the overlay bottom sheet,
+  the overlay dialog, and the snackbar with MIUIX components under `MiuixTheme`.
 - `koin/MiuixDesignSystemWeftContribution.kt` installs the plugin without configuration.
 - `koin/MiuixDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
 
