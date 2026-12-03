@@ -20,8 +20,6 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.value
-import platform.CoreCrypto.CC_SHA256
-import platform.CoreCrypto.CC_SHA256_DIGEST_LENGTH
 import platform.CoreFoundation.CFDictionaryRef
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.CFDataCreate
@@ -196,18 +194,6 @@ internal actual fun secureRandomBytes(size: Int): ByteArray {
     }
     check(status == errSecSuccess) { "Could not generate secure random bytes." }
     return bytes
-}
-
-@OptIn(ExperimentalForeignApi::class)
-internal actual fun sha256(input: ByteArray): ByteArray {
-    val inputBytes = if (input.isEmpty()) byteArrayOf(0) else input
-    return memScoped {
-        val digest = allocArray<UByteVar>(CC_SHA256_DIGEST_LENGTH)
-        inputBytes.usePinned { inputPinned ->
-            CC_SHA256(inputPinned.addressOf(0), input.size.convert(), digest as CValuesRef<UByteVar>)
-        }
-        digest.readBytes(CC_SHA256_DIGEST_LENGTH)
-    }
 }
 
 internal actual fun platformEpochSeconds(): Long = time(null)

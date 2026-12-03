@@ -60,7 +60,7 @@ The script checks profile manifests, required docs, skill frontmatter, Markdown 
 
 ## Gradle library map
 
-- `build-logic`: shared KMP target, toolchain, POM, signing, Compose compiler, and JVM plugin conventions, plus the opt-in JVM and Wasm convention for Phase 1 libraries.
+- `build-logic`: shared KMP target, toolchain, POM, signing, Compose compiler, and JVM plugin conventions, plus the opt-in JVM and Wasm convention for Desktop and Web-enabled libraries.
 - `:weft-core`: plugin installation contract (`Weft`, `WeftConfig`, `WeftPlugin`, `WeftContribution`, `Weft.get`), the Compose entry point (`LocalWeft`, `WeftApp`), and the health-check contract (`WeftHealthCheck`, `Weft.healthChecks`); no Koin, vendor, or platform types.
 - `:weft-navigation`: the Navigation 3 host, `WeftNavEntry` feature contract and `WeftNavRoute` registrations, `WeftNavController`, the saved-state configuration builder, and the default transitions; Koin-free, because features and the app aggregate entries.
 - `:weft-map` and `:weft-sensor`: namespace projects only; their provider/capability leaves, `:weft-login`, `:weft-push`, and `:weft-bluetooth` are independent publication units. Each implemented leaf exposes a Koin-annotated `WeftContribution`; `:weft-live` follows the same pattern and ships in the coordinated release and BOM with its release gate enabled.
