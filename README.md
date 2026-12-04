@@ -68,8 +68,9 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-review/SKILL.md`](skills/weft-review/SKILL.md) | Auditing a project against its profile: module boundaries, DI graph, navigation, Swift usage, dependencies |
 | [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
 | [`skills/weft-game/SKILL.md`](skills/weft-game/SKILL.md) | Embedding a game engine: `UnityGame` via Unity as a Library on Android and `UnityFramework` on iOS, ProGuard/ABI rules, bridge protocol, Compose HUD |
+| [`skills/weft-icon/SKILL.md`](skills/weft-icon/SKILL.md) | Giving an app its identity: Android adaptive layers, iOS `AppIcon.appiconset`, and Desktop/Web icons from the zero-AI `iconkit-cli`, placed in the app shells |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The six focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The seven focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
 ### Ready-to-use prompts
 
@@ -112,6 +113,16 @@ rememberWeftMapState(CameraPosition(LatLng(...), zoom = 15f)), one Marker, a Pol
 follow-location effect that calls mapState.animateCamera on each GPS update from weft-gps. Keep the
 content provider-neutral — no KakaoMap or NaverMap types in the screen. Add a @Preview with a fixed
 camera and sample markers.
+```
+
+**Give the app its launcher icon:**
+
+```text
+Use skills/weft-icon. Generate an Android adaptive icon, an iOS AppIcon, and Desktop/Web icons with
+npx --yes github:run-spot/iconkit-cli from the app's own mark, place them in
+androidApp/src/main/res and iosApp/iosApp/Assets.xcassets/AppIcon.appiconset, reference
+@mipmap/ic_launcher and @mipmap/ic_launcher_round in the manifest, and show me preview.png before
+committing.
 ```
 
 **Review this project against the harness:**

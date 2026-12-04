@@ -32,6 +32,7 @@ REQUIRED_SKILLS = [
     "weft-apple-bridge",
     "weft-review",
     "weft-game",
+    "weft-icon",
 ]
 PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,62}$")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)]+)\)")
@@ -226,6 +227,15 @@ REQUIRED_SKILL_RULES = {
         "WEFT_MISSING_COMPOSE_PREVIEW",
         "hierarchical AGENTS.md landmark",
         "verifyWeftAgents",
+    ),
+    "weft-icon": (
+        "iconkit-cli",
+        "github:run-spot/iconkit-cli",
+        "mipmap-anydpi-v26",
+        "AppIcon.appiconset",
+        "@mipmap/ic_launcher",
+        "dependency-policy.json",
+        "zero-AI",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
