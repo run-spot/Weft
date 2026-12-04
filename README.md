@@ -5,7 +5,7 @@
 A person picks a project shape, a design system, and the platforms. An agent reads the harness, generates the module tree, and keeps the build honest. Everything in this repository exists to shorten that loop and make it checkable without a human in the middle:
 
 - **Architecture docs** are the source of truth, so an agent can decide from written rules instead of guessing at conventions.
-- **Skills** route an agent through those docs for one job at a time — scaffold, architect, UI, review, Apple bridge.
+- **Skills** route an agent through those docs for one job at a time — scaffold, architect, UI, design spec, review, Apple bridge, game engine, app icon.
 - **A scaffold CLI** turns a profile into a reviewable directory skeleton with a recorded decision file (`WEFT.md`).
 - **Offline Gradle verification** fails the build when an agent drifts: uninstalled plugin lookups, leaked credentials, missing previews, a second design system, a hand-written Koin graph, a missing module landmark.
 
@@ -65,12 +65,13 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-scaffold/SKILL.md`](skills/weft-scaffold/SKILL.md) | Generating or extending a project: profiles, `--targets`, `--design-system`, module tree, WEFT.md |
 | [`skills/weft-architect/SKILL.md`](skills/weft-architect/SKILL.md) | Choosing a project shape, backend path, UI-sharing boundary, design system, or DI wiring |
 | [`skills/weft-ui/SKILL.md`](skills/weft-ui/SKILL.md) | Writing a screen: `WeftTheme` tokens, `Weft*` components, edge-to-edge insets, `@Preview` coverage |
+| [`skills/weft-design-spec/SKILL.md`](skills/weft-design-spec/SKILL.md) | Authoring the app's `DESIGN.md` before screens: Google's DESIGN.md format mapped to `WeftTheme` tokens and `Weft*` components |
 | [`skills/weft-review/SKILL.md`](skills/weft-review/SKILL.md) | Auditing a project against its profile: module boundaries, DI graph, navigation, Swift usage, dependencies |
 | [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
 | [`skills/weft-game/SKILL.md`](skills/weft-game/SKILL.md) | Embedding a game engine: `UnityGame` via Unity as a Library on Android and `UnityFramework` on iOS, ProGuard/ABI rules, bridge protocol, Compose HUD |
 | [`skills/weft-icon/SKILL.md`](skills/weft-icon/SKILL.md) | Giving an app its identity: Android adaptive layers, iOS `AppIcon.appiconset`, and Desktop/Web icons from the zero-AI `iconkit-cli`, placed in the app shells |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The seven focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The eight focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
 ### Ready-to-use prompts
 
@@ -93,6 +94,16 @@ Use skills/weft-architect and skills/weft-scaffold. Add a feature/settings modul
 a @Serializable NavKey route, a @Factory(binds = [WeftNavEntry::class]) WeftNavEntry, screens built
 from Weft* components, and no edits to the nav host beyond the @ComponentScan list. The presentation
 module must collect koin.getAll<WeftNavEntry>() and render WeftNavHost. Run ./gradlew check.
+```
+
+**Author the app's design spec before writing screens:**
+
+```text
+Use skills/weft-design-spec. Copy references/DESIGN.template.md to DESIGN.md at the app root
+and fill in Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Components, and
+Do's and Don'ts against the design system recorded in WEFT.md. Lint it with
+npx --yes @google/design.md lint DESIGN.md, fix any errors and explain any remaining warnings,
+and make every screen follow it through LocalWeftTheme tokens rather than literals.
 ```
 
 **Add a screen that follows the design system:**
@@ -290,7 +301,7 @@ See the [harness documentation](docs/harness.md#app-builder-plugin) for packagin
 ```text
 AGENTS.md              workflow, invariants, module map — read first
 docs/                  architecture decisions; the source of truth
-skills/                five agent skills (scaffold, architect, ui, review, apple-bridge)
+skills/                eight agent skills (scaffold, architect, ui, design-spec, review, apple-bridge, game, icon)
 plugins/               shared App Builder package for Codex, Claude Code, and Gemini CLI
 harness/               profiles, dependency-policy.json, fixtures
 scripts/weft.py        profiles / plan / scaffold / verify CLI

@@ -28,6 +28,7 @@ REQUIRED_DOCS = [
 REQUIRED_SKILLS = [
     "weft-architect",
     "weft-ui",
+    "weft-design-spec",
     "weft-scaffold",
     "weft-apple-bridge",
     "weft-review",
@@ -170,6 +171,17 @@ REQUIRED_SKILL_RULES = {
         "Preview every UI composable",
         "verifyWeftPlugins",
         "WEFT_MISSING_COMPOSE_PREVIEW",
+        "../weft-design-spec/SKILL.md",
+    ),
+    "weft-design-spec": (
+        "DESIGN.md",
+        "app root",
+        "before writing screen UI",
+        "LocalWeftTheme",
+        "WeftScaffold",
+        "Do's and Don'ts",
+        "npx --yes @google/design.md lint",
+        "Preview every UI composable",
     ),
     "weft-scaffold": (
         "dependency-policy.md",

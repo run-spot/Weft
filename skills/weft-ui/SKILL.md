@@ -10,6 +10,11 @@ design system draws the components, and the screen frame owns the window-inset p
 module layout (`core/<capability>`, `feature/<capability>`) from the architecture skill; this skill
 covers what goes inside a `@Composable`.
 
+The screen's colour, typography, spacing, and component decisions come from the app's `DESIGN.md`
+at the app root. Read it before writing any composable, and if no `DESIGN.md` exists yet, author
+it first with [`../weft-design-spec/SKILL.md`](../weft-design-spec/SKILL.md) so screens implement
+one recorded visual specification instead of inventing per-screen choices.
+
 ## Use one design system
 
 An app installs exactly one Weft design system: `:weft-designsystem:montage` (Montage KMP),
