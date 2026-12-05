@@ -21,7 +21,7 @@ The build uses the Vanniktech Maven Publish Gradle plugin, which is a community 
 Weft splits the two versions the way Compose does:
 
 - **Libraries — semantic version.** `weft-core`, the provider leaves, `weft-live`, and `weft-gradle-plugin` take `VERSION_NAME`, which the release tag supplies (`0.4.0`, `0.5.0`, `1.0.0`). `gradle.properties` keeps the development default `0.1.0-SNAPSHOT`.
-- **Platform — calendar version.** `run.thespot.weft:weft-bom` takes `BOM_VERSION_NAME` from `gradle.properties` (`2026.12.0`), so the platform reads as the month it shipped. The BOM's `dependencyManagement` still constrains every leaf to the release's `VERSION_NAME`.
+- **Platform — calendar version.** `run.thespot.weft:weft-bom` takes `BOM_VERSION_NAME` from `gradle.properties` (`2026.12.1`), so the platform reads as the month it shipped. The BOM's `dependencyManagement` still constrains every leaf to the release's `VERSION_NAME`.
 
 An application imports the calendar-versioned platform and omits versions on the artifacts, so a release changes the BOM version and every leaf it aligns:
 
