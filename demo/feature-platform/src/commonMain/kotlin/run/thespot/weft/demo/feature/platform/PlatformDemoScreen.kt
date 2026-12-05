@@ -121,9 +121,13 @@ internal fun PlatformDemoScreen(
             )
         }
 
-        DemoCard(title = "Unity game engine") {
+        DemoCard(title = "Game engine") {
             if (gameEngine == null) {
-                WeftText("Install UnityGame in the app runtime to render the game surface.", role = WeftTextRole.Body)
+                WeftText(
+                    "Install UnityGame or BevyGame in the app runtime to render the game surface. The " +
+                        "Bevy page in this demo switches between both leaves.",
+                    role = WeftTextRole.Body,
+                )
             } else {
                 val controller = rememberWeftGameController()
                 val state by controller.state.collectAsState()

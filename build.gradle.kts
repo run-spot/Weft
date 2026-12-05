@@ -12,6 +12,7 @@ val weftLibraryProjects = listOf(
     ":weft-designsystem:miuix",
     ":weft-sensor:gps",
     ":weft-game:unity",
+    ":weft-game:bevy",
     ":weft-login",
     ":weft-push",
     ":weft-bluetooth",
@@ -33,6 +34,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-designsystem:miuix:publishToMavenCentral",
             ":weft-sensor:gps:publishToMavenCentral",
             ":weft-game:unity:publishToMavenCentral",
+            ":weft-game:bevy:publishToMavenCentral",
             ":weft-login:publishToMavenCentral",
             ":weft-push:publishToMavenCentral",
             ":weft-bluetooth:publishToMavenCentral",
@@ -119,8 +121,9 @@ tasks.register("verifyWeftGameLayout") {
     description = "Checks that the game namespace contains only published engine leaves."
     doLast {
         val gameNamespace = project(":weft-game")
-        check(gameNamespace.childProjects.keys == setOf("unity")) {
-            "Expected :weft-game:unity as the game leaf, found ${gameNamespace.childProjects.keys}"
+        check(gameNamespace.childProjects.keys == setOf("unity", "bevy")) {
+            "Expected :weft-game:unity and :weft-game:bevy as the game leaves, found " +
+                "${gameNamespace.childProjects.keys}"
         }
         check(gameNamespace.tasks.findByName("check") == null) {
             "The :weft-game namespace project must not own a check task."
@@ -252,6 +255,7 @@ tasks.register("verifyWeftBomPublication") {
                     "weft-designsystem-miuix",
                     "weft-gps",
                     "weft-game-unity",
+                    "weft-game-bevy",
                     "weft-login",
                     "weft-push",
                     "weft-bluetooth",
@@ -358,6 +362,9 @@ gradle.taskGraph.whenReady {
         check(":weft-game:unity:check" in taskPaths) {
             "Root verification must check the :weft-game:unity leaf."
         }
+        check(":weft-game:bevy:check" in taskPaths) {
+            "Root verification must check the :weft-game:bevy leaf."
+        }
         check(":weft-designsystem:check" !in taskPaths) {
             "Root verification must not request the :weft-designsystem namespace check task."
         }
@@ -388,6 +395,9 @@ gradle.taskGraph.whenReady {
         }
         check(":weft-game:unity:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-game:unity leaf."
+        }
+        check(":weft-game:bevy:publishToMavenCentral" in taskPaths) {
+            "Release publication must publish the :weft-game:bevy leaf."
         }
         check(":weft-bluetooth:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-bluetooth leaf."

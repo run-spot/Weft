@@ -2,7 +2,7 @@
 
 ## Role
 
-`:weft-game` is a Gradle namespace project, not a publication artifact. Game-engine integrations live in nested leaf modules. The current leaf is `:weft-game:unity` (`run.thespot.weft:weft-game-unity`), version-aligned by `:weft-bom`.
+`:weft-game` is a Gradle namespace project, not a publication artifact. Game-engine integrations live in nested leaf modules. The current leaves are `:weft-game:unity` (`run.thespot.weft:weft-game-unity`) and `:weft-game:bevy` (`run.thespot.weft:weft-game-bevy`), both version-aligned by `:weft-bom`.
 
 The shared contract - `WeftGameEngine`, `WeftGameController`, `WeftGameState`, `WeftGameMessage`, `WeftGameBridge`, `WeftGamePlugin`, `WeftGameView`, and `rememberWeftGameController` - lives in `:weft-core` under `run.thespot.weft.core.game`, next to the map and design-system contracts.
 
@@ -17,13 +17,15 @@ The shared contract - `WeftGameEngine`, `WeftGameController`, `WeftGameState`, `
 
 ## Hierarchy
 
-This namespace sits under [the repository guide](../AGENTS.md); its engine leaf keeps
-[its own landmark](unity/AGENTS.md).
+This namespace sits under [the repository guide](../AGENTS.md); its engine leaves keep
+their own landmarks: [unity](unity/AGENTS.md) and [bevy](bevy/AGENTS.md).
 
 ## Verification
 
 - `./gradlew :weft-game:unity:check`
+- `./gradlew :weft-game:bevy:check`
 - `./gradlew :weft-game:unity:checkPomFileForKotlinMultiplatformPublication`
+- `./gradlew :weft-game:bevy:checkPomFileForKotlinMultiplatformPublication`
 - `./gradlew :weft-game:unity:checkPomFileForAndroidPublication`
 - `./gradlew verifyWeftGameLayout`
 

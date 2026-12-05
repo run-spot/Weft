@@ -22,6 +22,10 @@ public class DemoSession {
     public var designSystem: DemoDesignSystem by mutableStateOf(DemoDesignSystem.Montage)
         private set
 
+    /** Game engine the app runtime installs. */
+    public var gameEngine: DemoGameEngine by mutableStateOf(DemoGameEngine.Unity)
+        private set
+
     /** Key the user is typing into the map page. */
     public var enteredNativeAppKey: String by mutableStateOf("")
         private set
@@ -37,6 +41,11 @@ public class DemoSession {
     /** Selects [value] as the installed design system; the app rebuilds its Weft runtime. */
     public fun selectDesignSystem(value: DemoDesignSystem) {
         designSystem = value
+    }
+
+    /** Selects [value] as the installed game engine; the app rebuilds its Weft runtime. */
+    public fun selectGameEngine(value: DemoGameEngine) {
+        gameEngine = value
     }
 
     /** Records the key the user typed. */

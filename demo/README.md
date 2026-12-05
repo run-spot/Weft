@@ -15,7 +15,8 @@ changing their Maven coordinates.
 | `:feature-map` | Kakao map provider installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout. |
 | `:feature-navigation` | Navigation 3 through `weft-navigation`: back-stack depth, push, pop and reset. |
 | `:feature-sensors` | `weft-gps` location stream and `weft-bluetooth` BLE scan, including the typed permission failures. |
-| `:feature-platform` | Login, push, live activity and Unity game contract status, plus the Unity controller and message bridge. |
+| `:feature-platform` | Login, push, live activity and game engine contract status, plus the game controller and message bridge. |
+| `:feature-game-bevy` | The Bevy engine on Android: the engine switch between Unity and Bevy, the native 3D scene, and the SPEED/COLOR/PING HUD with live FPS. |
 | `:composeApp` | The shell: Koin module list, Weft runtime, scaffold, navigation host, catalog list. |
 | `:androidApp`, `:iosApp` | The two platform entry points. |
 

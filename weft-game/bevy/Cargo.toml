@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["runtime"]
+
+# Bevy is enormous in a debug build. Bevy's own recommendation for Android/desktop debug
+# builds is a light opt-level for our crate and full optimisation for dependencies; it cuts
+# both build time and runtime cost dramatically compared to a fully unoptimised build.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

@@ -15,7 +15,6 @@ import run.thespot.weft.core.designsystem.WeftScaffold
 import run.thespot.weft.core.designsystem.WeftSnackbarHost
 import run.thespot.weft.demo.core.DemoCatalogRoute
 import run.thespot.weft.demo.core.DemoSession
-import run.thespot.weft.game.unity.UnityGame
 import run.thespot.weft.map.kakaomap.KakaoMap
 import run.thespot.weft.navigation.WeftNavController
 import run.thespot.weft.navigation.WeftNavEntry
@@ -30,8 +29,8 @@ import run.thespot.weft.sensor.gps.Gps
  * 1. Koin loads the contract module, the app module, and one module per demo feature.
  * 2. `getAll<WeftDemoEntry>()` collects every feature's demo, so the shell lists capabilities it does
  *    not know by name.
- * 3. The runtime installs exactly one design system - the one the design-system demo selects - plus
- *    the map provider (only once a key exists), the two sensors, and the Unity engine.
+ * 3. The runtime installs exactly one design system and one game engine - the ones the demo pages
+ *    select - plus the map provider (only once a key exists) and the two sensors.
  *
  * Changing the design system or installing the map provider rebuilds the runtime with
  * `remember(key)`. The host stays in the same composition, so its saved back stack normally
@@ -53,11 +52,12 @@ public fun WeftDemoApp() {
         val session = remember(koin) { koin.get<DemoSession>() }
 
         val designSystem = session.designSystem
+        val gameEngine = session.gameEngine
         val kakaoKey = session.activeNativeAppKey
         // WEFT_ALLOW_MANUAL_WEFT_INSTALL: the demo runtime is configuration, not feature wiring -
         // the design system is chosen at runtime and the map provider exists only after a key is
         // supplied, neither of which can be a fixed Koin property.
-        val weft = remember(designSystem, kakaoKey) {
+        val weft = remember(designSystem, gameEngine, kakaoKey) {
             Weft {
                 install(designSystem.plugin)
                 if (kakaoKey.isNotBlank()) {
@@ -67,7 +67,7 @@ public fun WeftDemoApp() {
                 }
                 install(Gps)
                 install(Bluetooth)
-                install(UnityGame)
+                gameEngine.installer(this)
             }
         }
 

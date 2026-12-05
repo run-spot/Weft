@@ -51,11 +51,13 @@ kotlin {
             implementation(project(":feature-navigation"))
             implementation(project(":feature-sensors"))
             implementation(project(":feature-platform"))
+            implementation(project(":feature-game-bevy"))
 
             implementation("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-game-unity:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-game-bevy:0.1.0-SNAPSHOT")
 
             implementation(libs.koin.core)
             implementation(libs.koin.annotations)
