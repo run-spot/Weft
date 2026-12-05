@@ -1,0 +1,47 @@
+[package]
+name = "weft_bevy_runtime"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Bevy runtime embedded in an Android SurfaceView for weft (Stage 1 spike)"
+
+[lib]
+name = "weft_bevy_runtime"
+crate-type = ["cdylib"]
+
+[dependencies]
+# Pinned to the Bevy release the spike was designed against (0.20.1, 2026-10-28).
+# `default-features = false` on purpose: the platform default group pulls in winit, x11,
+# wayland and the game-activity backend, none of which we use. We drive the render loop
+# ourselves and hand Bevy a raw ANativeWindow handle instead of letting winit own a window.
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "multi_threaded",
+    "default_app",
+    "bevy_window",
+    "3d_api",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_anti_alias",
+    "bevy_post_process",
+    "bevy_gizmos_render",
+] }
+
+jni = { version = "0.21", default-features = false }
+ndk-sys = "0.6"
+raw-window-handle = "0.6"
+serde_json = "1"
+log = "0.4"
+
+# bevy_asset depends on bevy_android unconditionally on Android, and bevy_android re-exports
+# android-activity, whose input types only exist when one of its backend features is on. Bevy
+# wires that feature through `bevy_winit/android-*`, which would drag winit (and its Android
+# backend) into a build that must not have it. Enabling the feature on our own dependency
+# unifies it without pulling bevy_winit in: the crate compiles, and none of its entry points
+# (`ANativeActivity_onCreate`) are ever reached from a plain Activity.
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", default-features = false, features = ["native-activity"] }
+
+[features]
+default = []

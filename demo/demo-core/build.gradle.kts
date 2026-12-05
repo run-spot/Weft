@@ -44,6 +44,10 @@ kotlin {
             api("run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
             api("run.thespot.weft:weft-designsystem-material3:0.1.0-SNAPSHOT")
             api("run.thespot.weft:weft-designsystem-miuix:0.1.0-SNAPSHOT")
+            // The demo offers a runtime game-engine switch between the two published leaves, so the
+            // switcher's installers name both engines here.
+            api("run.thespot.weft:weft-game-unity:0.1.0-SNAPSHOT")
+            api("run.thespot.weft:weft-game-bevy:0.1.0-SNAPSHOT")
 
             api(libs.koin.core)
             api(libs.koin.annotations)

@@ -5,6 +5,7 @@ import org.koin.core.annotation.Configuration
 import org.koin.core.annotation.Module
 import run.thespot.weft.demo.core.DemoCoreKoinModule
 import run.thespot.weft.demo.feature.designsystem.DesignSystemDemoKoinModule
+import run.thespot.weft.demo.feature.gamebevy.GameBevyDemoKoinModule
 import run.thespot.weft.demo.feature.map.MapDemoKoinModule
 import run.thespot.weft.demo.feature.navigation.NavigationDemoKoinModule
 import run.thespot.weft.demo.feature.platform.PlatformDemoKoinModule
@@ -24,6 +25,7 @@ import run.thespot.weft.demo.feature.webview.WebViewDemoKoinModule
         NavigationDemoKoinModule::class,
         SensorsDemoKoinModule::class,
         PlatformDemoKoinModule::class,
+        GameBevyDemoKoinModule::class,
     ],
 )
 @ComponentScan

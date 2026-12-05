@@ -2,8 +2,9 @@
 
 Weft treats a game engine as a capability, not as a dependency. `:weft-core` owns a
 provider-neutral game contract, an engine leaf implements it, and an app installs exactly one engine
-for its runtime. The first implementation is `:weft-game:unity`; the contract is written so an
-Unreal or Godot leaf can follow without changing a single screen.
+for its runtime. `:weft-game:unity` was the first implementation and `:weft-game:bevy` is the
+second; the contract is written so an Unreal or Godot leaf can follow without changing a single
+screen.
 
 ## The contract in `:weft-core`
 
@@ -238,6 +239,102 @@ the runtime tries `SetPause`, then the module's own pause hook, then a game obje
 The artifact still ships no build, and a surface must never pretend to run a build it does not
 have: an empty `web` block reports `Unsupported` with the missing property.
 
+## `:weft-game:bevy`
+
+Bevy is the second engine leaf and the first one whose runtime is Rust. It targets Android, iOS
+(`iosArm64`, `iosSimulatorArm64`), Desktop JVM, and `wasmJs`, and only Android has a runtime:
+
+| Target | Behaviour |
+| --- | --- |
+| Android | A `SurfaceView` hands its `ANativeWindow` to `libweft_bevy_runtime.so`, which runs a normal Bevy app on its own thread with `ScheduleRunnerPlugin` and wgpu (`Vulkan`) presenting into that window. |
+| iOS, Desktop, Web | `WeftGameState.Unsupported` with a reason naming the platform; `WeftGameView` draws the placeholder. |
+
+```kotlin
+val weft = Weft {
+    install(BevyGame) {
+        autoPauseOnBackground = true
+        initialSpeed = 1f
+        initialColor = "#ff7a1a"
+    }
+}
+```
+
+The leaf ships no engine binary. The crate in `weft-game/bevy/runtime/` is cross-compiled by the app,
+not by the published artifact:
+
+```sh
+./gradlew :weft-game:bevy:buildBevyRust                 # debug, build/rust/jniLibs/arm64-v8a
+./gradlew :weft-game:bevy:buildBevyRust -PweftBevyRustRelease=true
+```
+
+`runtime/scripts/build-android.sh` resolves `cargo`, `cargo-ndk`, and the NDK, prints a `SKIP` line
+and exits 0 when any of them is missing, and strips the `.so` afterwards. The consuming app adds the
+output to its own `jniLibs` (the demo asks for `weft-game/bevy/build/rust/jniLibs`) and packages
+`arm64-v8a`. A machine that only builds and publishes the Kotlin leaf therefore never needs Rust, and
+`check`, the POM checks, and the non-Android targets run without it.
+
+Replacing the `.so` in an installed app needs a clean assemble: an incremental `assembleDebug`
+reuses the previous native-library offset and pads the APK with a hole of the old size. Load failures
+whose message names the missing library, a JNI symbol mismatch, or a device without Vulkan reach the
+HUD as `WeftGameState.Error` instead of a black rectangle.
+
+### The JNI ABI
+
+`BevyNative` (Android) declares the entry points; `runtime/src/ffi.rs` exports them under the JVM
+names the class produces (`Java_run_thespot_weft_game_bevy_BevyNative_<method>`). Renaming the class,
+the package, or making them `internal` changes those names, and `System.loadLibrary` then fails at
+runtime rather than at build time.
+
+| Entry point | Effect |
+| --- | --- |
+| `nativePrepare(AssetManager)` | Installs the `AAssetManager` the scene reads packaged assets through. |
+| `nativeCreate(surface, width, height, density, configJson, callback)` | Takes `ANativeWindow_fromSurface`, builds the world from `configJson`, and starts the loop thread. |
+| `nativeSurfaceChanged(width, height)` | Queues a resolution change the loop applies on its next frame. |
+| `nativeSurfaceDestroyed()` | Stops the loop and releases the `ANativeWindow`; the next surface builds a fresh world. |
+| `nativePause()` / `nativeResume()` | Stops and continues frame consumption while keeping the world. |
+| `nativeSend(target, method, payload)` | Queues one outbound message; the schedule drains the queue once per frame. |
+| `nativeDestroy()` | Stops the loop and drops the callback reference. |
+| `nativeIsRunning()` / `nativeVersion()` | Diagnostics. |
+
+The reverse channel is `BevyNativeCallback`, which hops to the main looper before it touches the
+controller: `onReady` → `WeftGameState.Running`, `onFrame` → `BevyRuntime.frameStats`,
+`onMessage` → `WeftGameController.receiveMessage`, `onError` → `WeftGameState.Error`.
+
+### The scene contract
+
+The bundled scene is a lit cube on a ground plane, and it answers the same three-field messages the
+engine contract defines:
+
+| Message | Scene answer |
+| --- | --- |
+| `scene` / `setSpeed` / `"3"` | Sets the turns per second, clamped to `0..20`, and replies `scene`/`speed`. |
+| `scene` / `setColor` / `"#40d0a0"` | Sets the cube material to `#rrggbb` or `r,g,b`, and replies `scene`/`color`. |
+| `scene` / `ping` / any payload | Replies `scene`/`pong` with the same payload. |
+| anything else | Replies `scene`/`unknown`. |
+
+`BevyGameConfig.initialSpeed` and `initialColor` are validated by the same rules in Kotlin
+(`buildSceneConfigJson`) before the native side ever sees them, so an invalid constant starts the
+default scene instead of failing a parse.
+
+### Frame statistics
+
+The loop reports FPS and a frame counter a few times per second. They are not controller messages:
+`BevyRuntime.frameStats` is a `StateFlow<BevyFrameStats>` a HUD collects, which keeps a
+contract flow that replays the last 16 messages free of one record per half second. `BevyRuntime`
+also exposes `engineVersion` and `loadError` for the same diagnostics purpose.
+
+### Limits recorded here
+
+- `arm64-v8a` only. A 32-bit or x86 device has no `.so` in the app, and the surface reports the load
+  failure instead of starting.
+- The runtime needs Vulkan; a device or emulator without it fails in the render initialization and
+  reports `Error`.
+- A debug `.so` is roughly 75 MB stripped. A release build (`strip = "symbols"`, thin LTO) is the
+  shipping choice.
+- Bevy's Android glue references `android_main` even though this host is a plain `Activity`;
+  `runtime/src/lib.rs` therefore defines an empty `android_main`, and the comment there explains why
+  removing it breaks `System.loadLibrary`.
+
 ## One engine per runtime
 
 `WeftGamePlugin` installs under `WeftGameEngine::class`, so installing a second engine fails with
@@ -248,10 +345,15 @@ another implementation of the same type.
 
 ## Verification
 
-- `./gradlew :weft-core:jvmTest :weft-game:unity:jvmTest` - controller state machine, message
-  routing, plugin registration, the Desktop `Unsupported` runtime, WebGL configuration validation,
-  bridge script escaping, the report protocol, and the Desktop page session.
-- `./gradlew :weft-game:unity:check` - Android and JVM tests plus publication metadata.
-- `./gradlew :weft-game:unity:compileKotlinIosArm64 :weft-game:unity:compileKotlinIosSimulatorArm64` -
-  Apple compilation (runs in the `verify-apple` CI job).
+- `./gradlew :weft-core:jvmTest :weft-game:unity:jvmTest :weft-game:bevy:jvmTest` - controller state
+  machine, message routing, plugin registration, the Desktop `Unsupported` runtimes, WebGL
+  configuration validation, bridge script escaping, the report protocol, the Desktop page session,
+  the Bevy scene configuration, and the Bevy frame statistics.
+- `./gradlew :weft-game:unity:check :weft-game:bevy:check` - Android and JVM tests plus publication
+  metadata.
+- `./gradlew :weft-game:unity:compileKotlinIosArm64 :weft-game:unity:compileKotlinIosSimulatorArm64`
+  and the same two tasks for `:weft-game:bevy` - Apple compilation (runs in the `verify-apple` CI
+  job).
+- `./gradlew :weft-game:bevy:buildBevyRust` - the native library, on a machine with Rust,
+  `cargo-ndk`, and the Android NDK.
 - `./gradlew verifyWeftGameLayout verifyWeftBomPublication` - namespace layout and BOM alignment.

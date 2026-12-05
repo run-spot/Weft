@@ -24,10 +24,11 @@ detail route, and the Weft runtime. `androidApp` and `iosApp` are the platform e
 - A feature module never names another feature module, and never imports an underlying UI library:
   screens use the `Weft*` components and `WeftTheme` tokens from `weft-core`.
 - Each demo binds `@Single(binds = [WeftDemoEntry::class])` on its own concrete class, so Koin keeps
-  six distinct primary keys and the Weft DI analyzer's shared-binding rule is satisfied.
+  one distinct primary key per feature and the Weft DI analyzer's shared-binding rule is satisfied.
 - New capability demo: one module, one `@Module @ComponentScan @Configuration` class, one entry
   class, one line in `composeApp`'s `modules(...)` list. No route and no catalog edit.
-- The app installs exactly one design system at a time and rebuilds the runtime on a switch. The
+- The app installs exactly one design system and exactly one game engine at a time and rebuilds the
+  runtime on a switch. The
   host is not wrapped in `key(weft)`, and a screen that triggers a switch re-states its route so a
   recreated host cannot leave the user on an empty history.
 - Every UI composable carries an `@Preview` that renders through `DemoPreview` (a Montage runtime

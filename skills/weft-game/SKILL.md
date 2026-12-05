@@ -1,6 +1,6 @@
 ---
 name: weft-game
-description: "Integrate a game engine into a Weft app through the provider-neutral WeftGameEngine contract, including Unity as a Library on Android, UnityFramework on iOS, ProGuard and ABI rules, the bidirectional bridge, and a Compose HUD. Use when an app shows an embedded game."
+description: "Integrate a game engine into a Weft app through the provider-neutral WeftGameEngine contract, including Unity as a Library on Android, UnityFramework on iOS, Unity WebGL on Desktop and Web, the Bevy Rust runtime on Android, ProGuard and ABI rules, the bidirectional bridge, and a Compose HUD. Use when an app shows an embedded game."
 ---
 
 # Weft Game
@@ -27,7 +27,8 @@ not change and still get the duplicate-install failure if two engines meet.
 
 ## What you may and may not add
 
-- Add the engine leaf (`run.thespot.weft:weft-game-unity`) to the app's composition root.
+- Add the engine leaf (`run.thespot.weft:weft-game-unity` or `run.thespot.weft:weft-game-bevy`) to
+  the app's composition root.
 - Add the app's own engine export - the `unityLibrary` AAR/module on Android, the
   `UnityFramework.xcframework` on iOS, or a WebGL build on Web. That export belongs to the app, never
   to a published Weft artifact.
@@ -150,6 +151,31 @@ one string. Keep the protocol small and documented on both sides.
 - Release the reverse channel with the surface. `UnityGameChannel` detaches on release, so a late
   Unity message is dropped instead of holding a controller or an `Activity` alive.
 
+## Bevy: the Rust engine leaf
+
+`:weft-game:bevy` implements the same contract and runs on Android only. It is the choice when the
+game is a Bevy app rather than a Unity export.
+
+- The leaf ships no engine binary. Build `libweft_bevy_runtime.so` from `weft-game/bevy/runtime`
+  with `./gradlew :weft-game:bevy:buildBevyRust` (or the script directly), then package
+  `weft-game/bevy/build/rust/jniLibs/arm64-v8a` in the app's own `jniLibs`. The script prints `SKIP`
+  and exits 0 without Rust, `cargo-ndk`, or an NDK, so a machine that only builds the Kotlin leaf
+  keeps working.
+- Android is the only target with a runtime: a `SurfaceView` hands its `ANativeWindow` to the
+  library, which runs Bevy on its own thread. iOS, Desktop, and Web report
+  `WeftGameState.Unsupported`; do not add a fake surface there.
+- Talk to the bundled scene with `controller.sendMessage("scene", "setSpeed", "3")`,
+  `sendMessage("scene", "setColor", "#40d0a0")`, and `sendMessage("scene", "ping", "1")`. The answers
+  arrive on `controller.messages` as `scene`/`speed`, `scene`/`color`, and `scene`/`pong`.
+- Read FPS from `BevyRuntime.frameStats` (`StateFlow<BevyFrameStats>`), not from the message channel:
+  the loop ticks a few times per second and would otherwise flood a HUD-facing flow. `engineVersion`
+  and `loadError` sit beside it for diagnostics.
+- Never rename `BevyNative`, its package, or its members, and never make them `internal`: the JNI
+  symbols in `runtime/src/ffi.rs` are derived from those JVM names, and the failure appears at
+  `System.loadLibrary` time, not at build time.
+- Always `clean :androidApp:assembleDebug` after replacing the `.so`. An incremental assemble reuses
+  the previous native-library offset and pads the APK with a hole.
+
 ## HUD overlay and previews
 
 `WeftGameView(controller, modifier) { ... }` composes the engine surface first and the overlay above
@@ -175,8 +201,9 @@ feature module under `feature/<capability>`, and a new engine leaf keeps a landm
 
 ~~~bash
 ./scripts/verify.sh
-./gradlew :weft-core:jvmTest :weft-game:unity:jvmTest
-./gradlew :weft-game:unity:check :weft-game:unity:compileKotlinIosArm64
+./gradlew :weft-core:jvmTest :weft-game:unity:jvmTest :weft-game:bevy:jvmTest
+./gradlew :weft-game:unity:check :weft-game:bevy:check
+./gradlew :weft-game:bevy:buildBevyRust   # on a machine with Rust, cargo-ndk, and the NDK
 ./gradlew verifyWeftGameLayout verifyWeftBomPublication
 ~~~
 

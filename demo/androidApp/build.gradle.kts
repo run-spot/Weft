@@ -3,17 +3,49 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The Bevy engine binary belongs to the app, exactly like a Unity export: the library leaf ships
+// none, so this build cross-compiles it from the crate beside the leaf and packages the result.
+// `build-android.sh` prints SKIP and exits 0 when Rust, cargo-ndk, or an Android NDK is missing, so
+// a plain assemble keeps working on a machine that cannot build the runtime.
+val bevyJniLibs = file("../../weft-game/bevy/build/rust/jniLibs")
+
+val buildBevyRuntime = tasks.register<Exec>("buildBevyRuntime") {
+    group = "build"
+    description = "Cross-compiles libweft_bevy_runtime.so for arm64-v8a, or SKIPs without a Rust toolchain."
+    workingDir = file("../../weft-game/bevy/runtime")
+    commandLine("bash", "scripts/build-android.sh", bevyJniLibs.absolutePath)
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(buildBevyRuntime)
+}
+
 android {
     namespace = "run.thespot.weft.demo.android"
     compileSdk = 37
 
     defaultConfig {
         applicationId = "run.thespot.weft.demo.android"
-        // Montage, the demo design system, declares Android minSdk 26.
+        // Montage, the default demo design system, declares Android minSdk 26.
         minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        ndk {
+            // The only native library here is the Bevy runtime, and it is built for arm64.
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    sourceSets["main"].jniLibs.srcDir(bevyJniLibs)
+
+    packaging {
+        jniLibs {
+            // System.loadLibrary reads the .so straight out of the APK; the default (uncompressed,
+            // page-aligned) packaging is what Android 15+ wants for 16 KB pages.
+            useLegacyPackaging = false
+        }
     }
 }
 

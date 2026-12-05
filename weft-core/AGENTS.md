@@ -56,7 +56,7 @@ Three pieces of the contract reach beyond installation:
 - `WeftGameController` publishes `Flow` and `StateFlow`, which makes `kotlinx-coroutines-core` an API
   dependency of this module; the preview annotation adds `compose-ui-tooling-preview` as an
   implementation dependency only.
-- See `docs/architecture/games.md` for the engine contract and `:weft-game:unity`.
+- See `docs/architecture/games.md` for the engine contract, `:weft-game:unity`, and `:weft-game:bevy`.
 
 ## Entry points
 

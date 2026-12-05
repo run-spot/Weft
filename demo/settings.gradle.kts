@@ -28,7 +28,7 @@ rootProject.name = "weft-demo"
 // app-level state, each :feature-* module owns its demo screen and its own Koin module, and
 // :composeApp collects the registrations with getAll<WeftDemoEntry>().
 include(":demo-core")
-include(":feature-designsystem", ":feature-webview", ":feature-map", ":feature-navigation", ":feature-sensors", ":feature-platform")
+include(":feature-designsystem", ":feature-webview", ":feature-map", ":feature-navigation", ":feature-sensors", ":feature-platform", ":feature-game-bevy")
 include(":composeApp", ":androidApp", ":iosApp")
 
 includeBuild("..") {
@@ -46,5 +46,6 @@ includeBuild("..") {
         substitute(module("run.thespot.weft:weft-bluetooth")).using(project(":weft-bluetooth"))
         substitute(module("run.thespot.weft:weft-live")).using(project(":weft-live"))
         substitute(module("run.thespot.weft:weft-game-unity")).using(project(":weft-game:unity"))
+        substitute(module("run.thespot.weft:weft-game-bevy")).using(project(":weft-game:bevy"))
     }
 }

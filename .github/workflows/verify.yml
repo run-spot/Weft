@@ -63,6 +63,8 @@ jobs:
           :weft-sensor:gps:compileKotlinIosSimulatorArm64
           :weft-game:unity:compileKotlinIosArm64
           :weft-game:unity:compileKotlinIosSimulatorArm64
+          :weft-game:bevy:compileKotlinIosArm64
+          :weft-game:bevy:compileKotlinIosSimulatorArm64
           :weft-bluetooth:compileKotlinIosArm64
           :weft-bluetooth:compileKotlinIosSimulatorArm64
           :weft-navigation:compileKotlinIosArm64
