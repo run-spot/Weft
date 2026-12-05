@@ -12,8 +12,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import run.thespot.weft.core.Weft
 
-internal actual fun createFirebasePushPlugin(processor: PushMessageProcessor): PushPlugin =
-    AndroidFirebasePushRuntime(processor)
+internal actual fun createFirebasePushPlugin(config: FirebasePushConfig): PushPlugin =
+    AndroidFirebasePushRuntime(config.messageProcessor)
 
 @Suppress("UNUSED_PARAMETER")
 internal actual fun installFirebasePush(plugin: PushPlugin, scope: Weft): Unit = Unit

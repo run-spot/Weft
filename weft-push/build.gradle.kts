@@ -5,6 +5,7 @@ plugins {
     id("weft.kmp-desktop")
     id("weft.maven-publish")
     id("weft.koin")
+    id("weft.serialization")
 }
 
 kotlin {
@@ -34,6 +35,9 @@ kotlin {
             api(libs.koin.annotations)
             api(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
+            // One decoder reads the same notification envelope on Desktop (SSE/WebSocket) and Web
+            // (push service worker payload), so the JSON reader lives with the shared model.
+            implementation(libs.kotlinx.serialization.json)
         }
         androidMain.dependencies {
             implementation(libs.firebase.messaging)

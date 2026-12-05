@@ -1,6 +1,24 @@
 # Push notifications
 
-This page describes the first `:weft-push` provider: Firebase Cloud Messaging (FCM). The module normalizes FCM payloads into a common message, runs a shared processing policy, and presents the resulting notification through Android or Apple APIs. Platform permissions, Firebase project setup, the Xcode extension target, and notification tap navigation stay at the app boundary.
+`:weft-push` gives an app one push contract on four platforms. Android and iOS register with Firebase Cloud Messaging (FCM), normalize its payloads into a common message, run a shared processing policy, and present the result through Android or Apple APIs. Desktop (JVM) presents notifications with the operating system's own presenter and can read a remote notification stream when the app configures one. Web (`wasmJs`) presents browser notifications and receives Web Push through a service worker and `PushManager`, with no WebSocket of its own. Platform permissions, Firebase project setup, the Xcode extension target, the served service worker, the VAPID key, and notification tap navigation stay at the app boundary.
+
+One `FirebasePush` install covers every platform a shared composition root targets:
+
+~~~kotlin
+val weft = Weft {
+    install(FirebasePush) {
+        messageProcessor = AppPushPolicy
+        desktop {
+            streamUrl = "https://api.example.com/push/desktop/events"
+            applicationName = "Example"
+        }
+        web {
+            vapidPublicKey = "BEl6..."
+            serviceWorkerUrl = "/weft-push-sw.js"
+        }
+    }
+}
+~~~
 
 ## Common contract
 
@@ -83,6 +101,81 @@ A `UNNotificationServiceExtension` is an app-owned Xcode target, not a target a 
 The extension process is separate from the app process. It starts with the default processor; if an app supplies custom policy, configure the same common `PushMessageProcessor` implementation on its `FirebasePushNotificationProcessor` instance in the extension. If the extension ignores a message, it clears the mutable alert content. Silent notifications do not invoke this extension.
 
 The first iOS adapter uses Firebase Apple SDK 13.2.0 and therefore targets iOS 15 or later. It imports Firebase Messaging through Kotlin's SwiftPM integration. Kotlin documents this SwiftPM import feature as Alpha; linking `WeftPush` into a Notification Service Extension, an Xcode consumer build, and physical-device push checks remain release gates.
+
+## Desktop (JVM)
+
+Desktop JVM has no FCM SDK, so the adapter keeps the same `PushPlugin` contract and uses the host's own notification presenter:
+
+| Host | Presenter | Behaviour |
+| --- | --- | --- |
+| macOS | `osascript -e 'display notification ...'` | `osascript` must exist. macOS may mute an app even though the command succeeds and AppleScript cannot query that state, so `permissionStatus()` reports `GRANTED` once the command answers. A delivered banner cannot be dismissed from AppleScript, so `cancelNotification` and `cancelAllNotifications` are no-ops. |
+| Windows | PowerShell toast (`-EncodedCommand`) | Needs Windows PowerShell with the WinRT toast types. Title and body are XML-escaped, the script is Base64 UTF-16LE, so no shell quoting is involved. A toast cannot be dismissed from a script, so cancellation is a no-op. |
+| Linux | `notify-send --print-id` | Requires a graphical session (`DISPLAY`, `WAYLAND_DISPLAY`, or `DBUS_SESSION_BUS_ADDRESS`). `cancelNotification` closes the id `notify-send` printed through `gdbus call ... org.freedesktop.Notifications.CloseNotification`; without `gdbus` the notification stays on screen. |
+| other or headless | none | `permissionStatus()` reports `UNAVAILABLE` and presentation is a no-op, so a CI machine never fails an app startup. |
+
+~~~kotlin
+val push = weft.get<PushPlugin>()
+push.showNotification(
+    PushNotificationRequest(id = "build-42", title = "Build finished", body = "3 min 12 s"),
+)
+~~~
+
+`permissionStatus()` reports only `GRANTED` or `UNAVAILABLE` on Desktop: no desktop OS exposes a queryable notification authorization state to a library, and claiming `DENIED`, `NOT_DETERMINED`, `PROVISIONAL`, or `EPHEMERAL` would invent information.
+
+A Desktop app that wants remote notifications without Firebase sets a stream URL:
+
+~~~kotlin
+install(FirebasePush) {
+    desktop {
+        streamUrl = "https://api.example.com/push/desktop/events"
+        headers = mapOf("Authorization" to "Bearer $desktopToken")
+        streamProtocol = PushStreamProtocol.AUTO // https => SSE, ws/wss => WebSocket
+        presentStreamNotifications = true
+    }
+}
+~~~
+
+`register()` opens the stream in the background; `unregister()` stops it. Each notification is one JSON envelope in a Server-Sent Events `data` field or one WebSocket text frame:
+
+~~~json
+{
+  "messageId": "m-1",
+  "type": "build",
+  "title": "Build finished",
+  "body": "3 min 12 s",
+  "route": "/runs/42",
+  "sentAt": "2026-12-05T12:00:00Z",
+  "data": { "runId": "42" }
+}
+~~~
+
+The reserved FCM keys (`weft.title`, `weft.body`, `weft.type`, `weft.route`, `weft.messageId`, `weft.sentAt`, `weft.data.*`) are accepted with the same meaning, so one backend can address mobile and Desktop with one payload. Custom data is the scalar content of `data` plus scalar top-level fields; objects and arrays are dropped rather than turned into notification text. A payload that is not an object, or carries `weft.local: "true"`, is ignored.
+
+Every payload runs through `PushMessageProcessor` exactly as on mobile: the normalized message is emitted on `notifications`, and a `Display` decision is also presented by the OS presenter. `presentStreamNotifications = false` keeps the flow but lets the app decide presentation itself. The stream reconnects with exponential backoff from `reconnectDelayMillis` up to `maxReconnectDelayMillis`; a non-2xx response or a closed connection is retried instead of surfacing an exception into the app. `weft-push` never writes to the stream and never creates a socket unless a URL is configured. Because no provider assigns an installation id on this path, `registrationId` stays `null` on Desktop; the app server identifies the client by the URL and headers it issued.
+
+## Web (wasmJs)
+
+Web uses the browser's own push stack: the Notifications API for presentation, a service worker that runs while the page is closed, and `PushManager` for a Web Push subscription. No WebSocket or long poll is involved.
+
+~~~kotlin
+install(FirebasePush) {
+    web {
+        vapidPublicKey = "BEl6..."          // application server's VAPID public key, Base64 URL-safe
+        serviceWorkerUrl = "/weft-push-sw.js"
+        serviceWorkerScope = "/"
+    }
+}
+~~~
+
+1. **Serve the worker.** Copy [`weft-push/src/wasmJsMain/resources/weft-push-sw.js`](../../weft-push/src/wasmJsMain/resources/weft-push-sw.js) into the Web app's static output at `serviceWorkerUrl`. A service worker can only be registered from the origin that serves it, so the library cannot install it; the file is the contract.
+2. **Request permission from a gesture.** `register()` asks when `requestPermissionOnRegister` is set and the browser has not decided yet, but browsers only show the prompt inside a user gesture. Apps that need a reliable prompt call `FirebasePush.requestNotificationPermission()` from a button press and then `register()`.
+3. **Subscribe.** `register()` registers the worker, waits for `ready`, calls `pushManager.subscribe({ userVisibleOnly = true, applicationServerKey = VAPID })`, and reports the subscription endpoint as `PushRegistrationId`. `FirebasePush.webPushSubscription()` returns the endpoint plus the `p256dh` and `auth` keys the sending server needs; `PushRegistrationId` itself stays a single opaque value so the common contract does not grow browser types. A missing VAPID key, a denied permission, or an insecure context surfaces as `PushException` carrying the browser message, and the local identifier is cleared.
+4. **Receive.** The service worker displays the push payload and forwards the raw text to open pages. While a page is open, the runtime decodes the same envelope, runs `PushMessageProcessor`, and emits it on `notifications` without showing it a second time. `unregister()` drops the `PushManager` subscription; the worker stays registered in the browser.
+5. **Clicks.** A notification click arrives through `FirebasePush.webPushClicks` (`WebPushClick` with `route`, `messageId`, and custom data) when a page is open. With no page open the worker opens `/?weft.push.route=<route>`, which `FirebasePush.webPushLaunchRoute()` reads on a cold start.
+
+`permissionStatus()` maps `Notification.permission`: `granted` → `GRANTED`, `denied` → `DENIED`, `default` → `NOT_DETERMINED`. A browser without `Notification`, `ServiceWorker`, or `PushManager` — and a page outside a secure context — reports `UNAVAILABLE`, and `register()` completes without subscribing.
+
+`showNotification` uses `ServiceWorkerRegistration.showNotification` (the only path that works on Chrome for Android) and falls back to the `Notification` constructor; `cancelNotification` closes the notification with the matching tag. A browser that never registered the worker can still show a notification but cannot reliably close it, which is the platform limit rather than a library choice. A `pushsubscriptionchange` event resubscribes in the worker and reports the new endpoint so the app can upload it again.
 
 ## Firebase setup and reviewed versions
 
