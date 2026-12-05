@@ -71,9 +71,10 @@ no Unity binary:
 - **iOS** renders the `UIView` an app-supplied `UnityFrameworkBridge` returns. `UnityFramework` is a
   per-project framework that an app links itself, so the bridge is the only place that can call
   `UnityFramework.getInstance()`.
-- **Desktop JVM and Web** report `WeftGameState.Unsupported` with a reason and render a placeholder.
-  A WebGL host would follow the same contract: `postMessage` payloads become `WeftGameMessage`
-  values, and outbound messages go back to the canvas.
+- **Desktop JVM and Web** run the game's Web export. The browser mounts the Unity WebGL build on a
+  DOM `<canvas>`; Desktop hosts the same build in the operating system's web view through
+  `:weft-webview`. Both exchange the same records as the native bridges: `ready`, `loading`,
+  `error`, and `message` in, `SendMessage` out.
 
 ### Android integration (Unity as a Library)
 
@@ -137,11 +138,105 @@ so a missing bridge is visible as a message rather than a blank rectangle.
 - The Weft artifact ships no rules that keep Unity classes, because an app without Unity must not pay
   for them; the app that exports the player owns the rules.
 
-### Desktop and Web
+### Desktop and Web (Unity WebGL)
 
 `weft-game-unity` compiles and publishes for `jvm` and `wasmJs` so a shared composition root builds
-everywhere. Both targets report `Unsupported`. A WebGL host is future work; the message contract
-already fits `postMessage`, and a host must not pretend to run a player it does not have.
+everywhere. Where no native player exists, the app supplies the game's Web export through
+`UnityGameConfig.web`:
+
+```kotlin
+val weft = Weft {
+    install(UnityGame) {
+        web.loaderUrl = "https://cdn.example.com/game/Build/game.loader.js"
+        web.dataUrl = "https://cdn.example.com/game/Build/game.data"
+        web.frameworkUrl = "https://cdn.example.com/game/Build/game.framework.js"
+        web.codeUrl = "https://cdn.example.com/game/Build/game.wasm"
+    }
+}
+```
+
+- **Web (`wasmJs`)** creates a DOM `<canvas>` above the Compose canvas and aligned with the game
+  surface's bounds, installs the Weft runtime, and calls `createUnityInstance` on it. `Loading`
+  progress comes from Unity's own `onProgress`, `Ready` from the resolved instance, and `Error` from
+  a rejected boot or a `SendMessage` Unity refuses.
+- **Desktop (`jvm`)** generates a page with the same runtime and boots the build in the operating
+  system's web view (`WKWebView`, `WebView2`, `WebKitGTK`). The page is loaded with
+  `UnityWebConfig.documentBaseUrl()` as its base URL so the build's `fetch` calls share its origin.
+  An app that already serves a page sets `web.hostingUrl` instead; that page must either boot through
+  the runtime or assign `window.unityInstance`, and the surface reports the exact fix when it does
+  neither.
+- **Unconfigured** Desktop and Web surfaces report `WeftGameState.Unsupported` naming the first
+  missing property (`UnityGameConfig.web.loaderUrl` on a fresh configuration) and draw the
+  placeholder. Android and iOS ignore the block because they link their own player.
+- **HUD layering**: the game surface is a platform view above Compose on both targets, so a
+  `WeftGameView` overlay drawn by Compose stays behind it there. A HUD that must sit above the game
+  belongs in the Unity build; on Android and iOS the Compose overlay stays on top as before.
+
+#### The `.jslib` bridge
+
+A WebGL build reports into Weft through one file, `Assets/Plugins/WebGL/WeftUnity.jslib`:
+
+```javascript
+mergeInto(LibraryManager.library, {
+  WeftUnity_ReportReady: function () {
+    if (window.__weftUnity) window.__weftUnity.reportReady();
+  },
+  WeftUnity_ReportProgress: function (progress) {
+    if (window.__weftUnity) window.__weftUnity.reportProgress(progress);
+  },
+  WeftUnity_ReportError: function (message) {
+    if (window.__weftUnity) window.__weftUnity.reportError(UTF8ToString(message));
+  },
+  WeftUnity_ReportMessage: function (target, method, payload) {
+    if (window.__weftUnity) {
+      window.__weftUnity.reportMessage(
+        UTF8ToString(target), UTF8ToString(method), UTF8ToString(payload));
+    }
+  }
+});
+```
+
+C# declares the same entry points and calls them from the first scene:
+
+```csharp
+public static class WeftUnityWebBridge {
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern void WeftUnity_ReportReady();
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern void WeftUnity_ReportProgress(float progress);
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern void WeftUnity_ReportError(string message);
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern void WeftUnity_ReportMessage(string target, string method, string payload);
+
+    public static void ReportReady() => WeftUnity_ReportReady();
+    public static void ReportProgress(float progress) => WeftUnity_ReportProgress(progress);
+    public static void ReportError(string message) => WeftUnity_ReportError(message);
+    public static void ReportMessage(string target, string method, string payload) =>
+        WeftUnity_ReportMessage(target, method, payload);
+}
+```
+
+The runtime queues each report as one JSON record and Kotlin polls that queue:
+
+| Record | Effect |
+| --- | --- |
+| `{"type":"ready"}` | `WeftGameState.Running`; messages held by the bridge are delivered. |
+| `{"type":"loading","progress":0.4}` | `WeftGameState.Loading(0.4f)`; a missing or non-finite value becomes `Loading(null)`. |
+| `{"type":"error","message":"…"}` | `WeftGameState.Error(message)`. |
+| `{"type":"message","target":"Hud","method":"score","payload":"7"}` | One `WeftGameMessage` on `WeftGameController.messages`; an empty target or method is dropped. |
+
+Outbound messages go the other way through `unityInstance.SendMessage(target, method, payload)`,
+with every field quoted by `UnityWebRuntime.jsStringLiteral`, so a payload containing quotes,
+backslashes, newlines, or `</script>` cannot become code in the page.
+
+Unity WebGL has no portable pause call. `WeftGameController.pause()`/`resume()` are best effort:
+the runtime tries `SetPause`, then the module's own pause hook, then a game object named in
+`UnityWebConfig.pauseGameObject`. A build without any of them keeps rendering while the HUD reads
+`Paused`, which the configuration documented on `pauseGameObject` states plainly.
+
+The artifact still ships no build, and a surface must never pretend to run a build it does not
+have: an empty `web` block reports `Unsupported` with the missing property.
 
 ## One engine per runtime
 
@@ -154,7 +249,8 @@ another implementation of the same type.
 ## Verification
 
 - `./gradlew :weft-core:jvmTest :weft-game:unity:jvmTest` - controller state machine, message
-  routing, plugin registration, and the Desktop `Unsupported` runtime.
+  routing, plugin registration, the Desktop `Unsupported` runtime, WebGL configuration validation,
+  bridge script escaping, the report protocol, and the Desktop page session.
 - `./gradlew :weft-game:unity:check` - Android and JVM tests plus publication metadata.
 - `./gradlew :weft-game:unity:compileKotlinIosArm64 :weft-game:unity:compileKotlinIosSimulatorArm64` -
   Apple compilation (runs in the `verify-apple` CI job).

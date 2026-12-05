@@ -18,9 +18,11 @@ import run.thespot.weft.core.game.WeftGameRenderer
  *
  * The library never links a Unity binary. Android reaches `com.unity3d.player.UnityPlayer` from the
  * `unityLibrary` AAR the app exports, through reflection; iOS renders the view an app-supplied
- * `UnityFrameworkBridge` returns; Desktop and Web report
- * [run.thespot.weft.core.game.WeftGameState.Unsupported]. That keeps the published artifact free of
- * a several-hundred-megabyte player and lets every target of this module compile and publish.
+ * `UnityFrameworkBridge` returns; Web mounts a Unity WebGL build on a DOM canvas and Desktop hosts
+ * the same build in the operating system's web view. A Desktop or Web surface that names no build in
+ * [UnityGameConfig.web] reports [run.thespot.weft.core.game.WeftGameState.Unsupported]. That keeps
+ * the published artifact free of a several-hundred-megabyte player and lets every target of this
+ * module compile and publish.
  *
  * A Koin consumer can install the same plugin through `UnityGameWeftContribution` instead of naming
  * it here.
@@ -42,7 +44,7 @@ private class UnityGameEngine(
     override val displayName: String = "Unity"
 
     override fun createController(): WeftGameController =
-        WeftGameController(unityGamePlatformInitialState())
+        WeftGameController(unityGamePlatformInitialState(config))
 
     override val renderer: WeftGameRenderer = { controller, modifier ->
         UnityGamePlatformSurface(

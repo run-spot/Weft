@@ -12,7 +12,7 @@ The bridge-library workspace is a multi-project Gradle build inside the Weft rep
 | `:weft-map:navermap` | `weft-navermap` | Naver Maps provider binding, Android/iOS adapters (SDK 3.24.1), and Desktop/Web placeholder surfaces | M1/M2: Android, iOS, Desktop JVM, and Web (`wasmJs`) implemented; local Android/iOS consumer gates pass, remote Maven consumer pending |
 | `:weft-sensor` | none | Namespace parent for sensor leaves | No tasks or publication |
 | `:weft-game` | none | Namespace parent for game-engine leaves | No tasks or publication |
-| `:weft-game:unity` | `weft-game-unity` | Unity engine binding: reflective `UnityPlayer` adapter on Android, app-supplied `UnityFrameworkBridge` on iOS, and `Unsupported` Desktop/Web surfaces | M1: implementation and local Android/JVM/iOS compilation; exported-player consumer validation pending |
+| `:weft-game:unity` | `weft-game-unity` | Unity engine binding: reflective `UnityPlayer` adapter on Android, app-supplied `UnityFrameworkBridge` on iOS, WebGL build on a DOM canvas on Web, and the same build in the OS web view on Desktop | M1: implementation and local Android/JVM/iOS/Web compilation; exported-player and WebGL consumer validation pending |
 | `:weft-sensor:gps` | `weft-gps` | Provider-neutral GPS stream, native Android/iOS location adapters, Web `navigator.geolocation`, and Desktop `LOCATION_UNAVAILABLE` runtime | M1/M2: Android, iOS, Desktop JVM, and Web (`wasmJs`) implemented; permissions and device/browser validation pending |
 | `:weft-designsystem` | none | Namespace parent for design-system leaves | No tasks or publication |
 | `:weft-designsystem:montage` | `weft-designsystem-montage` | Montage KMP implementation of `WeftDesignSystem` (default) | M1: implementation added; Compose foundation fills the primitives Montage 0.0.13 does not publish |
@@ -201,11 +201,16 @@ The official Kotlin compatibility guide lists Kotlin 2.4.21 with Gradle 7.6.3–
 
 - **`:weft-login`:** Desktop (`jvmMain`) provides `JvmLoginStorage`, which persists entries as JSON in an owner-only file under `${user.home}/.weft/login` (`rwx------` directory, `rw-------` file on POSIX filesystems) using atomic replacement. Web (`wasmJsMain`) provides `WasmLoginStorage`, which stores plain strings in `window.localStorage` partitioned by a SHA-256 hash of the namespace. Neither Desktop nor Web manages separate key material: full-disk encryption (FileVault/BitLocker) is the at-rest boundary on Desktop, and cross-site scripting (XSS) is the effective boundary on Web. HTTP transport uses OkHttp (`ktor-client-okhttp`) on Desktop and Ktor's `Js` engine (`ktor-client-js`) on Web; SHA-256 runs from one pure-Kotlin implementation in `commonMain`, and Android Restore Credentials remain Android-only.
 - **`:weft-push`:** Desktop (`jvmMain`) and Web (`wasmJsMain`) keep `FirebasePush` and the `PushPlugin` contract installed so shared composition roots compile and `PushMessageProcessor` runs unchanged. Both report `PushPermissionStatus.UNAVAILABLE`, treat `register()`, `unregister()`, and local notification presentation calls as no-ops (`unregister()` also clears `PushEventHub`), and leave platform-specific desktop or web push integrations outside this module.
-- **`:weft-game:unity`:** Desktop (`jvmMain`) and Web (`wasmJsMain`) report
-  `WeftGameState.Unsupported` with a reason and render a placeholder surface, because no Unity player
-  exists for those targets in a mobile export. Android reaches the `UnityPlayer` class from the app's
-  exported `unityLibrary` AAR through reflection; iOS hosts the `UIView` an app-supplied
-  `UnityFrameworkBridge` returns. The artifact links no engine binary. See [Game engines](games.md).
+- **`:weft-game:unity`:** Desktop (`jvmMain`) and Web (`wasmJsMain`) host the game's Unity WebGL
+  export. Web mounts the build on a DOM `<canvas>` placed over the game surface and polls the runtime
+  queue; Desktop loads a generated page - or the app's `web.hostingUrl` - into the operating system's
+  web view from `:weft-webview` and adopts the instance the page started. Both feed
+  `ready`/`loading`/`error`/`message` records into the same controller state machine the native
+  bridges use. A surface whose `UnityGameConfig.web` names no build reports
+  `WeftGameState.Unsupported` with the missing property and renders the placeholder. Android reaches
+  the `UnityPlayer` class from the app's exported `unityLibrary` AAR through reflection; iOS hosts the
+  `UIView` an app-supplied `UnityFrameworkBridge` returns. The artifact links no engine binary and
+  ships no WebGL build. See [Game engines](games.md).
 - **`:weft-live`:** Desktop (`jvmMain`) provides `DesktopLiveActivityPlatform` and Web (`wasmJsMain`) provides `WebLiveActivityPlatform` for apps to inject into `WeftLive`. Both report `LiveActivityAvailability.Unsupported`, and `start`, `update`, and `end` throw `LiveActivityException(LiveActivityFailureReason.Unsupported, ...)` instead of silently dropping progress updates.
 - **`:weft-map:kakaomap`:** Desktop (`jvmMain`) and Web (`wasmJsMain`) render an unsupported Compose placeholder surface and report `KakaoMapException` once through `onError`. Neither loads a vendor SDK, invokes map readiness callbacks, or renders overlay children; native Kakao Maps rendering remains Android and iOS only.
 - **`:weft-map:navermap`:** Desktop (`jvmMain`) and Web (`wasmJsMain`) render an unsupported Compose placeholder surface and report `NaverMapException` once through `onError`. Neither loads a vendor SDK or renders overlay children; native NAVER Maps rendering remains Android and iOS only.

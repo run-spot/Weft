@@ -50,7 +50,9 @@ internal actual fun UnityGamePlatformSurface(
     }
 }
 
-internal actual fun unityGamePlatformInitialState(): WeftGameState = WeftGameState.Initializing
+internal actual fun unityGamePlatformInitialState(
+    @Suppress("UNUSED_PARAMETER") config: UnityGameConfig,
+): WeftGameState = WeftGameState.Initializing
 
 @Composable
 private fun MissingUnityFrameworkSurface(
