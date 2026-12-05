@@ -270,7 +270,9 @@ private class MiuixWeftDesignSystem(
         MiuixText(
             text = text,
             modifier = modifier,
-            color = color,
+            // MIUIX resolves an unspecified colour outside its own components to the platform default;
+            // restate the scheme token so text stays readable in the dark theme.
+            color = if (color == Color.Unspecified) MiuixTheme.colorScheme.onBackground else color,
             maxLines = maxLines,
             overflow = overflow,
             textAlign = textAlign,

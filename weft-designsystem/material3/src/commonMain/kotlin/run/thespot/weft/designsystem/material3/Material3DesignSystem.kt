@@ -253,7 +253,9 @@ private class Material3WeftDesignSystem(
         Text(
             text = text,
             modifier = modifier,
-            color = color,
+            // Material 3 resolves an unspecified colour to LocalContentColor, which is black outside a
+            // Surface; restate the scheme token so text stays readable in the dark theme.
+            color = if (color == Color.Unspecified) MaterialTheme.colorScheme.onBackground else color,
             maxLines = maxLines,
             overflow = overflow,
             textAlign = textAlign,

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -320,12 +320,13 @@ private class MontageWeftDesignSystem(
         textAlign: TextAlign?,
     ) {
         val style = roleStyle(role, DesignSystemTheme.typography)
+        // Montage's type styles carry no colour and BasicText falls back to Color.Black, so an unset
+        // colour stayed black in the dark theme. Restate the token instead of passing it through.
+        val resolvedColor = if (color == Color.Unspecified) DesignSystemTheme.colors.labelNormal else color
         BasicText(
             text = text,
             modifier = modifier,
-            style = style
-                .copy(textAlign = textAlign ?: TextAlign.Unspecified)
-                .let { if (color == Color.Unspecified) it else it.copy(color = color) },
+            style = style.copy(textAlign = textAlign ?: TextAlign.Unspecified, color = resolvedColor),
             maxLines = maxLines,
             overflow = overflow,
         )
@@ -354,12 +355,22 @@ private class MontageWeftDesignSystem(
                 onClick = onClick,
             )
 
-            WeftButtonVariant.Text -> WantedTextButton(
-                text = text,
-                modifier = modifier,
-                enabled = enabled,
-                onClick = onClick,
-            )
+            // Montage's text button paints its label in one box and sizes its touch target from a
+            // separate padding-only box, so inside a Row it fills the slot its siblings share and
+            // only a few dp in the middle are tappable. Measure it with unbounded constraints so the
+            // label decides the size, and own the click across that size.
+            WeftButtonVariant.Text -> Box(
+                modifier = modifier
+                    .wrapContentSize(Alignment.Center, unbounded = true)
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                WantedTextButton(
+                    text = text,
+                    enabled = enabled,
+                    onClick = onClick,
+                )
+            }
         }
     }
 
@@ -429,7 +440,9 @@ private class MontageWeftDesignSystem(
             modifier = modifier
                 .fillMaxWidth()
                 .background(colors.backgroundElevatedNormal)
-                .heightIn(min = 56.dp)
+                // A fixed height instead of heightIn(min = …): the slots are measured against a
+                // bounded bar, so a child that wants to fill its slot cannot grow the bar.
+                .height(56.dp)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
