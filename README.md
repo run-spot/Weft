@@ -70,8 +70,9 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
 | [`skills/weft-game/SKILL.md`](skills/weft-game/SKILL.md) | Embedding a game engine: `UnityGame` via Unity as a Library on Android and `UnityFramework` on iOS, ProGuard/ABI rules, bridge protocol, Compose HUD |
 | [`skills/weft-icon/SKILL.md`](skills/weft-icon/SKILL.md) | Giving an app its identity: Android adaptive layers, iOS `AppIcon.appiconset`, and Desktop/Web icons from the zero-AI `iconkit-cli`, placed in the app shells |
+| [`skills/weft-r8/SKILL.md`](skills/weft-r8/SKILL.md) | Shipping a release build: R8 obfuscation, DEX and resource shrinking, app keeps versus library consumer keeps, `keep.xml`, `mapping.txt`, and the device pass that proves it |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The eight focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The nine focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
 ### Ready-to-use prompts
 
@@ -134,6 +135,16 @@ npx --yes github:run-spot/iconkit-cli from the app's own mark, place them in
 androidApp/src/main/res and iosApp/iosApp/Assets.xcassets/AppIcon.appiconset, reference
 @mipmap/ic_launcher and @mipmap/ic_launcher_round in the manifest, and show me preview.png before
 committing.
+```
+
+**Ship a minified release build:**
+
+```text
+Use skills/weft-r8. Turn on isMinifyEnabled and isShrinkResources for the androidApp release build
+with getDefaultProguardFile("proguard-android-optimize.txt") and proguard-rules.pro, add only the
+keeps this app's installed capabilities need, build assembleRelease, report the DEX size and method
+count against debug and an empty missing_rules.txt, then exercise the app on a release-mode device
+and tell me which capabilities you verified.
 ```
 
 **Review this project against the harness:**

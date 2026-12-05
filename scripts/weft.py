@@ -34,6 +34,7 @@ REQUIRED_SKILLS = [
     "weft-review",
     "weft-game",
     "weft-icon",
+    "weft-r8",
 ]
 PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,62}$")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)]+)\)")
@@ -248,6 +249,25 @@ REQUIRED_SKILL_RULES = {
         "@mipmap/ic_launcher",
         "dependency-policy.json",
         "zero-AI",
+    ),
+    "weft-r8": (
+        "dependency-policy.md",
+        "isMinifyEnabled",
+        "isShrinkResources",
+        "proguard-rules.pro",
+        "proguard-android-optimize.txt",
+        "consumerKeepRules",
+        "consumerProguardFiles",
+        "BevyNativeCallback",
+        "com.unity3d.player",
+        "JavascriptInterface",
+        "kotlinx.serialization",
+        "keep.xml",
+        "tools:keep",
+        "mapping.txt",
+        "missing_rules.txt",
+        "R8 full mode",
+        "retrace",
     ),
     "weft-apple-bridge": (
         "dependency-policy.md",
