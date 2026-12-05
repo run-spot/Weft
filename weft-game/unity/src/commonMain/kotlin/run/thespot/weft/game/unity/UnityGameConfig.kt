@@ -15,6 +15,21 @@ public class UnityGameConfig {
      * `UIApplicationDidEnterBackgroundNotification`/`WillEnterForegroundNotification`. Turn it off
      * when the app drives [run.thespot.weft.core.game.WeftGameController.pause] itself, for example
      * to keep music playing over a modal screen.
+     *
+     * The Web and Desktop surfaces leave pausing to the controller because a browser tab pauses
+     * itself; a build that implements its own pause opts in through
+     * [UnityWebConfig.pauseGameObject].
      */
     public var autoPauseOnBackground: Boolean = true
+
+    /**
+     * WebGL build the Web and Desktop surfaces host.
+     *
+     * A Unity WebGL export is the only way to run a Unity game where no native player exists, so
+     * this block is how one shared composition root reaches the browser and the Desktop window.
+     * Leaving it empty keeps the previous behavior: those targets report
+     * [run.thespot.weft.core.game.WeftGameState.Unsupported] and draw the placeholder. Android and
+     * iOS ignore it because they link their own player.
+     */
+    public val web: UnityWebConfig = UnityWebConfig()
 }

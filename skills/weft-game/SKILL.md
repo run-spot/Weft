@@ -89,12 +89,40 @@ bridge and the library owns everything around it.
 5. Keep the linker flags, preprocessor definitions, and Swift/Objective-C settings the Unity export
    writes into the Xcode project.
 
-## Web
+## Web and Desktop: Unity WebGL
 
-A Unity WebGL build is a DOM canvas that talks through `postMessage`. This Weft release reports
-`WeftGameState.Unsupported` on `wasmJs` and renders a placeholder. Do not claim Web support by
-loading a canvas outside the contract: a Web host, when added, forwards canvas messages through
-`WeftGameController.receiveMessage` and writes outbound messages back to the same channel.
+Where no native player exists, the app runs the game's Web export. Set the build on the plugin, and
+both targets host it:
+
+```kotlin
+install(UnityGame) {
+    web.loaderUrl = "https://cdn.example.com/game/Build/game.loader.js"
+    web.dataUrl = "https://cdn.example.com/game/Build/game.data"
+    web.frameworkUrl = "https://cdn.example.com/game/Build/game.framework.js"
+    web.codeUrl = "https://cdn.example.com/game/Build/game.wasm"
+}
+```
+
+- Export the game with **WebGL** and serve the build over `http`/`https`; a `file://` build cannot
+  `fetch` its data file. Keep the four files together and point the four URLs at them.
+- The Web surface mounts the build on a DOM `<canvas>` placed over the game surface. The Desktop
+  surface generates a page that boots the same build in the operating system's web view and loads it
+  with `UnityWebConfig.documentBaseUrl()` as its base, so the build's requests stay same-origin. Set
+  `web.webBaseUrl` when the loader and the data files live on different hosts.
+- A Desktop app that already serves a page sets `web.hostingUrl` instead. That page must load the
+  Weft runtime and call `window.__weftUnity.boot(canvasId, configJson)`, or assign the instance
+  `createUnityInstance` resolves to `window.unityInstance`; otherwise the surface reports the exact
+  fix after ten seconds.
+- Report from the build through `Assets/Plugins/WebGL/WeftUnity.jslib`; the four functions and the C#
+  declarations are in [Game engines](../../docs/architecture/games.md#the-jslib-bridge). Without
+  `WeftUnity_ReportReady` the surface stays in `Loading`, which is the honest state.
+- Unity WebGL has no portable pause. `controller.pause()`/`resume()` try `SetPause`, then the
+  module's pause hook, then the game object named in `web.pauseGameObject`; set one if the game must
+  actually stop.
+- An empty `web` block keeps `WeftGameState.Unsupported` and the placeholder, naming the property to
+  fill in. Android and iOS ignore the block.
+- The game surface is a platform view above Compose on Web and Desktop, so a Compose HUD stays behind
+  it there. A HUD that must sit above the game belongs in the Unity build on those targets.
 
 ## Bridge protocol
 
