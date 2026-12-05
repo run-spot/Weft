@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -41,6 +42,10 @@ private const val HomeUrl = "https://www.google.com"
 /**
  * The web-view tour: a page in the device's own engine, the history and loading commands around it,
  * JavaScript evaluation, and a live log of the callbacks the engine reports.
+ *
+ * The engine's surface is the page's fixed viewport, so the web page keeps its share of the height
+ * while the commands scroll beside it; scrolling the panel therefore never moves the web page and a
+ * pan inside the page never scrolls the commands.
  */
 @Composable
 internal fun WebViewDemoScreen(
@@ -91,6 +96,13 @@ internal fun WebViewDemoScreen(
         title = "Web view",
         subtitle = "WeftWebView hosts the engine the device already trusts: Android WebView and iOS WKWebView.",
         onBack = onBack,
+        viewport = {
+            WebViewSurface(
+                state = state,
+                navigator = navigator,
+                callbacks = callbacks,
+            )
+        },
     ) {
         DemoCard(title = "Page") {
             DemoValueRow("address", state.currentUrl ?: HomeUrl)
@@ -104,18 +116,6 @@ internal fun WebViewDemoScreen(
                 Spacer(Modifier.height(10.dp))
                 DemoPill("error ${error.errorCode}", DemoTone.Error)
             }
-        }
-
-        WeftSurface(
-            modifier = Modifier.fillMaxWidth().height(380.dp),
-            shape = LocalWeftTheme.current.shapes.large,
-        ) {
-            WeftWebView(
-                state = state,
-                navigator = navigator,
-                modifier = Modifier.fillMaxWidth().height(380.dp),
-                callbacks = callbacks,
-            )
         }
 
         DemoCard(title = "Navigation") {
@@ -225,6 +225,26 @@ internal fun WebViewDemoScreen(
                 }
             }
         }
+    }
+}
+
+/** The engine's surface, sized by the page's viewport share rather than a fixed height. */
+@Composable
+private fun WebViewSurface(
+    state: run.thespot.weft.webview.WeftWebViewState,
+    navigator: run.thespot.weft.webview.WeftWebViewNavigator,
+    callbacks: WeftWebViewCallbacks,
+) {
+    WeftSurface(
+        modifier = Modifier.fillMaxSize(),
+        shape = LocalWeftTheme.current.shapes.large,
+    ) {
+        WeftWebView(
+            state = state,
+            navigator = navigator,
+            modifier = Modifier.fillMaxSize(),
+            callbacks = callbacks,
+        )
     }
 }
 

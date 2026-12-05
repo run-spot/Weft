@@ -6,12 +6,12 @@ Read the build map in [../AGENTS.md](../AGENTS.md) first; this file is the landm
 ## Role
 
 This module proves `weft-webview` against a real page. It hosts `WeftWebView` on
-`https://www.google.com`, drives the navigator (load, reload, stop, back, forward), loads a
-generated HTML document, evaluates two JavaScript expressions and one `console.log`, and prints every
-callback the engine reports: page started, page finished, title, progress, HTTP errors, and console
-messages. The status card reads the observable `WeftWebViewState` (current URL, title, loading state,
-history flags, HTTP errors), so the page shows what the engine actually did rather than a screen's
-own guess.
+`https://www.google.com` in the page's fixed viewport, drives the navigator (load, reload, stop, back,
+forward), loads a generated HTML document, evaluates two JavaScript expressions and one
+`console.log`, and prints every callback the engine reports: page started, page finished, title,
+progress, HTTP errors, and console messages. The status card reads the observable
+`WeftWebViewState` (current URL, title, loading state, history flags, HTTP errors), so the page shows
+what the engine actually did rather than a screen's own guess.
 
 ## Entry points
 
@@ -27,8 +27,9 @@ the app shell owns the runtime.
 
 ## Rules
 
-- The view needs a bounded size. Keep it in a fixed-height `WeftSurface` inside `DemoPage`'s
-  scrolling column instead of letting it take unbounded height.
+- The view takes the page's viewport. Pass it through `DemoPage(viewport = ...)` as a
+  `fillMaxSize()` `WeftSurface`; a fixed height inside the scrolling column makes the engine swallow
+  the page's own scroll gesture and never adapts to a small or rotated screen.
 - Callback log entries are strings remembered in composition; do not touch Koin from a callback.
 - The page loads over the network: keep the INTERNET permission in the Android manifest and never
   log a URL with a token in it.

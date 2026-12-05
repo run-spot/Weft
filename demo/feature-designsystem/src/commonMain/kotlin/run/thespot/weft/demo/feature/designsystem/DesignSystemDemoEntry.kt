@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import org.koin.core.annotation.Single
 import run.thespot.weft.demo.core.DemoSession
 import run.thespot.weft.demo.core.WeftDemoEntry
-import run.thespot.weft.navigation.WeftNavController
 
 /**
  * Registers the design-system tour with the demo catalog.
@@ -15,7 +14,6 @@ import run.thespot.weft.navigation.WeftNavController
 @Single(binds = [WeftDemoEntry::class])
 public class DesignSystemDemoEntry(
     private val session: DemoSession,
-    private val controller: WeftNavController,
 ) : WeftDemoEntry {
     override val id: String = "design-system"
 
@@ -30,6 +28,6 @@ public class DesignSystemDemoEntry(
 
     @Composable
     override fun Content(onBack: () -> Unit) {
-        DesignSystemDemoScreen(session = session, controller = controller, onBack = onBack)
+        DesignSystemDemoScreen(session = session, onBack = onBack)
     }
 }

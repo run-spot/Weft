@@ -29,10 +29,13 @@ detail route, and the Weft runtime. `androidApp` and `iosApp` are the platform e
   class, one line in `composeApp`'s `modules(...)` list. No route and no catalog edit.
 - The app installs exactly one design system and exactly one game engine at a time and rebuilds the
   runtime on a switch. The
-  host is not wrapped in `key(weft)`, and a screen that triggers a switch re-states its route so a
-  recreated host cannot leave the user on an empty history.
+  host is not wrapped in `key(weft)`, and no screen resets the back stack: a switch either keeps the
+  current screen (the theme did not change) or, when the new theme recreates the host, lands on the
+  catalog - both leave the catalog as a route the top bar's Back can reach.
 - Every UI composable carries an `@Preview` that renders through `DemoPreview` (a Montage runtime
-  with no Koin graph), and every screen sits in `DemoPage`'s scrollable frame.
+  with no Koin graph), and every screen sits in `DemoPage`'s frame: text-only screens scroll whole,
+  and a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
+  its height while the panel beside it scrolls.
 
 ## Verification
 

@@ -15,7 +15,7 @@ public class MapDemoEntry(
     override val title: String = "Map"
 
     override val subtitle: String =
-        "Install the Kakao map provider, jump between camera presets, and read the camera state."
+        "Install Kakao Maps or NAVER Maps, jump between camera presets, and read the camera state."
 
     override val badge: String = "MAP"
 

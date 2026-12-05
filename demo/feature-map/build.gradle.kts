@@ -30,7 +30,9 @@ kotlin {
             // The demo contract, Weft components, navigation routes, and Koin annotations all come
             // from :demo-core, so a feature module names only the capabilities it demonstrates.
             api(project(":demo-core"))
+            // The page can show either map leaf through the app's provider switch.
             implementation("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-navermap:0.1.0-SNAPSHOT")
         }
     }
 }

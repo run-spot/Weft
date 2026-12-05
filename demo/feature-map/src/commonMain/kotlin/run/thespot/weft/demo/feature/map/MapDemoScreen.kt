@@ -1,6 +1,7 @@
 package run.thespot.weft.demo.feature.map
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftCard
 import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
@@ -33,8 +35,10 @@ import run.thespot.weft.core.map.MapMarker
 import run.thespot.weft.core.map.MapPlugin
 import run.thespot.weft.core.map.Marker
 import run.thespot.weft.core.map.WeftMap
+import run.thespot.weft.core.map.WeftMapState
 import run.thespot.weft.core.map.rememberWeftMapState
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoMapProvider
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
@@ -51,12 +55,19 @@ private val presets = listOf(
     CameraPreset("Seoul Station", LatLng(37.5547, 126.9707), 16f),
 )
 
+private val initialCamera = CameraPosition(target = LatLng(37.5665, 126.9780), zoom = 15f)
+
 /**
  * The map tour.
  *
- * The Kakao provider needs a native app key, so the page first asks for one and hands it to
- * [DemoSession]: the app installs `KakaoMap` into its Weft runtime and the same screen then renders
- * the map. Camera commands and the live camera readout exercise `WeftMapState`.
+ * A Weft runtime holds one map provider, so the page first lets the visitor choose Kakao Maps or
+ * NAVER Maps and type that provider's key; the choice and key go to [DemoSession], the app installs
+ * the provider into its Weft runtime, and the same screen then renders `WeftMap` above this panel.
+ * Camera commands and the live camera readout exercise `WeftMapState`.
+ *
+ * The map surface is the page's fixed viewport: it keeps its share of the height while the panel
+ * beside it scrolls, so a drag on the map never scrolls the controls away and the controls never
+ * scroll the map out of view.
  */
 @Composable
 internal fun MapDemoScreen(
@@ -65,87 +76,67 @@ internal fun MapDemoScreen(
 ) {
     val mapPlugin = LocalWeft.current.getOrNull<MapPlugin>()
     var confirmRemove by remember { mutableStateOf(false) }
+    val mapState = rememberWeftMapState(initialCamera)
 
     DemoPage(
         title = "Map",
-        subtitle = "Kakao Maps through the provider-neutral MapPlugin contract.",
+        subtitle = "One MapPlugin contract, two providers: Kakao Maps and NAVER Maps.",
         onBack = onBack,
-    ) {
-        if (mapPlugin == null) {
-            DemoCard(
-                title = "Install the Kakao map provider",
-                caption = "The key stays in memory only. Add the demo package id to the Kakao app configuration before using it on a device.",
-            ) {
-                WeftTextField(
-                    value = session.enteredNativeAppKey,
-                    onValueChange = session::updateEnteredNativeAppKey,
-                    placeholder = "Kakao native app key",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                WeftButton(
-                    text = "Install map provider",
-                    enabled = session.enteredNativeAppKey.isNotBlank(),
-                    onClick = {
-                        session.installMapProvider()
-                        session.snackbar.show("Kakao map provider installed")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                DemoValueRow("weft-kakaomap", "not installed")
-            }
+        viewport = if (mapPlugin == null) {
+            null
         } else {
-            DemoCard(title = "Provider") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DemoPill("Kakao installed", DemoTone.Success)
-                    Spacer(Modifier.width(10.dp))
-                    WeftText(
-                        "${session.activeNativeAppKey.length} characters in memory",
-                        role = WeftTextRole.Caption,
-                    )
-                }
+            {
+                MapViewport(state = mapState, onError = session::reportMapError)
             }
-
-            session.mapError?.let { message ->
-                DemoCard(title = "Provider error") {
-                    WeftText(message, role = WeftTextRole.Body, color = LocalWeftTheme.current.colors.error)
-                }
-            }
-
-            val mapState = rememberWeftMapState(
-                CameraPosition(target = LatLng(37.5665, 126.9780), zoom = 15f),
-            )
-            val camera = mapState.cameraPosition
-
-            WeftSurface(
-                modifier = Modifier.fillMaxWidth().height(360.dp),
-                shape = LocalWeftTheme.current.shapes.large,
-            ) {
-                WeftMap(
-                    state = mapState,
-                    modifier = Modifier.fillMaxSize(),
-                    onError = session::reportMapError,
-                    content = {
-                        Marker(
-                            MapMarker(
-                                id = "demo-camera-target",
-                                position = camera.target,
-                                title = "Camera target",
-                                snippet = "${camera.target.latitude.fixed(4)}, ${camera.target.longitude.fixed(4)}",
-                            ),
-                        )
-                        Circle(
-                            id = "demo-radius",
-                            center = LatLng(37.5665, 126.9780),
-                            radiusMeters = 250.0,
-                            fillColor = Color(0x223B9B72),
-                            strokeColor = Color(0xCC167A52),
-                        )
-                    },
+        },
+    ) {
+        DemoCard(
+            title = "Map provider",
+            caption = "Keys stay in memory only. Register the demo package id with the provider console before using it on a device.",
+        ) {
+            DemoMapProvider.entries.forEach { provider ->
+                MapProviderRow(
+                    provider = provider,
+                    selected = session.mapProviderChoice == provider,
+                    installed = session.mapProvider == provider,
+                    onSelect = { session.selectMapProvider(provider) },
                 )
+                Spacer(Modifier.height(8.dp))
             }
+            Spacer(Modifier.height(2.dp))
+            WeftTextField(
+                value = session.enteredMapKey,
+                onValueChange = session::updateEnteredMapKey,
+                placeholder = session.mapProviderChoice.keyPlaceholder,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            WeftButton(
+                text = "Install ${session.mapProviderChoice.label}",
+                enabled = session.enteredMapKey.isNotBlank(),
+                onClick = {
+                    val label = session.mapProviderChoice.label
+                    session.installMapProvider()
+                    session.snackbar.show("$label installed")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            val installed = session.mapProvider
+            DemoValueRow(
+                label = "installed",
+                value = installed?.let { "${it.label} · ${session.activeMapKey.length} characters in memory" }
+                    ?: "no provider installed",
+            )
+        }
 
+        session.mapError?.let { message ->
+            DemoCard(title = "Provider error") {
+                WeftText(message, role = WeftTextRole.Body, color = LocalWeftTheme.current.colors.error)
+            }
+        }
+
+        if (mapPlugin != null) {
             DemoCard(title = "Camera presets") {
                 presets.forEach { preset ->
                     WeftButton(
@@ -177,19 +168,7 @@ internal fun MapDemoScreen(
             }
 
             DemoCard(title = "Live camera state") {
-                DemoValueRow("latitude", camera.target.latitude.fixed(5))
-                Spacer(Modifier.height(6.dp))
-                DemoValueRow("longitude", camera.target.longitude.fixed(5))
-                Spacer(Modifier.height(6.dp))
-                DemoValueRow("zoom", camera.zoom.toDouble().fixed(2))
-                Spacer(Modifier.height(6.dp))
-                DemoValueRow("bearing", camera.bearing.toDouble().fixed(1))
-                Spacer(Modifier.height(6.dp))
-                DemoValueRow("tilt", camera.tilt.toDouble().fixed(1))
-                Spacer(Modifier.height(6.dp))
-                DemoValueRow("moving", mapState.isCameraMoving.toString())
-                Spacer(Modifier.height(6.dp))
-                DemoValueRow("last source", mapState.cameraChangeSource.name)
+                CameraReadout(state = mapState)
             }
 
             WeftButton(
@@ -205,7 +184,7 @@ internal fun MapDemoScreen(
         visible = confirmRemove,
         onDismissRequest = { confirmRemove = false },
         title = "Remove the map provider?",
-        text = "The Kakao native app key is cleared from memory.",
+        text = "The provider key is cleared from memory.",
         confirmButton = {
             WeftButton(
                 text = "Remove",
@@ -224,6 +203,105 @@ internal fun MapDemoScreen(
             )
         },
     )
+}
+
+/** The installed provider's surface with its declarative marker content. */
+@Composable
+private fun MapViewport(
+    state: WeftMapState,
+    onError: (Throwable) -> Unit,
+) {
+    WeftSurface(
+        modifier = Modifier.fillMaxSize(),
+        shape = LocalWeftTheme.current.shapes.large,
+    ) {
+        WeftMap(
+            state = state,
+            modifier = Modifier.fillMaxSize(),
+            onError = onError,
+            content = {
+                Marker(
+                    MapMarker(
+                        id = "demo-city-hall",
+                        position = initialCamera.target,
+                        title = "Seoul City Hall",
+                        snippet = "37.5665, 126.9780",
+                    ),
+                )
+                Circle(
+                    id = "demo-radius",
+                    center = initialCamera.target,
+                    radiusMeters = 250.0,
+                    fillColor = Color(0x223B9B72),
+                    strokeColor = Color(0xCC167A52),
+                )
+            },
+        )
+    }
+}
+
+/**
+ * One provider choice row.
+ *
+ * The row is a card the visitor taps to choose which provider the key field and the install button
+ * configure; the pill reports whether that provider is the installed one.
+ */
+@Composable
+private fun MapProviderRow(
+    provider: DemoMapProvider,
+    selected: Boolean,
+    installed: Boolean,
+    onSelect: () -> Unit,
+) {
+    WeftCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onSelect,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                WeftText(provider.label, role = WeftTextRole.Label)
+                Spacer(Modifier.height(3.dp))
+                WeftText(provider.note, role = WeftTextRole.Caption)
+            }
+            Spacer(Modifier.width(10.dp))
+            DemoPill(
+                label = when {
+                    installed -> "Installed"
+                    selected -> "Selected"
+                    else -> "Configure"
+                },
+                tone = when {
+                    installed -> DemoTone.Success
+                    selected -> DemoTone.Notice
+                    else -> DemoTone.Neutral
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The live camera readout.
+ *
+ * It reads [WeftMapState.cameraPosition] here rather than in the page, so a drag on the map
+ * recomposes this card only instead of every card on the page.
+ */
+@Composable
+private fun CameraReadout(state: WeftMapState) {
+    val camera = state.cameraPosition
+    DemoValueRow("latitude", camera.target.latitude.fixed(5))
+    Spacer(Modifier.height(6.dp))
+    DemoValueRow("longitude", camera.target.longitude.fixed(5))
+    Spacer(Modifier.height(6.dp))
+    DemoValueRow("zoom", camera.zoom.toDouble().fixed(2))
+    Spacer(Modifier.height(6.dp))
+    DemoValueRow("bearing", camera.bearing.toDouble().fixed(1))
+    Spacer(Modifier.height(6.dp))
+    DemoValueRow("tilt", camera.tilt.toDouble().fixed(1))
+    Spacer(Modifier.height(6.dp))
+    DemoValueRow("moving", state.isCameraMoving.toString())
+    Spacer(Modifier.height(6.dp))
+    DemoValueRow("last source", state.cameraChangeSource.name)
 }
 
 /** Rounds [this] to [digits] decimals without the JVM-only `String.format`. */

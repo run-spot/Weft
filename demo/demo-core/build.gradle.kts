@@ -48,6 +48,10 @@ kotlin {
             // switcher's installers name both engines here.
             api("run.thespot.weft:weft-game-unity:0.1.0-SNAPSHOT")
             api("run.thespot.weft:weft-game-bevy:0.1.0-SNAPSHOT")
+            // The demo offers a runtime map-provider switch between the two published leaves, so the
+            // switcher's installers name both providers here. The app installs one at a time.
+            api("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
+            api("run.thespot.weft:weft-navermap:0.1.0-SNAPSHOT")
 
             api(libs.koin.core)
             api(libs.koin.annotations)

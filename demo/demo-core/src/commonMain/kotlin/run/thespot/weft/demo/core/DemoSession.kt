@@ -1,6 +1,7 @@
 package run.thespot.weft.demo.core
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.koin.core.annotation.Single
@@ -10,8 +11,8 @@ import run.thespot.weft.core.designsystem.WeftSnackbarState
  * App-level state shared by the catalog and every capability demo.
  *
  * The state lives above the navigation host so a demo screen can change something the app frame
- * owns - the installed design system, the Kakao map provider, or the snackbar the scaffold hosts -
- * without reaching into another feature module.
+ * owns - the installed design system, game engine or map provider, or the snackbar the scaffold
+ * hosts - without reaching into another feature module.
  */
 @Single
 public class DemoSession {
@@ -26,17 +27,29 @@ public class DemoSession {
     public var gameEngine: DemoGameEngine by mutableStateOf(DemoGameEngine.Unity)
         private set
 
-    /** Key the user is typing into the map page. */
-    public var enteredNativeAppKey: String by mutableStateOf("")
+    /** Map provider the map page is configuring, whether or not it is installed. */
+    public var mapProviderChoice: DemoMapProvider by mutableStateOf(DemoMapProvider.Kakao)
         private set
 
-    /** Key the app runtime installed the Kakao map provider with, or blank when none is installed. */
-    public var activeNativeAppKey: String by mutableStateOf("")
+    /** Map provider installed into the app runtime, or `null` when the app has none. */
+    public var mapProvider: DemoMapProvider? by mutableStateOf(null)
+        private set
+
+    /** Key the runtime installed [mapProvider] with, or blank when none is installed. */
+    public var activeMapKey: String by mutableStateOf("")
         private set
 
     /** Last map error reported by the provider. */
     public var mapError: String? by mutableStateOf(null)
         private set
+
+    // Each provider is configured with a different console key, so the typed value is kept per
+    // provider: switching the choice back and forth does not overwrite the other key.
+    private val typedMapKeys = mutableStateMapOf<String, String>()
+
+    /** Key the user is typing for [mapProviderChoice]. */
+    public val enteredMapKey: String
+        get() = typedMapKeys[mapProviderChoice.id].orEmpty()
 
     /** Selects [value] as the installed design system; the app rebuilds its Weft runtime. */
     public fun selectDesignSystem(value: DemoDesignSystem) {
@@ -48,24 +61,31 @@ public class DemoSession {
         gameEngine = value
     }
 
-    /** Records the key the user typed. */
-    public fun updateEnteredNativeAppKey(value: String) {
-        enteredNativeAppKey = value
+    /** Selects the provider the map page is configuring. Installing it is a separate step. */
+    public fun selectMapProvider(value: DemoMapProvider) {
+        mapProviderChoice = value
     }
 
-    /** Installs the typed key as the Kakao map provider; the app rebuilds its Weft runtime. */
+    /** Records the key the user typed for [mapProviderChoice]. */
+    public fun updateEnteredMapKey(value: String) {
+        typedMapKeys[mapProviderChoice.id] = value
+    }
+
+    /** Installs the typed key as [mapProviderChoice]; the app rebuilds its Weft runtime. */
     public fun installMapProvider() {
-        val key = enteredNativeAppKey.trim()
+        val key = enteredMapKey.trim()
         if (key.isEmpty()) return
         mapError = null
-        activeNativeAppKey = key
+        activeMapKey = key
+        mapProvider = mapProviderChoice
     }
 
-    /** Removes the installed Kakao map provider and forgets the key. */
+    /** Removes the installed map provider and forgets the key it used. */
     public fun removeMapProvider() {
         mapError = null
-        activeNativeAppKey = ""
-        enteredNativeAppKey = ""
+        mapProvider?.let { typedMapKeys.remove(it.id) }
+        mapProvider = null
+        activeMapKey = ""
     }
 
     /** Records a provider error so the map page can show it. */

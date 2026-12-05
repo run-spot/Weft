@@ -38,6 +38,7 @@ includeBuild("..") {
         substitute(module("run.thespot.weft:weft-designsystem-material3")).using(project(":weft-designsystem:material3"))
         substitute(module("run.thespot.weft:weft-designsystem-miuix")).using(project(":weft-designsystem:miuix"))
         substitute(module("run.thespot.weft:weft-kakaomap")).using(project(":weft-map:kakaomap"))
+        substitute(module("run.thespot.weft:weft-navermap")).using(project(":weft-map:navermap"))
         substitute(module("run.thespot.weft:weft-login")).using(project(":weft-login"))
         substitute(module("run.thespot.weft:weft-push")).using(project(":weft-push"))
         substitute(module("run.thespot.weft:weft-navigation")).using(project(":weft-navigation"))

@@ -9,14 +9,14 @@ changing their Maven coordinates.
 
 | Module | What it owns |
 | --- | --- |
-| `:demo-core` | `WeftDemoEntry` (the demo contract), `DemoSession` (app-level state: installed design system, Kakao key, snackbar), the shared routes (`DemoCatalogRoute`, `DemoDetailRoute`), the shared screen frame (`DemoPage`, `DemoCard`, `DemoPill`), and the preview wrapper. |
+| `:demo-core` | `WeftDemoEntry` (the demo contract), `DemoSession` (app-level state: installed design system, engine and map provider with its key, snackbar), the shared routes (`DemoCatalogRoute`, `DemoDetailRoute`), the shared screen frame (`DemoPage` with its optional fixed viewport, `DemoCard`, `DemoPill`), and the preview wrapper. |
 | `:feature-designsystem` | Runtime design-system switch between Montage, Material 3 and MIUIX, plus a component showcase (text roles, buttons, input, switch, card, bottom sheet, dialog, snackbar, divider). |
-| `:feature-webview` | `WeftWebView` on `https://www.google.com`: history, reload, stop, a local HTML document, JavaScript evaluation, and a live callback log. |
-| `:feature-map` | Kakao map provider installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout. |
+| `:feature-webview` | `WeftWebView` on `https://www.google.com` in the page's fixed viewport: history, reload, stop, a local HTML document, JavaScript evaluation, and a live callback log in the scrolling panel. |
+| `:feature-map` | Kakao Maps or NAVER Maps installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout; the map keeps the viewport while the controls scroll. |
 | `:feature-navigation` | Navigation 3 through `weft-navigation`: back-stack depth, push, pop and reset. |
-| `:feature-sensors` | `weft-gps` location stream and `weft-bluetooth` BLE scan, including the typed permission failures. |
+| `:feature-sensors` | `weft-gps` location stream and `weft-bluetooth` BLE scan, the runtime permission requests the two need, and the typed permission failures. |
 | `:feature-platform` | Login, push, live activity and game engine contract status, plus the game controller and message bridge. |
-| `:feature-game-bevy` | The Bevy engine on Android: the engine switch between Unity and Bevy, the native 3D scene, and the SPEED/COLOR/PING HUD with live FPS. |
+| `:feature-game-bevy` | The Bevy engine on Android: the engine switch between Unity and Bevy, the native 3D scene with its fps/state badge, and the SPEED/COLOR/PING controls in the panel beside it. |
 | `:composeApp` | The shell: Koin module list, Weft runtime, scaffold, navigation host, catalog list. |
 | `:androidApp`, `:iosApp` | The two platform entry points. |
 
@@ -66,27 +66,33 @@ features can bind the same contract without overwriting each other - the same sh
 ```kotlin
 Weft {
     install(designSystem.plugin)        // Montage (default), Material 3, or MIUIX
-    if (kakaoKey.isNotBlank()) install(KakaoMap) { nativeAppKey = kakaoKey }
+    if (mapProvider != null) mapProvider.installer(this, mapKey)   // Kakao Maps or NAVER Maps
     install(Gps)
     install(Bluetooth)
-    install(UnityGame)
+    install(gameEngine)                 // Unity (default) or Bevy
 }
 ```
 
-The runtime is rebuilt when the design system or the Kakao key changes, because a Weft runtime
-accepts exactly one design system and one map provider. The navigation host sits in the same
-composition across that rebuild, so its saved back stack is usually kept; because a recreated host
-would fall back to its start route, the design-system page re-states its own route right after the
-switch. Either way the user lands on a themed screen - the same page or the catalog - and every
-screen, not only the design-system page, is drawn by the newly installed system.
+The runtime is rebuilt when the design system, the game engine, the map provider, or the provider's
+key changes, because a Weft runtime accepts exactly one of each. The navigation host is not wrapped
+in `key(weft)`: a rebuild that keeps the theme in place - an engine or map-provider switch - keeps
+the saved back stack and the current screen. A design-system switch may recreate the host, which
+starts again at the catalog, so the design-system page re-seeds the stack as catalog -> page instead
+of replacing it; the top bar's Back and the system back gesture therefore always return to the
+catalog.
+
+Every screen that hosts a native surface - map, web view, Bevy scene - passes it to `DemoPage`'s
+`viewport` slot. The viewport keeps 42% of the page height and does not scroll; the control panel
+beside it keeps the other 58% and scrolls. That is what stops a drag on the map from scrolling the
+controls away, and stops the controls from scrolling the native surface out of view.
 
 Login, push and live activity are **not** installed: each needs a credential or a platform provider
 (a Supabase project, a Firebase configuration, a `LiveActivityPlatform`) that the demo does not
 ship. The platform page reports that honestly instead of pretending the capability works.
 
-The Kakao native app key is held in memory only. No key is committed or written to disk. Add the
-demo's Android package ID (`run.thespot.weft.demo.android`) to the Kakao app configuration before
-installing the map provider on a device.
+The map provider key is held in memory only. No key is committed or written to disk. Register the
+demo's Android package ID (`run.thespot.weft.demo.android`) with the Kakao app configuration or the
+NAVER Cloud Platform key before installing that provider on a device.
 
 ## Building
 

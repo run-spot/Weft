@@ -150,9 +150,10 @@ internal fun PlatformDemoScreen(
                     WeftButton(
                         text = "Pause",
                         onClick = {
-                            runCatching { controller.pause() }
-                                .onFailure { lastAction = it.message ?: "pause failed" }
-                            lastAction = "pause requested"
+                            lastAction = runCatching { controller.pause() }.fold(
+                                onSuccess = { "pause requested" },
+                                onFailure = { it.message ?: "pause failed" },
+                            )
                         },
                         modifier = Modifier.weight(1f),
                         variant = WeftButtonVariant.Secondary,
@@ -160,9 +161,10 @@ internal fun PlatformDemoScreen(
                     WeftButton(
                         text = "Resume",
                         onClick = {
-                            runCatching { controller.resume() }
-                                .onFailure { lastAction = it.message ?: "resume failed" }
-                            lastAction = "resume requested"
+                            lastAction = runCatching { controller.resume() }.fold(
+                                onSuccess = { "resume requested" },
+                                onFailure = { it.message ?: "resume failed" },
+                            )
                         },
                         modifier = Modifier.weight(1f),
                         variant = WeftButtonVariant.Secondary,
