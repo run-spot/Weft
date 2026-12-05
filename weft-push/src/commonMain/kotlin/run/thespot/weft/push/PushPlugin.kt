@@ -55,7 +55,13 @@ public enum class PushPermissionStatus {
     /** iOS grants temporary authorization to an App Clip. */
     EPHEMERAL,
 
-    /** The platform or device cannot report or support notification permission. */
+    /**
+     * The platform or device cannot report or support notification permission.
+     *
+     * Desktop reports this when no OS notification presenter is reachable (a headless session, or
+     * no `osascript`/PowerShell/`notify-send` on the host), and Web reports it when the browser
+     * exposes no `Notification`, `ServiceWorker`, or `PushManager` API.
+     */
     UNAVAILABLE,
 }
 
@@ -109,10 +115,23 @@ public interface PushPlugin {
     public suspend fun permissionStatus(): PushPermissionStatus
 }
 
-/** Configuration for the default Firebase Cloud Messaging adapter. */
+/**
+ * Configuration for the default push adapter.
+ *
+ * Android and iOS use Firebase Cloud Messaging. Desktop and Web keep the same contract with their
+ * own transports: [desktop] configures OS notifications and an optional remote stream, [web]
+ * configures browser notifications and a Web Push subscription. The platform blocks that do not
+ * apply to a build are ignored, so one shared composition root can configure all of them.
+ */
 public class FirebasePushConfig internal constructor() {
     /** Shared processing policy for messages delivered while the app process is running. */
     public var messageProcessor: PushMessageProcessor = DefaultPushMessageProcessor
+
+    /** Desktop (JVM) notification and remote-bridge options. */
+    public var desktop: DesktopPushConfig = DesktopPushConfig()
+
+    /** Web (`wasmJs`) notification and Web Push options. */
+    public var web: WebPushConfig = WebPushConfig()
 }
 
 /**
@@ -128,7 +147,7 @@ public object FirebasePush : WeftPlugin<FirebasePushConfig, PushPlugin> {
 
     public override fun prepare(block: FirebasePushConfig.() -> Unit): PushPlugin {
         val config = FirebasePushConfig().apply(block)
-        return createFirebasePushPlugin(config.messageProcessor)
+        return createFirebasePushPlugin(config)
     }
 
     public override fun install(plugin: PushPlugin, scope: Weft) {
@@ -137,7 +156,7 @@ public object FirebasePush : WeftPlugin<FirebasePushConfig, PushPlugin> {
     }
 }
 
-internal expect fun createFirebasePushPlugin(processor: PushMessageProcessor): PushPlugin
+internal expect fun createFirebasePushPlugin(config: FirebasePushConfig): PushPlugin
 
 internal expect fun installFirebasePush(plugin: PushPlugin, scope: Weft)
 

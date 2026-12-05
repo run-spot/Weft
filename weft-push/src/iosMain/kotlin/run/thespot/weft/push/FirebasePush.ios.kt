@@ -27,8 +27,8 @@ import kotlin.coroutines.resumeWithException
 
 private var registrationDelegate: FirebaseMessagingRegistrationDelegate? = null
 
-internal actual fun createFirebasePushPlugin(processor: PushMessageProcessor): PushPlugin =
-    IosFirebasePushRuntime(processor)
+internal actual fun createFirebasePushPlugin(config: FirebasePushConfig): PushPlugin =
+    IosFirebasePushRuntime(config.messageProcessor)
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun installFirebasePush(plugin: PushPlugin, scope: Weft): Unit {

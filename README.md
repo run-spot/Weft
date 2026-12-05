@@ -219,7 +219,7 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 | `:weft-map:navermap` | `weft-navermap` | Naver Maps surface with the same provider-neutral overlay contract | ✓ | ✓ | stub | stub |
 | `:weft-sensor:gps` | `weft-gps` | `GpsPlugin` location streams with distance filtering | ✓ | ✓ | — | ✓ |
 | `:weft-login` | `weft-login` | Supabase Auth (PKCE) and per-platform token storage | ✓ | ✓ | ✓ | ✓ |
-| `:weft-push` | `weft-push` | Firebase registration (FID), message processor, notification presentation | ✓ | ✓ | stub | stub |
+| `:weft-push` | `weft-push` | Firebase registration (FID) and notification presentation on mobile, OS presenters with an optional SSE/WebSocket stream on Desktop, and a service worker with Web Push on Web | ✓ | ✓ | ✓ | ✓ |
 | `:weft-bluetooth` | `weft-bluetooth` | BLE central scanning and GATT communication | ✓ | ✓ | — | ✓ |
 | `:weft-game:unity` | `weft-game-unity` | `WeftGameEngine` capability: reflective `UnityPlayer` on Android, app-supplied `UnityFramework` bridge on iOS, `WeftGameView` with a Compose HUD | ✓ | ✓ | stub | stub |
 | `:weft-webview` | `weft-webview` | System web view: Android `WebView`, iOS `WKWebView`, Desktop `WKWebView`/WebView2/WebKitGTK, browser frame; observable state, navigator, callbacks, keyed view pooling | ✓ | ✓ | ✓ | ✓ |
@@ -227,7 +227,7 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 | `:weft-gradle-plugin` | `weft-gradle-plugin` | `run.thespot.weft.verify` — the five `verifyWeft*` tasks | JVM build plugin | | | |
 | `:weft-bom` | `weft-bom` | Version constraints for the libraries above | metadata only | | | |
 
-`✓` means the capability has a working runtime; `stub` means the target compiles and keeps one shared composition root, but the capability reports itself unsupported; `—` means the target is not published for that module. Map providers fall back to an unsupported placeholder surface on Desktop and Web because neither has a Kakao or Naver maps SDK, and the Unity leaf does the same because a Unity export carries no Desktop JVM or browser player. GPS uses the W3C Geolocation API and Bluetooth uses Web Bluetooth (Chromium, secure context) on Web. Login stores tokens in Android Restore Credentials / iOS Keychain on mobile, owner-only files on Desktop, and `localStorage` on Web.
+`✓` means the capability has a working runtime; `stub` means the target compiles and keeps one shared composition root, but the capability reports itself unsupported; `—` means the target is not published for that module. Map providers fall back to an unsupported placeholder surface on Desktop and Web because neither has a Kakao or Naver maps SDK, and the Unity leaf does the same because a Unity export carries no Desktop JVM or browser player. GPS uses the W3C Geolocation API and Bluetooth uses Web Bluetooth (Chromium, secure context) on Web. Push uses FCM on Android and iOS, the operating system's own presenter plus an optional remote stream on Desktop, and a service worker with a Web Push subscription on Web. Login stores tokens in Android Restore Credentials / iOS Keychain on mobile, owner-only files on Desktop, and `localStorage` on Web.
 
 Kakao uses Android Maps SDK 2.15.2 and iOS SwiftPM package 2.12.19. Naver uses Android `com.naver.maps:map-sdk:3.24.1` and iOS `NMapsMap` 3.24.1. Both providers declare `type = MapPlugin::class`, so `weft.get<MapPlugin>()` returns whichever was installed and a second install fails with `DuplicateWeftPluginException`.
 
