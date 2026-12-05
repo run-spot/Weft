@@ -50,8 +50,8 @@ class DemoGraphTest {
         )
         assertEquals(
             entries.size,
-            entries.map { it.order }.size,
-            "Every demo entry needs a sort key.",
+            entries.map { it.order }.toSet().size,
+            "Two demos share a sort key, so their catalog order would be ambiguous.",
         )
     }
 

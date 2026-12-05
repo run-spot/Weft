@@ -6,6 +6,7 @@ import androidx.navigation3.runtime.NavKey
 import org.koin.core.annotation.Factory
 import run.thespot.weft.demo.core.DemoCatalogRoute
 import run.thespot.weft.demo.core.DemoDetailRoute
+import run.thespot.weft.demo.core.DemoSession
 import run.thespot.weft.demo.core.WeftDemoEntry
 import run.thespot.weft.navigation.WeftNavController
 import run.thespot.weft.navigation.WeftNavEntry
@@ -23,6 +24,7 @@ import run.thespot.weft.navigation.weftNavRoute
 @Factory(binds = [WeftNavEntry::class])
 public class DemoHostNavEntry(
     private val entries: List<WeftDemoEntry>,
+    private val session: DemoSession,
     private val controller: WeftNavController,
 ) : WeftNavEntry {
     override val routes: List<WeftNavRoute<out NavKey>> = listOf(
@@ -34,6 +36,7 @@ public class DemoHostNavEntry(
         scope.addEntryProvider(clazz = DemoCatalogRoute::class, metadata = emptyMap()) { _: DemoCatalogRoute ->
             DemoCatalogScreen(
                 entries = entries,
+                session = session,
                 onOpen = { entry -> controller.push(DemoDetailRoute(entry.id)) },
             )
         }

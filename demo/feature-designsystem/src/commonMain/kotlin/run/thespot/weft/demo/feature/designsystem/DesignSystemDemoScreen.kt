@@ -34,14 +34,12 @@ import run.thespot.weft.core.designsystem.WeftTextField
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoDesignSystem
-import run.thespot.weft.demo.core.DemoDetailRoute
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
-import run.thespot.weft.navigation.WeftNavController
 
 /**
  * The design-system tour.
@@ -53,7 +51,6 @@ import run.thespot.weft.navigation.WeftNavController
 @Composable
 internal fun DesignSystemDemoScreen(
     session: DemoSession,
-    controller: WeftNavController,
     onBack: () -> Unit,
 ) {
     val designSystem = LocalWeft.current.get<WeftDesignSystem>()
@@ -90,10 +87,12 @@ internal fun DesignSystemDemoScreen(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         session.selectDesignSystem(option)
-                        // Rebuilding the runtime may recreate the navigation host, so re-state the
-                        // current screen on the live stack: the switch then shows the same page - or
-                        // the catalog - in the new design system instead of an empty history.
-                        controller.replaceAll(DemoDetailRoute("design-system"))
+                        // The runtime rebuild is all this switch does. The host is not wrapped in
+                        // key(weft), so a rebuild that keeps the composition leaves the saved back
+                        // stack untouched; if the new theme recreates the host it starts at the
+                        // catalog, which keeps the top bar's Back meaningful either way. Resetting
+                        // the stack here would be the bug: replaceAll(this page) leaves no route
+                        // for Back to return to.
                         session.snackbar.show("${option.label} installed")
                     },
                 ) {
@@ -261,7 +260,6 @@ private fun DesignSystemDemoScreenPreview() {
     DemoPreview {
         DesignSystemDemoScreen(
             session = remember { DemoSession() },
-            controller = remember { WeftNavController() },
             onBack = {},
         )
     }

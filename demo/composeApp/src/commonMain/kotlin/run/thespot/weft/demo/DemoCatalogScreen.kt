@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
@@ -28,6 +29,8 @@ import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBar
 import run.thespot.weft.core.map.MapPlugin
 import run.thespot.weft.demo.core.DemoPill
+import run.thespot.weft.demo.core.DemoPreview
+import run.thespot.weft.demo.core.DemoSession
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
 import run.thespot.weft.demo.core.WeftDemoEntry
@@ -42,11 +45,13 @@ import run.thespot.weft.demo.core.WeftDemoEntry
 @Composable
 internal fun DemoCatalogScreen(
     entries: List<WeftDemoEntry>,
+    session: DemoSession,
     onOpen: (WeftDemoEntry) -> Unit,
 ) {
     val sorted = remember(entries) { entries.sortedBy { it.order } }
     val weft = LocalWeft.current
     val theme = LocalWeftTheme.current
+    val installedProvider = if (weft.getOrNull<MapPlugin>() != null) session.mapProvider?.label else null
 
     WeftScaffold(
         topBar = { WeftTopBar(title = "Weft Demo") },
@@ -70,9 +75,11 @@ internal fun DemoCatalogScreen(
                     Spacer(Modifier.height(14.dp))
                     DemoValueRow("design system", theme.designSystemId)
                     Spacer(Modifier.height(6.dp))
-                    DemoValueRow("demos discovered", sorted.size.toString())
+                    DemoValueRow("game engine", session.gameEngine.label)
                     Spacer(Modifier.height(6.dp))
-                    DemoValueRow("map provider", if (weft.getOrNull<MapPlugin>() != null) "Kakao installed" else "not installed")
+                    DemoValueRow("map provider", installedProvider?.let { "$it installed" } ?: "not installed")
+                    Spacer(Modifier.height(6.dp))
+                    DemoValueRow("demos discovered", sorted.size.toString())
                     Spacer(Modifier.height(6.dp))
                     DemoValueRow("health checks", weft.healthChecks().size.toString())
                 }
@@ -148,5 +155,37 @@ internal fun MissingDemoScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             WeftButton(text = "Back to catalog", onClick = onBack, modifier = Modifier.fillMaxWidth(), variant = WeftButtonVariant.Secondary)
         }
+    }
+}
+
+/** A stand-in entry so the catalog preview shows a real row without the Koin graph. */
+private class PreviewDemoEntry(
+    override val id: String,
+    override val title: String,
+    override val subtitle: String,
+    override val badge: String,
+    override val order: Int,
+) : WeftDemoEntry {
+    @Composable
+    override fun Content(onBack: () -> Unit): Unit = Unit
+}
+
+@Preview
+@Composable
+private fun DemoCatalogScreenPreview() {
+    DemoPreview {
+        DemoCatalogScreen(
+            entries = listOf(
+                PreviewDemoEntry(
+                    id = "preview",
+                    title = "Bevy game engine",
+                    subtitle = "Run a Rust Bevy app inside a Weft screen.",
+                    badge = "BEVY",
+                    order = 61,
+                ),
+            ),
+            session = remember { DemoSession() },
+            onOpen = {},
+        )
     }
 }

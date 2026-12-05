@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,9 +20,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,18 +32,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
-import run.thespot.weft.core.designsystem.WeftCard
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftCard
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
+import run.thespot.weft.core.game.WeftGameController
 import run.thespot.weft.core.game.WeftGameEngine
 import run.thespot.weft.core.game.WeftGameState
 import run.thespot.weft.core.game.WeftGameView
 import run.thespot.weft.core.game.rememberWeftGameController
 import run.thespot.weft.demo.core.DemoCard
-import run.thespot.weft.demo.core.DemoDetailRoute
 import run.thespot.weft.demo.core.DemoGameEngine
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
@@ -52,47 +54,71 @@ import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
 import run.thespot.weft.game.bevy.BevyFrameStats
 import run.thespot.weft.game.bevy.BevyRuntime
-import run.thespot.weft.navigation.WeftNavController
 
 private val SpeedOptions = listOf(0f, 0.5f, 1f, 3f, 6f)
 private val ColorOptions = listOf("#ff7a1a", "#40d0a0", "#4a8cff", "#ff4d7a", "#f2e14c")
+
+/** The controls the HUD sends to the scene, held outside the page so a slider does not repaint it. */
+private class BevySceneState {
+    var speed by mutableFloatStateOf(1f)
+    var color by mutableStateOf(ColorOptions.first())
+    var pings by mutableIntStateOf(0)
+    val messages = mutableStateListOf<String>()
+}
 
 /**
  * The Bevy capability tour.
  *
  * The demo installs exactly one game engine, so the page first lets the visitor pick which leaf the
  * app runtime holds - the same runtime rebuild the design-system page performs - and then runs the
- * real `WeftGameView` against it. With Bevy installed, the surface is the native Bevy scene and the
- * HUD over it sends the three messages the scene answers: `setSpeed`, `setColor` and `ping`.
+ * real `WeftGameView` against it. With Bevy installed, the native scene takes the page's fixed
+ * viewport, its fps and state badge sit in the corner of that viewport, and the SPEED, COLOR and
+ * PING controls live in the panel beside it.
+ *
+ * The switch never resets the navigation stack: the theme does not change, so the host survives the
+ * rebuild and the top bar's Back still returns to the catalog.
  */
 @Composable
 internal fun GameBevyDemoScreen(
     session: DemoSession,
-    controller: WeftNavController,
     onBack: () -> Unit,
 ) {
-    val weft = LocalWeft.current
-    val engine: WeftGameEngine? = weft.getOrNull<WeftGameEngine>()
-    val frameStats by BevyRuntime.frameStats.collectAsState()
-    val loadError by BevyRuntime.loadError.collectAsState()
-    val engineVersion by BevyRuntime.engineVersion.collectAsState()
+    val engine: WeftGameEngine? = LocalWeft.current.getOrNull<WeftGameEngine>()
+    val bevyInstalled = engine?.id == DemoGameEngine.Bevy.id
+    // A controller needs an installed engine, so it exists only while the Bevy leaf is the one the
+    // app holds; without it the page still explains the switch.
+    val controller = if (bevyInstalled) rememberWeftGameController() else null
+    val scene = remember { BevySceneState() }
+
+    LaunchedEffect(controller) {
+        val active = controller ?: return@LaunchedEffect
+        active.messages.collect { message ->
+            scene.messages.add(0, "${message.target}/${message.method}: ${message.payload}")
+            while (scene.messages.size > 4) scene.messages.removeAt(scene.messages.lastIndex)
+        }
+    }
 
     DemoPage(
         title = "Bevy game engine",
         subtitle = "A Bevy app on its own thread, presenting into an Android SurfaceView window.",
         onBack = onBack,
+        viewport = if (bevyInstalled && controller != null) {
+            {
+                BevyViewport(controller = controller)
+            }
+        } else {
+            null
+        },
     ) {
         DemoCard(title = "Installed engine") {
             DemoValueRow("engine", engine?.let { "${it.displayName} · ${it.id}" } ?: "none installed")
             Spacer(Modifier.height(6.dp))
-            DemoValueRow("bevy runtime", engineVersion ?: loadError ?: "not loaded")
-            Spacer(Modifier.height(6.dp))
-            DemoValueRow("fps", if (frameStats.hasReported) frameStats.describe() else "—")
+            BevyRuntimeRow()
         }
 
         DemoCard(
             title = "Engine switch",
-            caption = "One Weft runtime installs one game engine. Switching rebuilds the runtime, so the scene starts from the new engine and this page restates its route.",
+            caption = "One Weft runtime installs one game engine. Switching rebuilds the runtime with the new engine and keeps this page on the back stack.",
         ) {
             DemoGameEngine.entries.forEach { option ->
                 val active = session.gameEngine == option
@@ -100,7 +126,6 @@ internal fun GameBevyDemoScreen(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         session.selectGameEngine(option)
-                        controller.replaceAll(DemoDetailRoute("game-bevy"))
                         session.snackbar.show("${option.label} installed")
                     },
                 ) {
@@ -121,8 +146,8 @@ internal fun GameBevyDemoScreen(
             }
         }
 
-        if (engine?.id == "bevy") {
-            BevySceneCard()
+        if (bevyInstalled && controller != null) {
+            BevyControls(controller = controller, scene = scene)
         } else {
             DemoCard(
                 title = "Bevy is not installed",
@@ -138,120 +163,154 @@ internal fun GameBevyDemoScreen(
     }
 }
 
-/** The real surface plus the SPEED/COLOR/PING HUD the native scene answers. */
+/** The native scene; only the fps and state badge sits above it. */
 @Composable
-private fun BevySceneCard() {
-    val controller = rememberWeftGameController()
-    val state by controller.state.collectAsState()
-    val frameStats by BevyRuntime.frameStats.collectAsState()
-    var speed by remember { mutableFloatStateOf(1f) }
-    var color by remember { mutableStateOf(ColorOptions.first()) }
-    var pings by remember { mutableIntStateOf(0) }
-    val messages = remember { mutableStateListOf<String>() }
-
-    LaunchedEffect(controller) {
-        controller.messages.collect { message ->
-            messages.add(0, "${message.target}/${message.method}: ${message.payload}")
-            while (messages.size > 4) messages.removeAt(messages.lastIndex)
-        }
-    }
-
-    DemoCard(
-        title = "Scene",
-        caption = "The cube is drawn by Bevy through wgpu; this panel is ordinary Compose above the surface.",
+private fun BevyViewport(controller: WeftGameController) {
+    WeftSurface(
+        modifier = Modifier.fillMaxSize(),
+        shape = LocalWeftTheme.current.shapes.large,
     ) {
         WeftGameView(
             controller = controller,
-            modifier = Modifier.fillMaxWidth().height(320.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            WeftSurface(
+            BevyStatusBadge(
+                controller = controller,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
+                    .align(Alignment.TopEnd)
                     .padding(10.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WeftText(
-                            text = if (frameStats.hasReported) {
-                                frameStats.describe()
-                            } else {
-                                "waiting for the first frame"
-                            },
-                            role = WeftTextRole.Caption,
-                        )
-                        DemoPill(
-                            label = state.label(),
-                            tone = when (state) {
-                                WeftGameState.Running -> DemoTone.Success
-                                is WeftGameState.Error -> DemoTone.Error
-                                else -> DemoTone.Neutral
-                            },
-                        )
-                    }
+            )
+        }
+    }
+}
 
-                    WeftText("SPEED", role = WeftTextRole.Caption)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SpeedOptions.forEach { option ->
-                            WeftButton(
-                                text = speedLabel(option),
-                                onClick = {
-                                    speed = option
-                                    controller.sendMessage("scene", "setSpeed", option.toString())
-                                },
-                                variant = if (speed == option) WeftButtonVariant.Primary else WeftButtonVariant.Secondary,
-                            )
-                        }
-                    }
+/**
+ * The badge over the scene: the frames the native runner reports and the controller's state.
+ *
+ * It collects both streams here rather than in the page, so the native runner's twice-a-second
+ * report repaints this badge alone.
+ */
+@Composable
+private fun BevyStatusBadge(
+    controller: WeftGameController,
+    modifier: Modifier = Modifier,
+) {
+    val state by controller.state.collectAsState()
+    val frameStats by BevyRuntime.frameStats.collectAsState()
+    WeftSurface(
+        modifier = modifier,
+        shape = LocalWeftTheme.current.shapes.pill,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WeftText(
+                text = if (frameStats.hasReported) frameStats.describe() else "starting",
+                role = WeftTextRole.Caption,
+            )
+            DemoPill(
+                label = state.label(),
+                tone = when (state) {
+                    WeftGameState.Running -> DemoTone.Success
+                    is WeftGameState.Error -> DemoTone.Error
+                    else -> DemoTone.Neutral
+                },
+            )
+        }
+    }
+}
 
-                    WeftText("COLOR", role = WeftTextRole.Caption)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ColorOptions.forEach { hex ->
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(Color(0xFF000000L or hex.removePrefix("#").toLong(16)))
-                                    .border(
-                                        width = if (color == hex) 2.dp else 1.dp,
-                                        color = if (color == hex) Color.White else Color(0x66FFFFFF),
-                                        shape = RoundedCornerShape(9.dp),
-                                    )
-                                    .clickable {
-                                        color = hex
-                                        controller.sendMessage("scene", "setColor", hex)
-                                    },
-                            )
-                        }
-                    }
+/** The native runner's version and load state, read where it is shown. */
+@Composable
+private fun BevyRuntimeRow() {
+    val loadError by BevyRuntime.loadError.collectAsState()
+    val engineVersion by BevyRuntime.engineVersion.collectAsState()
+    DemoValueRow("bevy runtime", engineVersion ?: loadError ?: "not loaded")
+}
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        WeftText(
-                            text = messages.firstOrNull() ?: "no message yet",
-                            role = WeftTextRole.Caption,
-                        )
-                        WeftButton(
-                            text = "PING",
-                            onClick = {
-                                pings += 1
-                                controller.sendMessage("scene", "ping", pings.toString())
-                            },
-                            variant = WeftButtonVariant.Secondary,
-                        )
-                    }
+/** SPEED, COLOR and PING plus the scene's state and message log, in the page's panel. */
+@Composable
+private fun BevyControls(
+    controller: WeftGameController,
+    scene: BevySceneState,
+) {
+    val state by controller.state.collectAsState()
+    val theme = LocalWeftTheme.current
+
+    DemoCard(
+        title = "Scene controls",
+        caption = "The cube is drawn by Bevy through wgpu; these controls send the three messages the scene answers.",
+    ) {
+        WeftText("SPEED", role = WeftTextRole.Caption)
+        Spacer(Modifier.height(6.dp))
+        // Two rows of weighted buttons: five labels never share one row, so none of them is
+        // squeezed to a clipped "0.5x" on a narrow phone.
+        SpeedOptions.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { option ->
+                    WeftButton(
+                        text = speedLabel(option),
+                        onClick = {
+                            scene.speed = option
+                            controller.sendMessage("scene", "setSpeed", option.toString())
+                        },
+                        modifier = Modifier.weight(1f),
+                        variant = if (scene.speed == option) {
+                            WeftButtonVariant.Primary
+                        } else {
+                            WeftButtonVariant.Secondary
+                        },
+                    )
                 }
             }
+            Spacer(Modifier.height(6.dp))
+        }
+
+        Spacer(Modifier.height(4.dp))
+        WeftText("COLOR", role = WeftTextRole.Caption)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ColorOptions.forEach { hex ->
+                val selected = scene.color == hex
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFF000000L or hex.removePrefix("#").toLong(16)))
+                        .border(
+                            width = if (selected) 3.dp else 1.dp,
+                            color = if (selected) theme.colors.onSurface else theme.colors.onSurfaceVariant,
+                            shape = RoundedCornerShape(9.dp),
+                        )
+                        .clickable {
+                            scene.color = hex
+                            controller.sendMessage("scene", "setColor", hex)
+                        },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WeftText(
+                text = scene.messages.firstOrNull() ?: "no message yet",
+                role = WeftTextRole.Caption,
+                modifier = Modifier.weight(1f),
+            )
+            WeftButton(
+                text = "PING",
+                onClick = {
+                    scene.pings += 1
+                    controller.sendMessage("scene", "ping", scene.pings.toString())
+                },
+                variant = WeftButtonVariant.Secondary,
+            )
         }
 
         Spacer(Modifier.height(10.dp))
@@ -272,12 +331,12 @@ private fun BevySceneCard() {
         Spacer(Modifier.height(8.dp))
         DemoValueRow("state", state.label())
         Spacer(Modifier.height(6.dp))
-        DemoValueRow("last message", messages.firstOrNull() ?: "—")
+        DemoValueRow("last message", scene.messages.firstOrNull() ?: "—")
 
-        if (messages.size > 1) {
+        if (scene.messages.size > 1) {
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                messages.drop(1).forEach { message ->
+                scene.messages.drop(1).forEach { message ->
                     WeftText(message, role = WeftTextRole.Caption)
                 }
             }
@@ -286,7 +345,7 @@ private fun BevySceneCard() {
         val error = (state as? WeftGameState.Error)?.message
         if (error != null) {
             Spacer(Modifier.height(8.dp))
-            WeftText(error, role = WeftTextRole.Caption, color = Color(0xFFFF6B6B))
+            WeftText(error, role = WeftTextRole.Caption, color = theme.colors.error)
         }
     }
 }
@@ -316,7 +375,6 @@ private fun GameBevyDemoScreenPreview() {
     DemoPreview {
         GameBevyDemoScreen(
             session = remember { DemoSession() },
-            controller = remember { WeftNavController() },
             onBack = {},
         )
     }

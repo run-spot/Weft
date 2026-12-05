@@ -28,7 +28,8 @@ system with `LocalWeft.current.get<WeftDesignSystem>()`.
 
 - Never install a design system from this module: the app owns the runtime and installs exactly one.
 - The switcher changes `DemoSession.designSystem` and nothing else. Do not rebuild the navigation
-  host or reset the back stack when the theme changes.
+  host or reset the back stack when the theme changes: a switch either keeps the screen or lets a
+  recreated host start at the catalog, and both keep Back working.
 - Showcase components with real state (field text, switch value) so a preview and a device behave
   the same way.
 - Keep the `@Preview` that renders through `DemoPreview`.

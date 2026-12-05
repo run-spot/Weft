@@ -24,6 +24,10 @@
 	<true/>
 	<key>MinimumOSVersion</key>
 	<string>15.0</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Weft Demo scans for nearby Bluetooth LE peripherals to show the weft-bluetooth capability.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Weft Demo reads your location while the app is open to show the weft-gps capability.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

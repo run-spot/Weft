@@ -33,5 +33,10 @@ kotlin {
             implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
         }
+        androidMain.dependencies {
+            // The demo asks for the runtime permissions itself; the leaves only check the grant.
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.lifecycle.runtime.compose)
+        }
     }
 }

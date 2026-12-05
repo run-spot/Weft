@@ -15,7 +15,6 @@ import run.thespot.weft.core.designsystem.WeftScaffold
 import run.thespot.weft.core.designsystem.WeftSnackbarHost
 import run.thespot.weft.demo.core.DemoCatalogRoute
 import run.thespot.weft.demo.core.DemoSession
-import run.thespot.weft.map.kakaomap.KakaoMap
 import run.thespot.weft.navigation.WeftNavController
 import run.thespot.weft.navigation.WeftNavEntry
 import run.thespot.weft.navigation.WeftNavHost
@@ -29,13 +28,13 @@ import run.thespot.weft.sensor.gps.Gps
  * 1. Koin loads the contract module, the app module, and one module per demo feature.
  * 2. `getAll<WeftDemoEntry>()` collects every feature's demo, so the shell lists capabilities it does
  *    not know by name.
- * 3. The runtime installs exactly one design system and one game engine - the ones the demo pages
- *    select - plus the map provider (only once a key exists) and the two sensors.
+ * 3. The runtime installs exactly one design system, one game engine, and (only after the map page
+ *    collected a key) one map provider - the ones the demo pages select - plus the two sensors.
  *
- * Changing the design system or installing the map provider rebuilds the runtime with
- * `remember(key)`. The host stays in the same composition, so its saved back stack normally
- * survives; a screen that drives such a change re-states its route, so a recreated host cannot leave
- * the user with an empty history.
+ * Changing the design system, the game engine, or the map provider rebuilds the runtime with
+ * `remember(key)`. The host is not wrapped in `key(weft)`, so a rebuild that leaves the theme in
+ * place keeps the saved back stack and the current screen; the demo pages never reset that stack
+ * themselves, so the top bar's Back and the system back gesture always return to the catalog.
  */
 @Composable
 public fun WeftDemoApp() {
@@ -53,17 +52,16 @@ public fun WeftDemoApp() {
 
         val designSystem = session.designSystem
         val gameEngine = session.gameEngine
-        val kakaoKey = session.activeNativeAppKey
+        val mapProvider = session.mapProvider
+        val mapKey = session.activeMapKey
         // WEFT_ALLOW_MANUAL_WEFT_INSTALL: the demo runtime is configuration, not feature wiring -
-        // the design system is chosen at runtime and the map provider exists only after a key is
-        // supplied, neither of which can be a fixed Koin property.
-        val weft = remember(designSystem, gameEngine, kakaoKey) {
+        // the design system, the engine and the map provider are chosen at runtime (the provider
+        // only exists after a key is supplied), none of which can be a fixed Koin property.
+        val weft = remember(designSystem, gameEngine, mapProvider, mapKey) {
             Weft {
                 install(designSystem.plugin)
-                if (kakaoKey.isNotBlank()) {
-                    install(KakaoMap) {
-                        nativeAppKey = kakaoKey
-                    }
+                if (mapProvider != null && mapKey.isNotBlank()) {
+                    mapProvider.installer(this, mapKey)
                 }
                 install(Gps)
                 install(Bluetooth)
