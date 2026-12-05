@@ -21,6 +21,7 @@ import com.naver.maps.map.MapView
 import com.naver.maps.map.NaverMapSdk
 import com.naver.maps.map.OnMapReadyCallback
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.WeftMapState
 import java.util.UUID
 
@@ -260,9 +261,11 @@ private class ProductionComponentCallbacksBridge(private val context: Context) :
 @Composable
 internal actual fun NaverMapPlatformSurface(
     ncpKeyId: String,
+    @Suppress("UNUSED_PARAMETER") webBaseUrl: String,
     state: WeftMapState,
     content: MapContent,
     modifier: Modifier,
+    @Suppress("UNUSED_PARAMETER") callbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
