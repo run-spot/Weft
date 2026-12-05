@@ -3,6 +3,21 @@ plugins {
     id("weft.maven-publish")
 }
 
+// The platform ships on a calendar version (2026.12.0) while every leaf it aligns keeps the semantic
+// version (0.4.0), the same split Compose uses for compose-bom. VERSION_NAME still sets the leaf
+// versions, so the constraints written into the POM point at the release the tag publishes.
+val bomVersion = providers.gradleProperty("BOM_VERSION_NAME")
+    .orElse(providers.gradleProperty("VERSION_NAME"))
+    .get()
+
+version = bomVersion
+
+mavenPublishing {
+    // The publication carries its own coordinates so the calendar version reaches the POM even though
+    // the shared convention plugin was applied before this build script set the project version.
+    coordinates(artifactId = "weft-bom", version = bomVersion)
+}
+
 val weftLiveReleaseEnabled = providers.gradleProperty("weftLiveReleaseEnabled")
     .map(String::toBoolean)
     .orElse(false)

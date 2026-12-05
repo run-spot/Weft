@@ -258,11 +258,11 @@ Composables read the runtime from `LocalWeft.current` rather than taking a `Weft
 
 ## Published artifacts
 
-Latest published release: **0.3.0**. It publishes the whole coordinated set: `weft-core`, `weft-bom`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`, `weft-game-unity`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports.
+Latest published release: **0.4.0**. It publishes the whole coordinated set: `weft-core`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`), the game engines (`weft-game-unity`, `weft-game-bevy`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports. The platform `weft-bom` follows a calendar version, so release `0.4.0` ships as `weft-bom:2026.12.0`.
 
 ```kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:0.3.0"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }
@@ -281,7 +281,7 @@ dependencyResolutionManagement {
 }
 ```
 
-Releases are tag-driven: pushing a `MAJOR.MINOR.PATCH` tag runs `.github/workflows/publish.yml`, which publishes every library, the Gradle plugin, and the BOM through one auto-released Central Portal deployment. Published coordinates are immutable. See [Maven Central publishing](docs/architecture/maven-central-publishing.md).
+Releases are tag-driven: pushing a `MAJOR.MINOR.PATCH` tag runs `.github/workflows/publish.yml`, which publishes every library, the Gradle plugin, and the BOM through one auto-released Central Portal deployment. The libraries take the tag's semantic version; the BOM takes `BOM_VERSION_NAME` from `gradle.properties` and constrains them to the tag. Published coordinates are immutable. See [Maven Central publishing](docs/architecture/maven-central-publishing.md).
 
 ## Install the Weft App Builder plugin
 

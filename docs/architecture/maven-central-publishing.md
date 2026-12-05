@@ -5,9 +5,9 @@ The coordinated Maven Central release publishes seven core and provider Kotlin M
 ## Build configuration
 
 - `build-logic` applies one KMP convention to each library and shared Maven publication metadata to all artifacts, including the Gradle plugin.
-- `GROUP` is `run.thespot.weft`; `VERSION_NAME` defaults to `0.1.0-SNAPSHOT`.
+- `GROUP` is `run.thespot.weft`; `VERSION_NAME` defaults to `0.1.0-SNAPSHOT` and is what a release tag supplies to every library.
 - The core and provider KMP leaves publish `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-game-unity`, `weft-game-bevy`, `weft-login`, `weft-push`, `weft-bluetooth`, and `weft-navigation`, with Android and iOS target publications. `:weft-map`, `:weft-sensor`, and `:weft-game` are namespace parents; `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-game:unity`, and `:weft-game:bevy` own their capability artifacts. The Bevy POM declares no Rust or NDK dependency, because the app cross-compiles and packages the engine binary. `:weft-live` is also verified and published in the coordinated release.
-- `:weft-bom` publishes `weft-bom`, a Maven BOM that constrains those seven leaves and `weft-live` to the same release version while `weftLiveReleaseEnabled=true`.
+- `:weft-bom` publishes `weft-bom`, a Maven BOM that constrains the leaves and `weft-live` (while `weftLiveReleaseEnabled=true`) to the release's `VERSION_NAME`.
 - The Gradle plugin implementation is `run.thespot.weft:weft-gradle-plugin:<version>`. Its plugin marker is `run.thespot.weft.verify:run.thespot.weft.verify.gradle.plugin:<version>` and advertises plugin id `run.thespot.weft.verify`.
 - The Gradle plugin is not a BOM constraint. Gradle resolves it through `pluginManagement` or the buildscript classpath; the BOM aligns application library dependencies.
 - The Naver leaf resolves `com.naver.maps:map-sdk:3.24.1` from `https://repository.map.naver.com/archive/maven`; its iOS SwiftPM dependency is `NMapsMap` 3.24.1 and its KMP framework is dynamic.
@@ -15,6 +15,25 @@ The coordinated Maven Central release publishes seven core and provider Kotlin M
 - `publishToMavenCentral(automaticRelease = true)` releases each validated deployment to Maven Central without a manual Publish step in Central Portal. The release workflow below is the only intended caller of the coordinated publication task.
 
 The build uses the Vanniktech Maven Publish Gradle plugin, which is a community plugin and is also used by Kotlin's current Multiplatform Maven Central tutorial. Sonatype does not provide an official Gradle publishing plugin.
+
+## Versioning
+
+Weft splits the two versions the way Compose does:
+
+- **Libraries — semantic version.** `weft-core`, the provider leaves, `weft-live`, and `weft-gradle-plugin` take `VERSION_NAME`, which the release tag supplies (`0.4.0`, `0.5.0`, `1.0.0`). `gradle.properties` keeps the development default `0.1.0-SNAPSHOT`.
+- **Platform — calendar version.** `run.thespot.weft:weft-bom` takes `BOM_VERSION_NAME` from `gradle.properties` (`2026.12.0`), so the platform reads as the month it shipped. The BOM's `dependencyManagement` still constrains every leaf to the release's `VERSION_NAME`.
+
+An application imports the calendar-versioned platform and omits versions on the artifacts, so a release changes the BOM version and every leaf it aligns:
+
+~~~kotlin
+dependencies {
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
+    implementation("run.thespot.weft:weft-core")
+    implementation("run.thespot.weft:weft-kakaomap")
+}
+~~~
+
+Bump `BOM_VERSION_NAME` in `gradle.properties` in the commit a release is tagged from; the publish workflow reads it from that file and passes it to Gradle as `-PBOM_VERSION_NAME`, and fails when the value is not `MAJOR.MINOR.PATCH`. `verifyWeftBomPublication` then checks both halves of the split: the POM's own version is `BOM_VERSION_NAME` and every constraint is `VERSION_NAME`.
 
 The `run.thespot` namespace was verified before the first release. Continue publishing the established `run.thespot.weft` coordinates; do not work around a namespace or credential issue by publishing under a personal account.
 
@@ -42,6 +61,8 @@ The checked-in developer email is a reserved `.invalid` address for local POM va
 ./gradlew :weft-gradle-plugin:publishToMavenLocal
 ./gradlew :weft-bom:generatePomFileForMavenPublication
 ./gradlew :weft-bom:publishToMavenLocal
+# Rehearse the release split: libraries 0.4.0, platform 2026.12.0.
+./gradlew -PVERSION_NAME=0.4.0 -PBOM_VERSION_NAME=2026.12.0 verifyWeftBomPublication :weft-bom:publishToMavenLocal
 ~~~
 
 Repeat the module-specific KMP POM and Maven Local checks for `:weft-login`, `:weft-push`, and `:weft-bluetooth`. The GPS API uses platform location frameworks, and the Bluetooth API uses platform BLE frameworks; neither has a vendor repository requirement. To run the separate Kakao consumer fixture, publish the required artifacts locally first:
@@ -58,7 +79,7 @@ Gradle consumers import the BOM and omit the versions on selected artifacts:
 
 ~~~kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:1.0.0"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
     implementation("run.thespot.weft:weft-gps")
@@ -79,14 +100,14 @@ dependencyResolutionManagement {
 }
 
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:1.0.0"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
     implementation("run.thespot.weft:weft-navermap")
 }
 ~~~
 
 ## Release workflow
 
-The libraries, Gradle plugin, and BOM share a version and are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.1.1` or `weft-v0.1.1`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-game:unity`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-navigation`, `:weft-live`, `:weft-gradle-plugin`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
+The libraries, Gradle plugin, and BOM are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.4.0` or `weft-v0.4.0`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, reads `BOM_VERSION_NAME` from `gradle.properties`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-game:unity`, `:weft-game:bevy`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-navigation`, `:weft-webview`, `:weft-live`, `:weft-gradle-plugin`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
 
 The release is blocked until all selected libraries have completed their module milestones, the namespace is verified, all coordinates and POMs are reviewed, and a consumer build passes. Maven Central components are immutable after publication, so a version can be published only once and a failed release needs a new tag.
 

@@ -2,7 +2,7 @@
 
 ## Role
 
-`:weft-bom` publishes the `run.thespot.weft:weft-bom` Java Platform. It aligns the versions of `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-game-unity`, `weft-game-bevy`, `weft-login`, `weft-push`, `weft-bluetooth`, and `weft-navigation`, plus `weft-live` while `weftLiveReleaseEnabled=true` (enabled in the checked-in release configuration). Map coordinates are configured by `:weft-map:kakaomap` and `:weft-map:navermap`; `:weft-map`, `:weft-sensor`, and `:weft-game` are namespace projects. The Gradle plugin is excluded because plugin markers resolve through `pluginManagement` or the buildscript classpath, not the application library dependency graph.
+`:weft-bom` publishes the `run.thespot.weft:weft-bom` Java Platform on a calendar version (`BOM_VERSION_NAME`, e.g. `2026.12.0`) while it aligns the semantic-versioned libraries (`VERSION_NAME`, e.g. `0.4.0`), the split Compose uses for `compose-bom`. It aligns `weft-core`, `weft-kakaomap`, `weft-navermap`, `weft-gps`, `weft-game-unity`, `weft-game-bevy`, `weft-login`, `weft-push`, `weft-bluetooth`, and `weft-navigation`, plus `weft-live` while `weftLiveReleaseEnabled=true` (enabled in the checked-in release configuration). Map coordinates are configured by `:weft-map:kakaomap` and `:weft-map:navermap`; `:weft-map`, `:weft-sensor`, and `:weft-game` are namespace projects. The Gradle plugin is excluded because plugin markers resolve through `pluginManagement` or the buildscript classpath, not the application library dependency graph.
 
 ## Entry points
 
@@ -23,7 +23,7 @@
 ## Rules
 
 - Keep this module metadata-only; do not add Kotlin, Java, or provider implementation sources.
-- Keep the BOM and all constrained library versions aligned through the shared `VERSION_NAME`.
+- Keep the platform's own version on `BOM_VERSION_NAME` and the constraints on the release's `VERSION_NAME`; the POM check fails if either half drifts.
 - Release the BOM and its constrained artifacts together.
 - Do not stage or publish artifacts as part of verification.
 

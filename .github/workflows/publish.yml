@@ -54,5 +54,11 @@ jobs:
             true|false) ;;
             *) echo "gradle.properties must define weftLiveReleaseEnabled as true or false." >&2; exit 1 ;;
           esac
-          ./gradlew "-PVERSION_NAME=$VERSION" "-PPOM_DEVELOPER_EMAIL=$WEFT_DEVELOPER_EMAIL" \
+          # The BOM carries its own calendar version while the libraries keep the tag's semantic one.
+          BOM_VERSION="$(awk -F= '$1 == "BOM_VERSION_NAME" { print $2 }' gradle.properties | tr -d '[:space:]')"
+          if [ -z "$BOM_VERSION" ] || ! printf '%s' "$BOM_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "gradle.properties must define BOM_VERSION_NAME as a MAJOR.MINOR.PATCH calendar version." >&2
+            exit 1
+          fi
+          ./gradlew "-PVERSION_NAME=$VERSION" "-PBOM_VERSION_NAME=$BOM_VERSION" "-PPOM_DEVELOPER_EMAIL=$WEFT_DEVELOPER_EMAIL" \
             "-PweftLiveReleaseEnabled=$LIVE_RELEASE_ENABLED" publishWeftReleaseToMavenCentral --no-configuration-cache

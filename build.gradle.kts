@@ -229,7 +229,11 @@ tasks.register("verifyWeftBomPublication") {
         }
 
         val expectedGroup = providers.gradleProperty("GROUP").get()
-        val expectedVersion = providers.gradleProperty("VERSION_NAME").get()
+        // The leaves keep the semantic version; the platform that aligns them carries the calendar version.
+        val expectedLibraryVersion = providers.gradleProperty("VERSION_NAME").get()
+        val expectedVersion = providers.gradleProperty("BOM_VERSION_NAME")
+            .orElse(providers.gradleProperty("VERSION_NAME"))
+            .get()
         check(directChildText(pom, "groupId") == expectedGroup) { "Weft BOM groupId must be $expectedGroup" }
         check(directChildText(pom, "artifactId") == "weft-bom") { "Weft BOM artifactId must be weft-bom" }
         check(directChildText(pom, "version") == expectedVersion) { "Weft BOM version must be $expectedVersion" }
@@ -267,7 +271,7 @@ tasks.register("verifyWeftBomPublication") {
         }
         // Gradle plugins resolve through pluginManagement or the buildscript classpath, not this app-library BOM.
         val expected = expectedArtifacts
-            .map { artifact -> "$expectedGroup:$artifact:$expectedVersion" }
+            .map { artifact -> "$expectedGroup:$artifact:$expectedLibraryVersion" }
         check(actual.sorted() == expected.sorted()) {
             "Weft BOM constraints differ. Expected $expected but found $actual"
         }
