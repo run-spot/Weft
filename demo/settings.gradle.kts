@@ -13,6 +13,8 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://devrepo.kakao.com/nexus/repository/kakaomap-releases/")
+        // The NAVER Map SDK is not on Maven Central; the demo resolves weft-navermap from source.
+        maven("https://repository.map.naver.com/archive/maven")
     }
 
     versionCatalogs {
