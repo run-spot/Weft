@@ -87,12 +87,50 @@ them after no committed or pending-removal POI refers to them, using
 [LabelLayer removal callbacks](https://apis.map.kakao.com/ios_v2/references/Classes/LabelLayer.html)
 and [LabelManager.removePoiStyle](https://apis.map.kakao.com/ios_v2/references/Classes/LabelManager.html).
 
-The `MapPlugin` renderer contract is shared, while provider support can vary. Naver keeps its
-existing camera and marker functionality; the new commands, callbacks, and marker styling options
-are currently implemented only by the Kakao Android and iOS adapters.
+The `MapPlugin` renderer contract is shared, while provider support can vary across platforms.
+Mobile NAVER adapters keep their existing camera and marker behavior, whereas Kakao Android/iOS and
+both providers' Web/Desktop surfaces implement the full camera command, callback, and overlay
+contract.
 
-Desktop (`jvm`) and Web (`wasmJs`) builds keep `:weft-map:kakaomap` and `:weft-map:navermap`
-compilable in shared composition roots without loading a vendor SDK or DOM bridge. Both targets
-render a plain placeholder surface and report the provider's typed exception (`KakaoMapException`
-or `NaverMapException`) once through `onError`, without invoking `onReady` or rendering overlay
-children. Kakao and NAVER native map SDKs remain Android and iOS only.
+## Web (`wasmJs`) and Desktop (`jvm`) surfaces
+
+Neither Kakao nor NAVER ships a Desktop JVM native map SDK, and Compose for Web renders onto a
+canvas. Both provider leaves therefore render the vendor's official Web JavaScript SDK on Web and
+Desktop:
+
+| Surface | SDK loaded | Hosting | Key & domain registration |
+| --- | --- | --- | --- |
+| Kakao Web (`wasmJs`) | `dapi.kakao.com/v2/maps/sdk.js?appkey=...&autoload=false` | Fixed-position DOM `div` positioned over the Compose canvas (`onGloballyPositioned` + `boundsInWindow` divided by `LocalDensity.current.density`) | Requires `KakaoMapConfig.javascriptKey` (separate from `nativeAppKey`); browser origin must be registered as a Kakao Web domain |
+| Kakao Desktop (`jvm`) | Same Kakao Maps Web JS SDK page | `:weft-webview` (`WeftWebView` + `rememberWeftWebViewStateWithHTMLData`, unkeyed) | Requires `KakaoMapConfig.javascriptKey` and a registered domain matching `KakaoMapConfig.webBaseUrl` (default `https://localhost/`) |
+| NAVER Web (`wasmJs`) | `oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=...` | Fixed-position DOM `div` positioned over the Compose canvas | Uses `NaverMapConfig.ncpKeyId` (shared with mobile); browser origin must be registered as an NCP Web Service URL |
+| NAVER Desktop (`jvm`) | Same NAVER Maps Web JS v3 SDK page | `:weft-webview` (`WeftWebView` + `rememberWeftWebViewStateWithHTMLData`, unkeyed) | Uses `NaverMapConfig.ncpKeyId` and a registered Web Service URL matching `NaverMapConfig.webBaseUrl` (default `https://localhost/`) |
+
+### `webBaseUrl` and key rules
+
+- Kakao issues separate keys per platform: `KakaoMapConfig.nativeAppKey` authorizes Android and iOS,
+  while `KakaoMapConfig.javascriptKey` authorizes the Web JS SDK. Leaving `javascriptKey` blank
+  keeps mobile builds working and causes Web/Desktop surfaces to display a notice card and report
+  `KakaoMapException` without loading the JS SDK.
+- NAVER Cloud Platform reuses `NaverMapConfig.ncpKeyId` across mobile and Web Dynamic Map.
+- On Desktop, `:weft-webview` loads the generated HTML page with `webBaseUrl` as its base URL
+  (`loadHTMLString:baseURL:` on macOS, WebView2 base URL on Windows). Both vendors validate the
+  request origin/Referer against the domains registered for the app, so Desktop apps must register
+  `webBaseUrl` (for example `https://localhost/` for local development). On Web, `webBaseUrl` is
+  ignored because the browser's own origin applies.
+
+### JavaScript bridge mechanics
+
+Kotlin code stays free of vendor JS bindings. Each provider embeds a self-contained IIFE
+(`window.__weftKakaoMap` / `window.__weftNaverMap`) that communicates over JSON:
+
+1. **State → page**: Whenever `state.cameraPosition`, `state.cameraCommand`, or `MapContent`
+   changes, Kotlin encodes a JSON payload containing the camera, any pending one-shot command
+   (`move` or `fitBounds`), and all markers (with PNG/JPEG icons encoded as base64 data URLs),
+   polylines, polygons, and circles (`#AARRGGBB` colors). Web passes the payload directly into the
+   DOM bridge; Desktop sends it via `controller.evaluateJavaScript(...)` after `onPageFinished`.
+2. **Page → Kotlin**: The JS bridge reconciles overlays by stable ID, applies camera commands, and
+   pushes `ready`, `camera`, `tap`, `longPress`, `markerTap`, `command`, and `error` events into an
+   in-page queue. Kotlin polls `popEvents()` every 120 ms, decodes newline-delimited JSON records,
+   drops invalid/out-of-range coordinates, acknowledges succeeded commands via
+   `state.acknowledgeCameraCommand(id)`, dispatches `WeftMapCallbacks`, and reports fatal errors
+   once through `onError` while showing a notice card over the map area.

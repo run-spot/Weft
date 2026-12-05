@@ -4,6 +4,7 @@ plugins {
     id("weft.compose")
     id("weft.maven-publish")
     id("weft.koin")
+    id("weft.serialization")
 }
 
 mavenPublishing {
@@ -38,6 +39,11 @@ kotlin {
             api(project(":weft-core"))
             api(libs.koin.annotations)
             implementation(libs.koin.core)
+            implementation(libs.kotlinx.serialization.json)
+        }
+        jvmMain.dependencies {
+            // The Desktop surface renders the vendor's Web JS SDK inside the OS web view.
+            implementation(project(":weft-webview"))
         }
         androidMain.dependencies {
             implementation(libs.compose.ui)

@@ -7,24 +7,42 @@ import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.WeftMapState
 
 /**
- * Desktop JVM map surface for builds that include `weft-kakaomap` in a shared composition root.
+ * Desktop (`jvm`) Kakao Maps surface backed by the official Kakao Maps Web JS SDK inside the
+ * operating system's web view from `:weft-webview`.
  *
- * Kakao Maps provides no Desktop JVM SDK, so this adapter renders the unsupported placeholder
- * surface and reports [KakaoMapException] once through [onError] without invoking [callbacks] or
- * rendering overlay children.
+ * Kakao Maps ships no Desktop JVM native SDK, so Desktop renders the Web JS SDK document under
+ * [webBaseUrl]. Because Kakao authorizes the JS SDK against the page's Referer/origin, the
+ * Desktop application must register [webBaseUrl] (for example `https://localhost/` for local
+ * runs) as a Web platform domain in the Kakao Developers console and supply
+ * [KakaoMapConfig.javascriptKey]. [nativeAppKey] is unused on Desktop.
  */
-@Suppress("UNUSED_PARAMETER")
 @Composable
 internal actual fun KakaoMapPlatformSurface(
-    nativeAppKey: String,
+    @Suppress("UNUSED_PARAMETER") nativeAppKey: String,
+    javascriptKey: String,
+    webBaseUrl: String,
     state: WeftMapState,
     content: MapContent,
     modifier: Modifier,
     callbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
 ) {
-    KakaoMapUnsupportedSurface(
+    if (javascriptKey.isBlank()) {
+        KakaoMapNoticeSurface(
+            modifier = modifier,
+            message = kakaoMapMissingJavascriptKey().message.orEmpty(),
+            onError = onError,
+        )
+        return
+    }
+
+    KakaoMapDesktopWebView(
+        javascriptKey = javascriptKey,
+        webBaseUrl = webBaseUrl,
+        state = state,
+        content = content,
         modifier = modifier,
+        callbacks = callbacks,
         onError = onError,
     )
 }

@@ -16,6 +16,7 @@ import platform.UIKit.UIView
 import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.LatLng
 import run.thespot.weft.core.map.MapContent
+import run.thespot.weft.core.map.WeftMapCallbacks
 import run.thespot.weft.core.map.WeftMapState
 import kotlin.math.roundToInt
 import swiftPMImport.run.thespot.weft.weft.map.navermap.NMFAuthManager
@@ -35,9 +36,11 @@ import swiftPMImport.run.thespot.weft.weft.map.navermap.NMGLatLng
 @Composable
 internal actual fun NaverMapPlatformSurface(
     ncpKeyId: String,
+    @Suppress("UNUSED_PARAMETER") webBaseUrl: String,
     state: WeftMapState,
     content: MapContent,
     modifier: Modifier,
+    @Suppress("UNUSED_PARAMETER") callbacks: WeftMapCallbacks,
     onError: ((Throwable) -> Unit)?,
 ) {
     key(ncpKeyId) {

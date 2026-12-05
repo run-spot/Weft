@@ -16,6 +16,8 @@ import run.thespot.weft.core.map.WeftMapState
 @Composable
 internal expect fun KakaoMapPlatformSurface(
     nativeAppKey: String,
+    javascriptKey: String,
+    webBaseUrl: String,
     state: WeftMapState,
     content: MapContent,
     modifier: Modifier,

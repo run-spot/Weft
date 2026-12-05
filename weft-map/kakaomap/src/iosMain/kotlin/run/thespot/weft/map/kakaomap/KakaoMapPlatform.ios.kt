@@ -17,6 +17,8 @@ import swiftPMImport.run.thespot.weft.weft.map.kakaomap.KMViewContainer
 @Composable
 internal actual fun KakaoMapPlatformSurface(
     nativeAppKey: String,
+    @Suppress("UNUSED_PARAMETER") javascriptKey: String,
+    @Suppress("UNUSED_PARAMETER") webBaseUrl: String,
     state: WeftMapState,
     content: MapContent,
     modifier: Modifier,

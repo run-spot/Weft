@@ -6,11 +6,12 @@ import kotlin.test.assertTrue
 
 class DesktopKakaoMapTest {
     @Test
-    fun reportsTypedUnavailableExceptionMentioningDesktopAndWeb() {
-        val error = kakaoMapPlatformUnavailable()
+    fun reportsMissingJavascriptKeyForDesktopAndWeb() {
+        val error = kakaoMapMissingJavascriptKey()
 
         assertIs<KakaoMapException>(error)
         val message = requireNotNull(error.message)
+        assertTrue(message.contains("javascriptKey"), "Expected javascriptKey in message: $message")
         assertTrue(message.contains("Desktop"), "Expected Desktop in message: $message")
         assertTrue(message.contains("Web"), "Expected Web in message: $message")
     }

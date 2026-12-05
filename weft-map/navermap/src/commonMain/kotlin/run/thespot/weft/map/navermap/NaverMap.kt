@@ -8,10 +8,18 @@ import run.thespot.weft.core.map.MapPlugin
 import run.thespot.weft.core.map.rememberMapContent
 import kotlin.reflect.KClass
 
-/** Configuration for the NAVER Maps native SDK. */
+/** Configuration for the NAVER Maps SDK. */
 public class NaverMapConfig {
-    /** NAVER Cloud Platform key ID registered for the Android package/iOS bundle ID. */
+    /** NAVER Cloud Platform key ID registered for the Android package, iOS bundle ID, or Web Dynamic Map domain. */
     public var ncpKeyId: String = ""
+
+    /**
+     * Address the Desktop web page is loaded under (`loadHTMLString:baseURL:`/WebView2 base URL).
+     * The JS SDK checks the page address against the domains registered for the app, so this must
+     * be one of them; it is also the origin the map tiles are requested from. Ignored on Web,
+     * where the browser's own origin applies.
+     */
+    public var webBaseUrl: String = "https://localhost/"
 }
 
 /** NAVER Maps provider for the shared Weft map capability. */
@@ -25,7 +33,10 @@ public object NaverMap : WeftPlugin<NaverMapConfig, MapPlugin> {
         require(config.ncpKeyId.isNotBlank()) {
             "NAVER Maps NCP key ID must not be blank."
         }
-        return NaverMapPlugin(config.ncpKeyId)
+        return NaverMapPlugin(
+            ncpKeyId = config.ncpKeyId,
+            webBaseUrl = config.webBaseUrl,
+        )
     }
 
     override fun install(plugin: MapPlugin, scope: Weft): Unit = Unit
@@ -35,13 +46,16 @@ public object NaverMap : WeftPlugin<NaverMapConfig, MapPlugin> {
 
 private class NaverMapPlugin(
     private val ncpKeyId: String,
+    private val webBaseUrl: String,
 ) : MapPlugin {
-    override val renderer: MapContentRenderer = { state, modifier, content, _, onError ->
+    override val renderer: MapContentRenderer = { state, modifier, content, callbacks, onError ->
         NaverMapPlatformSurface(
             ncpKeyId = ncpKeyId,
+            webBaseUrl = webBaseUrl,
             state = state,
             content = rememberMapContent(content),
             modifier = modifier,
+            callbacks = callbacks,
             onError = onError,
         )
     }
