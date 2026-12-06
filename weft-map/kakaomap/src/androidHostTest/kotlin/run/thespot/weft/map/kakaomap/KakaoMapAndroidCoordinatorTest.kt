@@ -643,6 +643,82 @@ class KakaoMapAndroidCoordinatorTest {
     }
 
     @Test
+    fun renderFailureMessageCarriesTheNativeCauseTypeAndMessage() {
+        val host = FakeKakaoMapAndroidHost()
+        val errors = mutableListOf<Throwable>()
+        val coordinator = coordinator(host)
+        coordinator.onAttach()
+        coordinator.onResume()
+        host.ready(KakaoMapZoomBounds(min = 2, max = 18))
+        host.failNextRender = true
+
+        coordinator.update(state(zoom = 16f), emptyContent(), onError = { errors += it })
+
+        val error = assertIs<KakaoMapException>(errors.single())
+        assertEquals(
+            "Kakao Maps Android surface operation failed: " +
+                "IllegalArgumentException: camera render failed",
+            error.message,
+        )
+        assertIs<IllegalArgumentException>(error.cause)
+    }
+
+    @Test
+    fun nativeErrorWithoutAMessageStillNamesTheExceptionType() {
+        val host = FakeKakaoMapAndroidHost()
+        val errors = mutableListOf<Throwable>()
+        val coordinator = coordinator(host, onError = { errors += it })
+        coordinator.onAttach()
+        coordinator.onResume()
+        val failure = IllegalStateException()
+
+        host.fail(failure)
+
+        val error = assertIs<KakaoMapException>(errors.single())
+        assertEquals("Kakao Maps Android surface operation failed: IllegalStateException", error.message)
+        assertSame(failure, error.cause)
+    }
+
+    @Test
+    fun failureDetailIncludesTheCauseChainAndSuppressedRollbacks() {
+        val rootCause = IllegalStateException("native surface unavailable")
+        val failure = IllegalStateException("map start failed", rootCause)
+        failure.addSuppressed(IllegalArgumentException("marker restore failed"))
+
+        assertEquals(
+            "IllegalStateException: map start failed <- " +
+                "IllegalStateException: native surface unavailable (1 suppressed)",
+            failure.surfaceFailureDetail(),
+        )
+    }
+
+    @Test
+    fun failureDetailBoundsTheCauseChain() {
+        val failure = IllegalStateException(
+            "first",
+            IllegalStateException(
+                "second",
+                IllegalStateException("third", IllegalStateException("fourth")),
+            ),
+        )
+
+        assertEquals(3, failure.surfaceFailureDetail().split(" <- ").size)
+    }
+
+    @Test
+    fun failureDetailStopsAtACauseCycle() {
+        val first = IllegalStateException("first")
+        val second = IllegalStateException("second")
+        first.initCause(second)
+        second.initCause(first)
+
+        assertEquals(
+            "IllegalStateException: first <- IllegalStateException: second",
+            first.surfaceFailureDetail(maxCauses = 5),
+        )
+    }
+
+    @Test
     fun nativeErrorFromWorkerThreadIsDeliveredThroughTheMainDispatcher() {
         val pendingMainCallbacks = mutableListOf<() -> Unit>()
         val errors = mutableListOf<Throwable>()
