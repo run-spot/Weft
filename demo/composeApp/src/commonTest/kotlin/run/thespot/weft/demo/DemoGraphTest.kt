@@ -38,6 +38,7 @@ class DemoGraphTest {
                 "map",
                 "navigation",
                 "platform",
+                "push",
                 "sensors",
                 "webview",
             ),

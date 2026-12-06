@@ -111,8 +111,13 @@ private class MiuixWeftDesignSystem(
             colors = WeftColors(
                 primary = colors.primary,
                 onPrimary = colors.onPrimary,
-                secondary = colors.secondary,
-                onSecondary = colors.onSecondary,
+                // MIUIX's `secondary` is a neutral button/container fill (#E6E6E6 light, #505050
+                // dark), so it is not an accent a foreground can be drawn with. The accent that
+                // stays readable on both its surfaces is the content colour of its emphasis
+                // container, which is what Weft's secondary tint (secondary at 12% behind
+                // secondary-coloured text) needs.
+                secondary = colors.onTertiaryContainer,
+                onSecondary = colors.onPrimary,
                 background = colors.background,
                 onBackground = colors.onBackground,
                 surface = colors.surface,
@@ -122,8 +127,12 @@ private class MiuixWeftDesignSystem(
                 outline = colors.dividerLine,
                 error = colors.error,
                 onError = colors.onError,
-                success = colors.tertiaryContainer,
-                onSuccess = colors.onTertiaryContainer,
+                // MIUIX has no positive/status token: its tertiary container is a blue-tinted
+                // container, not a success colour. Each mode gets a green with a contrast ratio of
+                // at least 4.5:1 against its own background, so a success pill stays legible as a
+                // 12%-tinted fill and as text.
+                success = if (isDarkTheme) SuccessDark else SuccessLight,
+                onSuccess = if (isDarkTheme) OnSuccessDark else OnSuccessLight,
                 disabledContainer = colors.disabledSecondaryVariant,
                 onDisabled = colors.disabledOnSurface,
             ),
@@ -356,10 +365,16 @@ private class MiuixWeftDesignSystem(
         onClick: (() -> Unit)?,
         content: @Composable ColumnScope.() -> Unit,
     ) {
+        // MiuixCard defaults to insideMargin = PaddingValues(0.dp) and clips to its 16.dp corners,
+        // so content has to bring its own inset - the same 16.dp that Material 3 and Montage apply.
         if (onClick == null) {
-            MiuixCard(modifier = modifier) { content() }
+            MiuixCard(modifier = modifier) {
+                Column(modifier = Modifier.padding(CardContentPadding), content = content)
+            }
         } else {
-            MiuixCard(modifier = modifier, onClick = onClick) { content() }
+            MiuixCard(modifier = modifier, onClick = onClick) {
+                Column(modifier = Modifier.padding(CardContentPadding), content = content)
+            }
         }
     }
 
@@ -398,6 +413,20 @@ private class MiuixWeftDesignSystem(
         )
     }
 }
+
+private val CardContentPadding = 16.dp
+
+/** Success accent for the light scheme; 5.4:1 on MIUIX's light surface. */
+private val SuccessLight = Color(0xFF1E7A3C)
+
+/** Content drawn on [SuccessLight]. */
+private val OnSuccessLight = Color.White
+
+/** Success accent for the dark scheme; 6.9:1 on MIUIX's dark surface. */
+private val SuccessDark = Color(0xFF4CC26A)
+
+/** Content drawn on [SuccessDark]. */
+private val OnSuccessDark = Color(0xFF0A0A0A)
 
 private data class MiuixThemeTokens(
     override val isDark: Boolean,

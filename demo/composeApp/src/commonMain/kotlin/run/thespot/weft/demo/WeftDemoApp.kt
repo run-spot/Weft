@@ -18,6 +18,7 @@ import run.thespot.weft.demo.core.DemoSession
 import run.thespot.weft.navigation.WeftNavController
 import run.thespot.weft.navigation.WeftNavEntry
 import run.thespot.weft.navigation.WeftNavHost
+import run.thespot.weft.push.LocalPush
 import run.thespot.weft.sensor.gps.Gps
 
 /**
@@ -29,7 +30,8 @@ import run.thespot.weft.sensor.gps.Gps
  * 2. `getAll<WeftDemoEntry>()` collects every feature's demo, so the shell lists capabilities it does
  *    not know by name.
  * 3. The runtime installs exactly one design system, one game engine, and (only after the map page
- *    collected a key) one map provider - the ones the demo pages select - plus the two sensors.
+ *    collected a key) one map provider - the ones the demo pages select - plus the two sensors and
+ *    the local push runtime.
  *
  * Changing the design system, the game engine, or the map provider rebuilds the runtime with
  * `remember(key)`. The host is not wrapped in `key(weft)`, so a rebuild that leaves the theme in
@@ -65,6 +67,10 @@ public fun WeftDemoApp() {
                 }
                 install(Gps)
                 install(Bluetooth)
+                // LocalPush keeps weft-push installed without a Google services file, so the push
+                // demo can read the permission and post a notification. Remote delivery would
+                // replace it with FirebasePush; both provide PushPlugin.
+                install(LocalPush)
                 gameEngine.installer(this)
             }
         }

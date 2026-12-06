@@ -6,7 +6,8 @@
 
 ## Entry points
 
-- `PushPlugin.kt` defines the plugin contract, `FirebasePushConfig` (which carries the `desktop` and `web` blocks), and `FirebasePush`; `PushPlatformConfig.kt` defines `DesktopPushConfig`, `WebPushConfig`, and `PushStreamProtocol`.
+- `PushPlugin.kt` defines the plugin contract, `FirebasePushConfig` (which carries the `desktop` and `web` blocks), `FirebasePush`, and `PushEventHub`; `PushPlatformConfig.kt` defines `DesktopPushConfig`, `WebPushConfig`, and `PushStreamProtocol`.
+- `LocalPush.kt` defines `LocalPush`, the provider-free runtime: the same `PushPlugin` presentation, cancellation, and permission reads without a registration. `WeftPushAndroid.kt` holds the Android application context it needs (`WeftPushAndroid.initialize(context)`), which the Firebase adapter falls back to only when the app configured no `FirebaseApp`.
 - `PushMessageProcessor.kt` is the app-provided policy, and `PushPayloadCodec.kt` decodes the stream and browser payload envelope into `PushRemoteMessage`; both are used unchanged on every platform.
 - `WeftFirebaseMessagingService` and `AndroidPushNotificationService` handle Android delivery; the iOS payload path normalizes APNs content into the same message model.
 - `FirebasePush.jvm.kt` (`DesktopPushRuntime`) presents notifications through `DesktopNotificationDispatcher.kt` (macOS `osascript`, Windows PowerShell toast, Linux `notify-send`, or an explicit unsupported presenter) and reads `DesktopPushStream.kt` when `DesktopPushConfig.streamUrl` is set.
@@ -36,6 +37,7 @@
 - `cancelNotification` must state its platform limit rather than fail: Desktop cannot dismiss macOS or Windows notifications, Linux closes through `gdbus` when available, and Web closes its service-worker notifications by tag.
 - Add dependencies only to the source set that needs them.
 - Expose `FirebasePush` through a Koin `WeftContribution`; accept an optional app-provided `PushMessageProcessor` and retain the library default when no definition is present.
+- Keep `LocalPush` free of any provider SDK call: it must present, cancel, and read the permission through the same platform code `FirebasePush` uses, report `registrationId` as `null`, and answer `register()` with a `PushException` that names the provider adapter to install instead. A build installs one or the other - both provide `PushPlugin`.
 - Do not release the empty M0 scaffold.
 - Use Firebase Installation IDs for registration; do not introduce deprecated FCM token APIs.
 - Do not own or replace the app's `UNUserNotificationCenterDelegate`. iOS apps forward callbacks into the shared stream and decide foreground presentation.

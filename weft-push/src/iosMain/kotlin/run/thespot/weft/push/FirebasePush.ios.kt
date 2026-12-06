@@ -59,22 +59,8 @@ public fun FirebasePush.configure(): Unit {
  */
 @OptIn(ExperimentalForeignApi::class)
 public suspend fun FirebasePush.requestNotificationPermission(): PushPermissionStatus {
-    val center = UNUserNotificationCenter.currentNotificationCenter()
-    suspendCancellableCoroutine<Unit> { continuation ->
-        val options = UNAuthorizationOptionAlert or
-            UNAuthorizationOptionBadge or
-            UNAuthorizationOptionSound
-        center.requestAuthorizationWithOptions(options) { _, error ->
-            if (!continuation.isActive) return@requestAuthorizationWithOptions
-            if (error == null) {
-                continuation.resume(Unit)
-            } else {
-                continuation.resumeWithException(PushException(error.localizedDescription))
-            }
-        }
-    }
-
-    return IosFirebasePushRuntime(DefaultPushMessageProcessor).permissionStatus()
+    requestIosNotificationAuthorization()
+    return iosNotificationPermissionStatus()
 }
 
 /**
@@ -137,22 +123,54 @@ private class IosFirebasePushRuntime(
         }
     }
 
-    @OptIn(ExperimentalForeignApi::class)
-    override suspend fun permissionStatus(): PushPermissionStatus =
-        suspendCancellableCoroutine { continuation ->
-            UNUserNotificationCenter.currentNotificationCenter()
-                .getNotificationSettingsWithCompletionHandler { settings ->
-                    val status = when (settings?.authorizationStatus) {
-                        UNAuthorizationStatusAuthorized -> PushPermissionStatus.GRANTED
-                        UNAuthorizationStatusProvisional -> PushPermissionStatus.PROVISIONAL
-                        UNAuthorizationStatusEphemeral -> PushPermissionStatus.EPHEMERAL
-                        UNAuthorizationStatusDenied -> PushPermissionStatus.DENIED
-                        UNAuthorizationStatusNotDetermined -> PushPermissionStatus.NOT_DETERMINED
-                        else -> PushPermissionStatus.UNAVAILABLE
-                    }
-                    if (continuation.isActive) continuation.resume(status)
+    override suspend fun permissionStatus(): PushPermissionStatus = iosNotificationPermissionStatus()
+}
+
+/**
+ * Reads the iOS notification authorization without prompting.
+ *
+ * Shared by [FirebasePush] and [LocalPush]: the answer comes from `UNUserNotificationCenter`, not
+ * from the push provider, so both runtimes report the same state.
+ */
+@OptIn(ExperimentalForeignApi::class)
+internal suspend fun iosNotificationPermissionStatus(): PushPermissionStatus =
+    suspendCancellableCoroutine { continuation ->
+        UNUserNotificationCenter.currentNotificationCenter()
+            .getNotificationSettingsWithCompletionHandler { settings ->
+                val status = when (settings?.authorizationStatus) {
+                    UNAuthorizationStatusAuthorized -> PushPermissionStatus.GRANTED
+                    UNAuthorizationStatusProvisional -> PushPermissionStatus.PROVISIONAL
+                    UNAuthorizationStatusEphemeral -> PushPermissionStatus.EPHEMERAL
+                    UNAuthorizationStatusDenied -> PushPermissionStatus.DENIED
+                    UNAuthorizationStatusNotDetermined -> PushPermissionStatus.NOT_DETERMINED
+                    else -> PushPermissionStatus.UNAVAILABLE
                 }
+                if (continuation.isActive) continuation.resume(status)
+            }
+    }
+
+/**
+ * Shows the one-time iOS authorization prompt and waits until the user answers.
+ *
+ * iOS only shows it once; a denial is changed in Settings, which is why callers re-read
+ * [iosNotificationPermissionStatus] afterwards.
+ */
+@OptIn(ExperimentalForeignApi::class)
+internal suspend fun requestIosNotificationAuthorization() {
+    val center = UNUserNotificationCenter.currentNotificationCenter()
+    suspendCancellableCoroutine<Unit> { continuation ->
+        val options = UNAuthorizationOptionAlert or
+            UNAuthorizationOptionBadge or
+            UNAuthorizationOptionSound
+        center.requestAuthorizationWithOptions(options) { _, error ->
+            if (!continuation.isActive) return@requestAuthorizationWithOptions
+            if (error == null) {
+                continuation.resume(Unit)
+            } else {
+                continuation.resumeWithException(PushException(error.localizedDescription))
+            }
         }
+    }
 }
 
 /**
