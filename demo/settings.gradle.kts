@@ -30,7 +30,16 @@ rootProject.name = "weft-demo"
 // app-level state, each :feature-* module owns its demo screen and its own Koin module, and
 // :composeApp collects the registrations with getAll<WeftDemoEntry>().
 include(":demo-core")
-include(":feature-designsystem", ":feature-webview", ":feature-map", ":feature-navigation", ":feature-sensors", ":feature-platform", ":feature-game-bevy")
+include(
+    ":feature-designsystem",
+    ":feature-webview",
+    ":feature-map",
+    ":feature-navigation",
+    ":feature-sensors",
+    ":feature-push",
+    ":feature-platform",
+    ":feature-game-bevy",
+)
 include(":composeApp", ":androidApp", ":iosApp")
 
 includeBuild("..") {

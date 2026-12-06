@@ -10,21 +10,20 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import com.google.firebase.FirebaseApp
 
 internal actual suspend fun showPlatformPushNotification(notification: PushNotificationRequest) {
-    AndroidPushNotificationService.show(FirebaseApp.getInstance().applicationContext, notification)
+    AndroidPushNotificationService.show(androidPushContext(), notification)
 }
 
 internal actual suspend fun cancelPlatformPushNotification(id: String) {
-    AndroidPushNotificationService.cancel(FirebaseApp.getInstance().applicationContext, id)
+    AndroidPushNotificationService.cancel(androidPushContext(), id)
 }
 
 internal actual suspend fun cancelAllPlatformPushNotifications() {
-    AndroidPushNotificationService.cancelAll(FirebaseApp.getInstance().applicationContext)
+    AndroidPushNotificationService.cancelAll(androidPushContext())
 }
 
-private object AndroidPushNotificationService {
+internal object AndroidPushNotificationService {
     private const val TAG = "weft.push"
     private const val PREFERENCES = "weft_push_notifications"
     private const val OWNED_IDS_KEY = "owned_ids"
@@ -109,6 +108,30 @@ private object AndroidPushNotificationService {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         ownedIds(context).forEach { id -> manager.cancel("$TAG:$id", 0) }
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().remove(OWNED_IDS_KEY).apply()
+    }
+
+    /**
+     * The platform's current authorization to show user-visible notifications.
+     *
+     * On Android 13 and newer the runtime `POST_NOTIFICATIONS` grant decides it; on every version
+     * the user can also switch the app's notifications off in settings, which the notification
+     * manager reports.
+     */
+    fun permissionStatus(context: Context): PushPermissionStatus {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return PushPermissionStatus.DENIED
+        }
+        val manager = context.getSystemService(NotificationManager::class.java)
+            ?: return PushPermissionStatus.UNAVAILABLE
+        return if (manager.areNotificationsEnabled()) {
+            PushPermissionStatus.GRANTED
+        } else {
+            PushPermissionStatus.DENIED
+        }
     }
 
     private fun ownedIds(context: Context): Set<String> =

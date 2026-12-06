@@ -95,13 +95,14 @@ internal fun PlatformDemoScreen(
 
         DemoCard(
             title = "Push",
-            caption = "weft-push wraps Firebase Cloud Messaging. It needs a Google services configuration and notification permission.",
+            caption = "weft-push presents local notifications without a provider; remote delivery through Firebase Cloud Messaging needs a Google services configuration.",
         ) {
             WeftText(
                 text = if (push == null) {
-                    "Not installed in this demo: the page does not ship a Firebase project. Install FirebasePush to register an installation, receive notifications, and show local notifications."
+                    "Not installed in this demo. Install LocalPush for local notifications, or FirebasePush to register an installation and receive provider push."
                 } else {
-                    "Installed. Registration id: ${push.registrationId.value?.value ?: "not registered"}."
+                    "Installed. Registration id: ${push.registrationId.value?.value ?: "not registered"}. " +
+                        "The Push entry asks for notification permission and posts a local notification."
                 },
                 role = WeftTextRole.Body,
             )

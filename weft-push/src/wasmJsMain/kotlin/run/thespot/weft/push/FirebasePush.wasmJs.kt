@@ -154,6 +154,8 @@ private val browserJson = Json {
 internal class WebPushRuntime(
     override val messageProcessor: PushMessageProcessor,
     private val config: WebPushConfig,
+    /** `false` keeps the browser notification APIs but never subscribes to Web Push. */
+    private val subscribesToWebPush: Boolean = true,
 ) : PushPlugin {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var pollingJob: Job? = null
@@ -167,6 +169,7 @@ internal class WebPushRuntime(
     override val notifications: Flow<PushNotification> = PushEventHub.notifications
 
     override suspend fun register() {
+        if (!subscribesToWebPush) throw PushException(LOCAL_PUSH_REGISTER_MESSAGE)
         if (!webPushSupported()) {
             PushEventHub.onUnregistered()
             return
