@@ -55,7 +55,7 @@ Keep the package dependency, `.swiftpm-locks/default/swiftImport/Package.resolve
 
 ## Weft Live Activity façade
 
-The live-activity candidate keeps its local SwiftPM package at
+The live-activity candidate keeps its SwiftPM package at
 `weft-live/iosInterop/WeftLiveKit`. The package targets iOS 16.1 and provides:
 
 - `WeftLiveActivityBridge`, an Objective-C-compatible result/callback façade for start, update,
@@ -68,9 +68,11 @@ The live-activity candidate keeps its local SwiftPM package at
 
 The consuming app must add `NSSupportsLiveActivities`, register the widget in its WidgetBundle,
 route the optional deep link, and link the same package into both the app and widget extension.
-This checked-in package is an integration source, not a versioned remote SwiftPM distribution.
-`:weft-live` is included in the current BOM and coordinated release through the enabled release
-gate; a separate external consumer still needs to prove the remote package/linkage path.
+In-repository builds declare the checked-in package, and release builds declare
+`https://github.com/run-spot/Weft.git` at the release tag through the root `Package.swift` catalog,
+so Maven consumers resolve a versioned remote source from `swiftpm-metadata.json` instead of a
+local build-machine path. `:weft-live` is included in the current BOM and coordinated release
+through the enabled release gate.
 The generated `KotlinMultiplatformLinkedPackage` umbrella currently links both the live and Kakao
 map products, so that combined package has an iOS 16.1 deployment floor even for consumers that
 only call the map API. Its generated Kakao SwiftPM wrapper also reports iOS 16.1, while the

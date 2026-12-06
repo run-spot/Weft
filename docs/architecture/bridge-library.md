@@ -35,6 +35,9 @@ Use the smallest useful structure for each provider:
   iosInterop/<Facade>/  # SwiftPM package with narrow Objective-C-visible façade
 ~~~
 
+A module that ships such a façade also lists its product and target in the root `Package.swift`
+catalog, which is what remote consumers resolve at the release tag.
+
 Connect the common API with expect/actual or an injected platform provider when appropriate. Choose based on SDK lifecycle and testability. Do not start with a generic provider framework or combine multiple native SDKs in one artifact. Keep the app dependency allowlist closed: apps consume approved Weft artifacts rather than depending directly on vendor SDKs.
 
 ## Distribution units
@@ -61,12 +64,12 @@ ID `0` is used consistently), with API 36 `ProgressStyle` promotion when availab
 notification fallback on older releases. Samsung Now Bar/Now Brief placement remains OEM policy;
 the adapter uses only public notification APIs and does not promise private Samsung behavior.
 
-The Apple adapter uses the local `WeftLiveKit` SwiftPM façade. ActivityKit owns the native activity
+The Apple adapter uses the `WeftLiveKit` SwiftPM façade. ActivityKit owns the native activity
 identity and content state, while the façade serializes native writes and exposes only
 Objective-C-compatible callbacks to Kotlin. The façade also ships generic Lock Screen and Dynamic
 Island views, but the app owns WidgetBundle registration, branding, the `NSSupportsLiveActivities`
-Info.plist key, and deep-link handling. The package is source-checkout-only in this milestone and
-is not a release-ready transitive Maven dependency.
+Info.plist key, and deep-link handling. The root `Package.swift` catalog exposes the same package
+sources to remote resolution, so Maven consumers depend on it at the release tag.
 
 ## Pilot acceptance criteria
 
