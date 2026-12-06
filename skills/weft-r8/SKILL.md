@@ -140,7 +140,8 @@ The Rust loop calls four methods on the Kotlin object it was handed, by name and
 (`runtime/src/ffi.rs` hands the object to `bridge::install_callback`, and `runtime/src/bridge.rs`
 calls `onReady`, `onFrame`, `onMessage`, `onError`). R8 cannot see those calls, and the failure is
 swallowed (`let _ = env.call_method(...)`), so an obfuscated build does not crash: the surface stays
-in `Loading` or the HUD never sees a frame.
+in `Loading` or the HUD never sees a frame. [The Bevy skill](../weft-game-bevy/SKILL.md) owns that
+wiring; this section owns the keep.
 
 ```proguard
 # Called by name from libweft_bevy_runtime.so; JNI cannot see the rename.

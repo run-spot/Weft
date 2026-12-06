@@ -38,6 +38,9 @@ not change and still get the duplicate-install failure if two engines meet.
   violation, not a shortcut.
 - Do not add a Compose library for the HUD. The overlay is Weft UI (`WeftButton`, `WeftText`,
   `WeftTheme` tokens) inside the app's design system.
+- Fetch real CC0 models, sprites, FX, and sounds with `assetkit` instead of inventing placeholder
+  art; [the assetkit skill](../assetkit/SKILL.md) owns that workflow. It is a dev-time CLI, never a
+  game or app dependency.
 
 ## Android: Unity as a Library
 
@@ -154,7 +157,10 @@ one string. Keep the protocol small and documented on both sides.
 ## Bevy: the Rust engine leaf
 
 `:weft-game:bevy` implements the same contract and runs on Android only. It is the choice when the
-game is a Bevy app rather than a Unity export.
+game is a Bevy app rather than a Unity export. [The Bevy skill](../weft-game-bevy/SKILL.md) owns the
+end-to-end wiring - the plugin, the `libweft_bevy_runtime.so` build, the `SurfaceView` and
+`ANativeWindow` path, the bridge, and the `BevyNativeCallback` R8 keep - and this section is the
+summary.
 
 - The leaf ships no engine binary. Build `libweft_bevy_runtime.so` from `weft-game/bevy/runtime`
   with `./gradlew :weft-game:bevy:buildBevyRust` (or the script directly), then package
