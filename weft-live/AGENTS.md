@@ -65,7 +65,7 @@ resolve the ActivityKit façade from this repository at the release tag through 
 ./gradlew :weft-live:checkPomFileForWasmJsPublication
 swift test --package-path weft-live/iosInterop/WeftLiveKit
 # Release mode (remote catalog) writes a Remote dependency into the published metadata.
-./gradlew "-PVERSION_NAME=<release tag>" :weft-live:generateSwiftPmMetadataJson
+./gradlew "-PVERSION_NAME=<release tag>" :weft-live:serializeSwiftPMDependenciesMetadata
 ```
 
 The Kotlin SwiftPM import is an Alpha feature on the repository's pinned Kotlin toolchain. Do not
