@@ -500,6 +500,41 @@ class KakaoMapIosCoordinatorTest {
     }
 
     @Test
+    fun renderFailureMessageCarriesTheNativeCauseTypeAndMessage() {
+        val host = FakeKakaoMapIosHost()
+        val errors = mutableListOf<Throwable>()
+        val coordinator = coordinator(host)
+        coordinator.onWindowAttached(width = 320.0, height = 640.0)
+        host.ready(KakaoMapIosZoomBounds(min = 2, max = 18))
+        host.failNextRender = IllegalArgumentException("camera render failed")
+
+        coordinator.update(state(zoom = 8f), content(marker("changed")), onError = { errors += it })
+
+        val error = assertIs<KakaoMapException>(errors.single())
+        assertEquals(
+            "Kakao Maps iOS surface operation failed: " +
+                "IllegalArgumentException: camera render failed",
+            error.message,
+        )
+        assertIs<IllegalArgumentException>(error.cause)
+    }
+
+    @Test
+    fun nativeErrorWithoutAMessageStillNamesTheExceptionType() {
+        val host = FakeKakaoMapIosHost()
+        val errors = mutableListOf<Throwable>()
+        val coordinator = coordinator(host, onError = { errors += it })
+        coordinator.onWindowAttached(width = 320.0, height = 640.0)
+        val failure = IllegalStateException()
+
+        host.fail(failure)
+
+        val error = assertIs<KakaoMapException>(errors.single())
+        assertEquals("Kakao Maps iOS surface operation failed: IllegalStateException", error.message)
+        assertSame(failure, error.cause)
+    }
+
+    @Test
     fun lateCallbacksAfterResetAreIgnoredAndResetIsIdempotent() {
         val host = FakeKakaoMapIosHost()
         val errors = mutableListOf<Throwable>()

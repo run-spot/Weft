@@ -441,7 +441,11 @@ private fun List<MapMarker>.toIosMarkerMap(): Map<String, MapMarker> = linkedMap
 }
 
 private fun Throwable.asKakaoMapException(): KakaoMapException =
-    this as? KakaoMapException ?: KakaoMapException("Kakao Maps iOS surface operation failed.", this)
+    this as? KakaoMapException
+        ?: KakaoMapException(
+            "Kakao Maps iOS surface operation failed: ${surfaceFailureDetail()}",
+            this,
+        )
 
 internal fun dispatchToMainThread(block: () -> Unit) {
     if (NSThread.isMainThread) {

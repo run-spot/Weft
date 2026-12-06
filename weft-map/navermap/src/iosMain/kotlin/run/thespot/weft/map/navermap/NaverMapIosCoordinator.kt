@@ -219,7 +219,11 @@ internal class NaverMapIosCoordinator(
 }
 
 private fun Throwable.asNaverMapIosException(): NaverMapException =
-    this as? NaverMapException ?: NaverMapException("Naver Maps iOS surface operation failed.", this)
+    this as? NaverMapException
+        ?: NaverMapException(
+            "Naver Maps iOS surface operation failed: ${surfaceFailureDetail()}",
+            this,
+        )
 
 @OptIn(ExperimentalForeignApi::class)
 private fun dispatchNaverIosToMainThread(block: () -> Unit) {
