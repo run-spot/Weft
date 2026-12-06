@@ -231,6 +231,26 @@ class NaverMapAndroidCoordinatorTest {
     }
 
     @Test
+    fun nativeFailureMessageCarriesTheNativeCauseTypeAndMessage() {
+        val host = FakeNaverMapAndroidHost()
+        val errors = mutableListOf<Throwable>()
+        val coordinator = coordinator(host, onError = { errors += it })
+        coordinator.onAttach()
+        coordinator.onResume()
+        host.ready()
+
+        host.fail(IllegalArgumentException("camera render failed"))
+
+        val error = assertIs<NaverMapException>(errors.single())
+        assertEquals(
+            "Naver Maps Android surface operation failed: " +
+                "IllegalArgumentException: camera render failed",
+            error.message,
+        )
+        assertIs<IllegalArgumentException>(error.cause)
+    }
+
+    @Test
     fun reportsDistinctFailuresAfterSuccessfulRecovery() {
         val host = FakeNaverMapAndroidHost()
         val errors = mutableListOf<Throwable>()

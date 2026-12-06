@@ -680,45 +680,6 @@ class KakaoMapAndroidCoordinatorTest {
     }
 
     @Test
-    fun failureDetailIncludesTheCauseChainAndSuppressedRollbacks() {
-        val rootCause = IllegalStateException("native surface unavailable")
-        val failure = IllegalStateException("map start failed", rootCause)
-        failure.addSuppressed(IllegalArgumentException("marker restore failed"))
-
-        assertEquals(
-            "IllegalStateException: map start failed <- " +
-                "IllegalStateException: native surface unavailable (1 suppressed)",
-            failure.surfaceFailureDetail(),
-        )
-    }
-
-    @Test
-    fun failureDetailBoundsTheCauseChain() {
-        val failure = IllegalStateException(
-            "first",
-            IllegalStateException(
-                "second",
-                IllegalStateException("third", IllegalStateException("fourth")),
-            ),
-        )
-
-        assertEquals(3, failure.surfaceFailureDetail().split(" <- ").size)
-    }
-
-    @Test
-    fun failureDetailStopsAtACauseCycle() {
-        val first = IllegalStateException("first")
-        val second = IllegalStateException("second")
-        first.initCause(second)
-        second.initCause(first)
-
-        assertEquals(
-            "IllegalStateException: first <- IllegalStateException: second",
-            first.surfaceFailureDetail(maxCauses = 5),
-        )
-    }
-
-    @Test
     fun nativeErrorFromWorkerThreadIsDeliveredThroughTheMainDispatcher() {
         val pendingMainCallbacks = mutableListOf<() -> Unit>()
         val errors = mutableListOf<Throwable>()

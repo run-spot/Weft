@@ -25,6 +25,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class NaverMapIosCoordinatorTest {
@@ -121,6 +122,25 @@ class NaverMapIosCoordinatorTest {
 
         assertEquals(2, errors.size)
         assertEquals("second render failed", errors.last().cause?.message)
+    }
+
+    @Test
+    fun nativeFailureMessageCarriesTheNativeCauseTypeAndMessage() {
+        val host = FakeHost()
+        val errors = mutableListOf<Throwable>()
+        val coordinator = coordinator(host, onError = errors::add)
+        coordinator.onWindowAttached(320.0, 640.0)
+        host.ready()
+
+        host.fail(IllegalArgumentException("camera render failed"))
+
+        val error = assertIs<NaverMapException>(errors.single())
+        assertEquals(
+            "Naver Maps iOS surface operation failed: " +
+                "IllegalArgumentException: camera render failed",
+            error.message,
+        )
+        assertIs<IllegalArgumentException>(error.cause)
     }
 
     @Test

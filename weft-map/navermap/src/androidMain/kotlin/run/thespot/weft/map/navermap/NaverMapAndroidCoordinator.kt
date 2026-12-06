@@ -277,7 +277,10 @@ private fun CameraPosition.normalizeFor(bounds: NaverMapCameraBounds): CameraPos
 
 private fun Throwable.asNaverMapException(): NaverMapException =
     this as? NaverMapException
-        ?: NaverMapException("Naver Maps Android surface operation failed.", this)
+        ?: NaverMapException(
+            "Naver Maps Android surface operation failed: ${surfaceFailureDetail()}",
+            this,
+        )
 
 private fun dispatchToMainThread(block: () -> Unit) {
     val mainLooper = Looper.getMainLooper()
