@@ -50,8 +50,10 @@ jobs:
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-37.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Verify SwiftPM façade
-        run: swift test --package-path weft-live/iosInterop/WeftLiveKit
+      - name: Verify SwiftPM façades
+        run: |
+          swift test --package-path weft-live/iosInterop/WeftLiveKit
+          swift test --package-path weft-billing/iosInterop/WeftBillingKit
       - name: Verify Apple frameworks and Kotlin interop builds
         run: >-
           ./gradlew
@@ -71,6 +73,9 @@ jobs:
           :weft-navigation:compileKotlinIosSimulatorArm64
           :weft-webview:compileKotlinIosArm64
           :weft-webview:compileKotlinIosSimulatorArm64
+          :weft-billing:linkDebugFrameworkIosArm64
+          :weft-billing:linkDebugFrameworkIosSimulatorArm64
+          :weft-billing:compileTestKotlinIosSimulatorArm64
           :weft-push:linkDebugFrameworkIosArm64
           :weft-push:linkDebugFrameworkIosSimulatorArm64
           :weft-live:linkDebugFrameworkIosArm64
