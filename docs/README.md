@@ -20,6 +20,7 @@
 - [Push notifications](architecture/push-notifications.md)
 - [Billing and purchases](architecture/billing.md)
 - [Biometrics and the platform secure store](architecture/biometrics.md)
+- [Sharing and deep links](architecture/share.md)
 - [Sensor capabilities](architecture/sensors.md)
 - [Bluetooth capability](architecture/bluetooth.md)
 - [Game engines](architecture/games.md)
