@@ -39,6 +39,7 @@ dependencies {
         api(project(":weft-navigation"))
         api(project(":weft-webview"))
         api(project(":weft-billing"))
+        api(project(":weft-ads"))
         if (weftLiveReleaseEnabled.get()) {
             api(project(":weft-live"))
         }

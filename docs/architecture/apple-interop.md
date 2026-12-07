@@ -39,6 +39,12 @@ The API may preserve familiar Android behavior and results. Do not expose Contex
 
 As of 2026-11-26, Kotlin's official documentation labels SwiftPM dependency import into KMP modules as Alpha and describes KGP 2.5.0-RC as the documented trial version. Weft has an observed pilot on its pinned KGP 2.4.21 / Gradle 9.7.0 / AGP 9.3.1 tuple, importing KakaoMapsSDK-SPM 2.12.19. The iOS device and simulator frameworks compiled and linked with a 13.0 deployment minimum; a fresh Xcode simulator consumer build included the SDK resource bundle and its `assets/KakaoMapsSDKBundle.plist`. This establishes local integration on that tuple, not general Kotlin support or release readiness. The test sources compile, but simulator runtime tests are not supported on this Intel host; a published remote Maven consumer and Apple Silicon runtime CI remain release gates.
 
+`:weft-ads` follows the same path with a vendor product rather than a Weft façade: it declares
+`swift-package-manager-google-mobile-ads` 13.13.0 and imports the `GoogleMobileAds` Clang module into
+`iosMain`, because the SDK's banner and full-screen classes are Objective-C. The module needs no
+Swift wrapper, so it adds no product to the root `Package.swift` catalog; the generated linked
+package carries the vendor product beside the live and Kakao products and keeps its iOS 16.1 floor.
+
 This path imports Clang/Objective-C APIs; do not assume all pure Swift APIs become visible to Kotlin. If a required SDK exposes only Swift APIs, create a minimal SwiftPM façade whose public API is Objective-C-compatible, then import that façade into the KMP bridge module. The façade adapts SDK calls only; app behavior remains in Kotlin.
 
 The Kotlin guide also warns that exporting a KMP module that uses SwiftPM import as a Swift package is not yet supported and may not work. An integration that works inside an app does not prove that the same module can be redistributed as a bridge library.

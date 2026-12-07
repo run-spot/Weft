@@ -20,6 +20,7 @@ jna = "5.17.0"
 material3 = "1.9.0"
 miuix = "0.9.4"
 billing-client = "8.3.0"
+play-services-ads = "25.5.0"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -62,6 +63,7 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 montage-kmp = { module = "run.thespot.montage:montage-kmp", version.ref = "montage" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 billing-client = { module = "com.android.billingclient:billing", version.ref = "billing-client" }
+play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "play-services-ads" }
 
 [plugins]
 koin-compiler = { id = "io.insert-koin.compiler.plugin", version.ref = "koin-compiler" }
