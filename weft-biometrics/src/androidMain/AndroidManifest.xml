@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- A normal permission the library declares so an app that installs Biometrics can prompt.
+         The user still confirms or refuses each prompt; this grants no data by itself. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+</manifest>

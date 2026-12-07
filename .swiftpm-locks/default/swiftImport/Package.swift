@@ -14,6 +14,7 @@ let package = Package(
   ],
   dependencies: [
     .package(path: "subpackages/_weft-billing"),
+    .package(path: "subpackages/_weft-biometrics"),
     .package(path: "subpackages/_weft-ads"),
     .package(path: "subpackages/_weft-live"),
     .package(path: "subpackages/_weft-map_kakaomap"),
@@ -25,6 +26,7 @@ let package = Package(
       name: "KotlinMultiplatformLinkedPackage",
       dependencies: [
         .product(name: "_weft-billing", package: "_weft-billing"),
+        .product(name: "_weft-biometrics", package: "_weft-biometrics"),
         .product(name: "_weft-ads", package: "_weft-ads"),
         .product(name: "_weft-live", package: "_weft-live"),
         .product(name: "_weft-map_kakaomap", package: "_weft-map_kakaomap"),

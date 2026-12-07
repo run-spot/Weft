@@ -41,6 +41,7 @@ dependencies {
         api(project(":weft-billing"))
         api(project(":weft-ads"))
         api(project(":weft-media"))
+        api(project(":weft-biometrics"))
         if (weftLiveReleaseEnabled.get()) {
             api(project(":weft-live"))
         }
