@@ -27,7 +27,7 @@ An application imports the calendar-versioned platform and omits versions on the
 
 ~~~kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.3"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }
@@ -79,7 +79,7 @@ Gradle consumers import the BOM and omit the versions on selected artifacts:
 
 ~~~kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.3"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
     implementation("run.thespot.weft:weft-gps")
@@ -100,7 +100,7 @@ dependencyResolutionManagement {
 }
 
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.3"))
     implementation("run.thespot.weft:weft-navermap")
 }
 ~~~
