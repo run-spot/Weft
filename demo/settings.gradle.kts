@@ -39,6 +39,8 @@ include(
     ":feature-push",
     ":feature-platform",
     ":feature-game-bevy",
+    ":feature-ads",
+    ":feature-billing",
 )
 include(":composeApp", ":androidApp", ":iosApp")
 
@@ -59,5 +61,7 @@ includeBuild("..") {
         substitute(module("run.thespot.weft:weft-live")).using(project(":weft-live"))
         substitute(module("run.thespot.weft:weft-game-unity")).using(project(":weft-game:unity"))
         substitute(module("run.thespot.weft:weft-game-bevy")).using(project(":weft-game:bevy"))
+        substitute(module("run.thespot.weft:weft-ads")).using(project(":weft-ads"))
+        substitute(module("run.thespot.weft:weft-billing")).using(project(":weft-billing"))
     }
 }

@@ -25,6 +25,12 @@
         android:label="Weft Demo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- The Google Mobile Ads SDK reads its application ID from this meta-data and fails to
+             initialize without it. The value is Google's public sample ID; a real app supplies its
+             own through the admobAppId manifest placeholder. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"

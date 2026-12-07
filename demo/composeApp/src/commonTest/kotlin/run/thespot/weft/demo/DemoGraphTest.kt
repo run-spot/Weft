@@ -33,6 +33,8 @@ class DemoGraphTest {
 
         assertEquals(
             listOf(
+                "ads",
+                "billing",
                 "design-system",
                 "game-bevy",
                 "map",

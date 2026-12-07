@@ -28,7 +28,7 @@ kotlin {
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.configureEach {
-            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=13.0"
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=16.1"
         }
         target.binaries.framework {
             baseName = "WeftDemo"
@@ -53,6 +53,8 @@ kotlin {
             implementation(project(":feature-push"))
             implementation(project(":feature-platform"))
             implementation(project(":feature-game-bevy"))
+            implementation(project(":feature-ads"))
+            implementation(project(":feature-billing"))
 
             implementation("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
             implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")

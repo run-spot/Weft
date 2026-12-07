@@ -16,8 +16,10 @@ artifacts under `weft-*` stay free of demo code.
 `demo-core` holds the `WeftDemoEntry` contract, the app-level `DemoSession`, the shared routes, and
 the shared screen frame. Each `feature-*` module owns one capability tour and registers it with Koin.
 `composeApp` collects the registrations with `getAll<WeftDemoEntry>()` and renders the catalog, the
-detail route, and the Weft runtime. `androidApp` and `iosApp` are the platform entry points; read the
-`AGENTS.md` of the module you are changing next to this file.
+detail route, and the Weft runtime. `androidApp` and `iosApp` are the platform entry points; they
+also carry the process-wide configuration the ad and billing surfaces need (the AdMob application
+ID and the Play Billing/Activity wiring on Android, `GADApplicationIdentifier` and the ads SDK start
+on iOS). Read the `AGENTS.md` of the module you are changing next to this file.
 
 ## Rules
 

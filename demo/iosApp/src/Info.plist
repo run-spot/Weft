@@ -22,8 +22,10 @@
 	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>MinimumOSVersion</key>
-	<string>15.0</string>
+	<string>16.1</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Weft Demo scans for nearby Bluetooth LE peripherals to show the weft-bluetooth capability.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

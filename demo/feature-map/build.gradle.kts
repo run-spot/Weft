@@ -21,7 +21,7 @@ kotlin {
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.configureEach {
-            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=13.0"
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=16.1"
         }
     }
 
