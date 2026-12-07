@@ -244,26 +244,31 @@ public class WeftDeepLinkHandler internal constructor(
         detach()
         pumpJob = scope.launch {
             while (isActive) {
-                val waiting = mutableState.first {
+                mutableState.first {
                     it is WeftDeepLinkState.Pending &&
                         it.cause == WeftDeepLinkPendingCause.HostNotReady
-                } as WeftDeepLinkState.Pending
-                if (host.backStackSize() > 0) {
-                    navigate(generation, waiting.link, waiting.route, lastLaunchMode)
-                    continue
                 }
                 var waited = 0L
-                while (isActive && waited < config.hostReadyTimeoutMillis) {
-                    delay(HOST_POLL_MILLIS)
-                    waited += HOST_POLL_MILLIS
-                    if (host.backStackSize() > 0) {
-                        navigate(generation, waiting.link, waiting.route, lastLaunchMode)
+                while (isActive) {
+                    // Re-read the pending link on every poll: a newer link replaces it, and the
+                    // replaced one must never be the route that opens.
+                    val pending = mutableState.value as? WeftDeepLinkState.Pending
+                    if (pending == null || pending.cause != WeftDeepLinkPendingCause.HostNotReady) {
                         break
                     }
+                    if (host.backStackSize() > 0) {
+                        navigate(generation, pending.link, pending.route, lastLaunchMode)
+                        break
+                    }
+                    if (waited >= config.hostReadyTimeoutMillis) {
+                        // The host never attached inside the timeout. The link is kept, not dropped:
+                        // a later attach, the next link, or resume() can still take it.
+                        mutableState.first { it !== pending }
+                        break
+                    }
+                    delay(HOST_POLL_MILLIS)
+                    waited += HOST_POLL_MILLIS
                 }
-                // The host never attached inside the timeout. The link is kept, not dropped: a later
-                // attach, the next link, or resume() can still take it.
-                mutableState.first { it !== waiting }
             }
         }
     }

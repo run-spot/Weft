@@ -242,14 +242,23 @@ class WeftDeepLinkHandlerTest {
 
     @Test
     fun theLastLinkWins() = runTest {
-        val host = FakeHost().apply { attachHost(RecordRoute("root")) }
-        val handler = WeftDeepLinkHandler(resolver(), host, emptyList(), config(), directScope())
+        val host = FakeHost()
+        val scope = directScope()
+        val handler = WeftDeepLinkHandler(resolver(), host, emptyList(), config(), scope)
+        handler.attach(scope)
 
         handler.handle("weft://record/1")
         handler.handle("weft://record/2")
+
+        val pending = handler.state.value
+        assertTrue(pending is WeftDeepLinkState.Pending, "was $pending")
+
+        host.attachHost(RecordRoute("root"))
+        advanceTimeBy(100L)
         advanceUntilIdle()
 
         assertEquals(listOf<NavKey>(RecordRoute("2")), host.pushed)
+        assertTrue(handler.state.value is WeftDeepLinkState.Handled, "was ${handler.state.value}")
     }
 
     @Test
