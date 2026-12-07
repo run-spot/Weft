@@ -73,7 +73,7 @@ internal actual fun WeftPlatformAdBanner(
 
     DesktopBannerCard(
         banner = banner,
-        modifier = modifier,
+        modifier = modifier.height(state.request.size.heightDp.dp),
         onClick = {
             onEvent(WeftAdEvent.Clicked(state.request.adUnitId))
             if (clickHandler != null) {
@@ -95,7 +95,6 @@ internal fun DesktopBannerCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(WeftAdSize.Banner.heightDp.dp)
             .background(Color(0xFFFFFFFF), RoundedCornerShape(8.dp))
             .border(1.dp, Color(0xFFD8DEE6), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)

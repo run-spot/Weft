@@ -62,11 +62,3 @@ public fun weftAdFailureReasonFor(code: Int): WeftAdFailureReason = when (code) 
     3 -> WeftAdFailureReason.NoFill
     else -> WeftAdFailureReason.PlatformFailure
 }
-
-internal fun WeftAdFailure.asException(): WeftAdException =
-    WeftAdException(reason = reason, message = message, code = code)
-
-internal fun Throwable.toPlatformAdFailure(message: String): WeftAdFailure = WeftAdFailure(
-    reason = WeftAdFailureReason.PlatformFailure,
-    message = "$message: ${this::class.simpleName ?: "unknown error"}",
-)
