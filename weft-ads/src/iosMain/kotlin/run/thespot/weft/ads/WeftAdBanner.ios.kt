@@ -9,7 +9,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
+import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
 import platform.Foundation.NSError
 import platform.darwin.NSObject
 import swiftPMImport.run.thespot.weft.weft.ads.GADAdSizeBanner
@@ -49,11 +51,12 @@ internal actual fun WeftPlatformAdBanner(
 }
 
 /** Maps a Weft banner format to the AdMob iOS size. */
-internal fun WeftAdSize.toGADAdSize(): swiftPMImport.run.thespot.weft.weft.ads.GADAdSize = when (this) {
-    WeftAdSize.Banner -> GADAdSizeBanner
-    WeftAdSize.LargeBanner -> GADAdSizeLargeBanner
-    WeftAdSize.MediumRectangle -> GADAdSizeMediumRectangle
-}
+internal fun WeftAdSize.toGADAdSize(): CValue<swiftPMImport.run.thespot.weft.weft.ads.GADAdSize> =
+    when (this) {
+        WeftAdSize.Banner -> GADAdSizeBanner.readValue()
+        WeftAdSize.LargeBanner -> GADAdSizeLargeBanner.readValue()
+        WeftAdSize.MediumRectangle -> GADAdSizeMediumRectangle.readValue()
+    }
 
 /** Owns one `GADBannerView` and reports its load lifecycle. */
 private class IosBannerAdHost(
