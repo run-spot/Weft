@@ -37,6 +37,10 @@ android {
             // The only native library here is the Bevy runtime, and it is built for arm64.
             abiFilters += "arm64-v8a"
         }
+
+        // Google's published sample AdMob application ID. A real app replaces it with its own:
+        // the Play-services Ads SDK reads it from this meta-data and crashes on startup without it.
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
     }
 
     sourceSets["main"].jniLibs.srcDir(bevyJniLibs)
@@ -54,6 +58,8 @@ dependencies {
     implementation(project(":composeApp"))
     // The activity initializes the adapters it installs: the two sensors and the notification
     // service that presents local push notifications.
+    implementation("run.thespot.weft:weft-ads:0.1.0-SNAPSHOT")
+    implementation("run.thespot.weft:weft-billing:0.1.0-SNAPSHOT")
     implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
     implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
     implementation("run.thespot.weft:weft-push:0.1.0-SNAPSHOT")

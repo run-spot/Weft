@@ -17,6 +17,7 @@ import platform.UIKit.UIResponder
 import platform.UIKit.UIResponderMeta
 import platform.UIKit.UIScreen
 import platform.UIKit.UIWindow
+import run.thespot.weft.ads.initializeWeftAds
 import run.thespot.weft.demo.WeftDemoApp
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
@@ -47,6 +48,9 @@ class WeftDemoAppDelegate @ObjCObjectBase.OverrideInit constructor() :
         application: UIApplication,
         didFinishLaunchingWithOptions: Map<Any?, *>?,
     ): Boolean {
+        // The Google Mobile Ads SDK reads GADApplicationIdentifier from Info.plist and must start
+        // before the first request; the demo's ads page then shows Google's test ads.
+        initializeWeftAds()
         val window = UIWindow(frame = UIScreen.mainScreen.bounds)
         window.rootViewController = ComposeUIViewController { WeftDemoApp() }
         appWindow = window

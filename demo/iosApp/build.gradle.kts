@@ -56,6 +56,8 @@ kotlin {
         target.binaries.executable {
             baseName = "WeftDemo"
             entryPoint = "run.thespot.weft.demo.ios.main"
+            // The app links weft-billing's Swift package, whose deployment target is iOS 16.1.
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=16.1"
         }
     }
 
@@ -63,6 +65,8 @@ kotlin {
         iosMain.dependencies {
             implementation(project(":composeApp"))
             implementation(libs.compose.ui)
+            // The app bootstrap starts the ads SDK, so the entry point names weft-ads itself.
+            implementation("run.thespot.weft:weft-ads:0.1.0-SNAPSHOT")
         }
     }
 }
