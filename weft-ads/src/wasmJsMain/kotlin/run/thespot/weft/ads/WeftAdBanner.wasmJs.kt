@@ -54,6 +54,7 @@ internal actual fun WeftPlatformAdBanner(
 
     val containerId = remember(state) { "weft-ad-slot-${nextAdSlotId()}" }
     val heightDp = state.request.size.heightDp
+    val lastBounds = remember(containerId) { AdSlotBounds() }
 
     Box(
         modifier = modifier
@@ -61,19 +62,20 @@ internal actual fun WeftPlatformAdBanner(
             .height(heightDp.dp)
             .onGloballyPositioned { coordinates ->
                 val bounds = coordinates.boundsInWindow()
-                placeAdContainer(
-                    id = containerId,
+                lastBounds.update(
                     left = bounds.left.toDouble(),
                     top = bounds.top.toDouble(),
                     width = bounds.width.toDouble(),
                     height = bounds.height.toDouble(),
                 )
+                lastBounds.place(containerId)
             },
     )
 
     DisposableEffect(containerId, slot) {
         state.update(WeftAdLoadState.Loading)
         createAdContainer(containerId)
+        lastBounds.place(containerId)
         val markup = when (slot) {
             is AdSenseSlot.Unit -> adSenseUnitMarkup(slot)
             is AdSenseSlot.Html -> slot.html
@@ -114,6 +116,28 @@ internal actual fun WeftPlatformAdBanner(
         // is treated as a delivered slot so the module does not blame the app for an async timeout.
         state.update(WeftAdLoadState.Loaded)
         latestOnEvent(WeftAdEvent.Loaded(state.request.adUnitId))
+    }
+}
+
+/** The last window bounds of the Compose slot, replayed when the DOM container is recreated. */
+private class AdSlotBounds {
+    private var left: Double = 0.0
+    private var top: Double = 0.0
+    private var width: Double = 0.0
+    private var height: Double = 0.0
+    private var known: Boolean = false
+
+    fun update(left: Double, top: Double, width: Double, height: Double) {
+        this.left = left
+        this.top = top
+        this.width = width
+        this.height = height
+        known = true
+    }
+
+    fun place(containerId: String) {
+        if (!known) return
+        placeAdContainer(containerId, left, top, width, height)
     }
 }
 
