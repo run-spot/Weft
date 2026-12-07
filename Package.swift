@@ -13,6 +13,7 @@ let package = Package(
     products: [
         .library(name: "WeftLiveKit", targets: ["WeftLiveKit"]),
         .library(name: "WeftBillingKit", targets: ["WeftBillingKit"]),
+        .library(name: "WeftBiometricsKit", targets: ["WeftBiometricsKit"]),
     ],
     targets: [
         .target(
@@ -32,6 +33,15 @@ let package = Package(
             name: "WeftBillingKitTests",
             dependencies: ["WeftBillingKit"],
             path: "weft-billing/iosInterop/WeftBillingKit/Tests/WeftBillingKitTests"
+        ),
+        .target(
+            name: "WeftBiometricsKit",
+            path: "weft-biometrics/iosInterop/WeftBiometricsKit/Sources/WeftBiometricsKit"
+        ),
+        .testTarget(
+            name: "WeftBiometricsKitTests",
+            dependencies: ["WeftBiometricsKit"],
+            path: "weft-biometrics/iosInterop/WeftBiometricsKit/Tests/WeftBiometricsKitTests"
         ),
     ]
 )

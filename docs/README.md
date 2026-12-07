@@ -19,6 +19,7 @@
 - [Media: photo picker, camera, and image transforms](architecture/media.md)
 - [Push notifications](architecture/push-notifications.md)
 - [Billing and purchases](architecture/billing.md)
+- [Biometrics and the platform secure store](architecture/biometrics.md)
 - [Sensor capabilities](architecture/sensors.md)
 - [Bluetooth capability](architecture/bluetooth.md)
 - [Game engines](architecture/games.md)

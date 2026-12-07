@@ -45,6 +45,13 @@ As of 2026-11-26, Kotlin's official documentation labels SwiftPM dependency impo
 Swift wrapper, so it adds no product to the root `Package.swift` catalog; the generated linked
 package carries the vendor product beside the live and Kakao products and keeps its iOS 16.1 floor.
 
+`:weft-biometrics` keeps a Swift façade for a different reason: `LAContext` is object-oriented and
+Objective-C-visible already, but every Keychain call takes CF dictionaries and a completion handler,
+which is clearer in Swift than in Kotlin/Native. `weft-biometrics/iosInterop/WeftBiometricsKit`
+therefore owns `LAContext` and `SecItem*` behind an Objective-C-compatible bridge, and `iosMain`
+receives strings and hexadecimal values only. The façade carries its own Swift tests over a fake
+driver, so the Keychain itself is not touched by a test.
+
 This path imports Clang/Objective-C APIs; do not assume all pure Swift APIs become visible to Kotlin. If a required SDK exposes only Swift APIs, create a minimal SwiftPM façade whose public API is Objective-C-compatible, then import that façade into the KMP bridge module. The façade adapts SDK calls only; app behavior remains in Kotlin.
 
 The Kotlin guide also warns that exporting a KMP module that uses SwiftPM import as a Swift package is not yet supported and may not work. An integration that works inside an app does not prove that the same module can be redistributed as a bridge library.
