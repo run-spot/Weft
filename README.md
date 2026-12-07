@@ -276,7 +276,7 @@ Latest published release: **0.4.3**. It publishes the whole coordinated set: `we
 
 ```kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.0"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.3"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }
