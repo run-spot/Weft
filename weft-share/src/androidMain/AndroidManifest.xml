@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      The share sheet hands a target app a readable content URI for each shared file, so the file
+      never leaves the app's cache and no storage permission is required of the app by this module.
+      The authority is derived from the consuming application's id.
+    -->
+    <provider
+        android:name="androidx.core.content.FileProvider"
+        android:authorities="${applicationId}.weft.share"
+        android:exported="false"
+        android:grantUriPermissions="true">
+        <meta-data
+            android:name="android.support.FILE_PROVIDER_PATHS"
+            android:resource="@xml/weft_share_file_paths" />
+    </provider>
+
+</manifest>

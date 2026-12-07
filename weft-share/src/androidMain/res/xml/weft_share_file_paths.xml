@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The share sheet writes the files it hands to a target into cacheDir/weft-share and shares only that
+  directory. The name matches AndroidWeftShareSheet.kt's CACHE_DIRECTORY constant.
+-->
+<paths>
+    <cache-path
+        name="weft_share_cache"
+        path="weft-share/" />
+</paths>
