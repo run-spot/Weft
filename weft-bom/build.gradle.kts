@@ -38,6 +38,7 @@ dependencies {
         api(project(":weft-bluetooth"))
         api(project(":weft-navigation"))
         api(project(":weft-webview"))
+        api(project(":weft-billing"))
         if (weftLiveReleaseEnabled.get()) {
             api(project(":weft-live"))
         }

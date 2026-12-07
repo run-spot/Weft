@@ -12,6 +12,7 @@ let package = Package(
     platforms: [.iOS("16.1"), .macOS("10.15")],
     products: [
         .library(name: "WeftLiveKit", targets: ["WeftLiveKit"]),
+        .library(name: "WeftBillingKit", targets: ["WeftBillingKit"]),
     ],
     targets: [
         .target(
@@ -22,6 +23,15 @@ let package = Package(
             name: "WeftLiveKitTests",
             dependencies: ["WeftLiveKit"],
             path: "weft-live/iosInterop/WeftLiveKit/Tests/WeftLiveKitTests"
+        ),
+        .target(
+            name: "WeftBillingKit",
+            path: "weft-billing/iosInterop/WeftBillingKit/Sources/WeftBillingKit"
+        ),
+        .testTarget(
+            name: "WeftBillingKitTests",
+            dependencies: ["WeftBillingKit"],
+            path: "weft-billing/iosInterop/WeftBillingKit/Tests/WeftBillingKitTests"
         ),
     ]
 )

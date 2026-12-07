@@ -16,6 +16,7 @@
 - [Navigation 3 and transition policy](architecture/navigation.md)
 - [WebView capability and keyed pooling](architecture/webview.md)
 - [Push notifications](architecture/push-notifications.md)
+- [Billing and purchases](architecture/billing.md)
 - [Sensor capabilities](architecture/sensors.md)
 - [Bluetooth capability](architecture/bluetooth.md)
 - [Game engines](architecture/games.md)
