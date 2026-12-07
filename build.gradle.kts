@@ -19,6 +19,7 @@ val weftLibraryProjects = listOf(
     ":weft-navigation",
     ":weft-webview",
     ":weft-billing",
+    ":weft-ads",
 )
 val weftLiveReleaseEnabled = providers.gradleProperty("weftLiveReleaseEnabled")
     .map(String::toBoolean)
@@ -42,6 +43,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-navigation:publishToMavenCentral",
             ":weft-webview:publishToMavenCentral",
             ":weft-billing:publishToMavenCentral",
+            ":weft-ads:publishToMavenCentral",
             ":weft-gradle-plugin:publishToMavenCentral",
             ":weft-bom:publishToMavenCentral",
         ),
@@ -268,6 +270,7 @@ tasks.register("verifyWeftBomPublication") {
                     "weft-navigation",
                     "weft-webview",
                     "weft-billing",
+                    "weft-ads",
                 ),
             )
             if (weftLiveReleaseEnabled.get()) add("weft-live")
