@@ -14,6 +14,7 @@ import platform.UIKit.UIViewController
 import platform.darwin.NSObject
 import swiftPMImport.run.thespot.weft.weft.ads.GADAdReward
 import swiftPMImport.run.thespot.weft.weft.ads.GADFullScreenContentDelegateProtocol
+import swiftPMImport.run.thespot.weft.weft.ads.GADFullScreenPresentingAdProtocol
 import swiftPMImport.run.thespot.weft.weft.ads.GADInterstitialAd
 import swiftPMImport.run.thespot.weft.weft.ads.GADRewardedAd
 
@@ -50,6 +51,7 @@ private class IosInterstitialAdController(
     )
     private val presenter = IosFullScreenContentDelegate(
         onImpression = session::markImpression,
+        onClicked = session::markClicked,
         onDismissed = session::markDismissed,
         onFailed = session::markFailed,
     )
@@ -123,6 +125,7 @@ private class IosRewardedAdController(
     )
     private val presenter = IosFullScreenContentDelegate(
         onImpression = session::markImpression,
+        onClicked = session::markClicked,
         onDismissed = session::markDismissed,
         onFailed = session::markFailed,
     )
@@ -176,10 +179,10 @@ private class IosRewardedAdController(
             return
         }
         session.markShowing()
-        loadedAd.presentFromRootViewController(
-            rootViewController,
-            userDidEarnRewardHandler = { reward -> session.markReward(reward.toWeftAdReward()) },
-        )
+        val reward = loadedAd.adReward
+        loadedAd.presentFromRootViewController(rootViewController) {
+            session.markReward(reward.toWeftAdReward())
+        }
     }
 
     override fun dispose() {
@@ -203,19 +206,24 @@ internal fun GADAdReward.toWeftAdReward(): WeftAdReward = WeftAdReward(
  */
 private class IosFullScreenContentDelegate(
     private val onImpression: () -> Unit,
+    private val onClicked: () -> Unit,
     private val onDismissed: () -> Unit,
     private val onFailed: (WeftAdFailure) -> Unit,
 ) : NSObject(), GADFullScreenContentDelegateProtocol {
-    override fun adWillPresentFullScreenContent(ad: GADFullScreenContentDelegateProtocol) {
+    override fun adDidRecordImpression(ad: GADFullScreenPresentingAdProtocol) {
         onImpression()
     }
 
-    override fun adDidDismissFullScreenContent(ad: GADFullScreenContentDelegateProtocol) {
+    override fun adDidRecordClick(ad: GADFullScreenPresentingAdProtocol) {
+        onClicked()
+    }
+
+    override fun adDidDismissFullScreenContent(ad: GADFullScreenPresentingAdProtocol) {
         onDismissed()
     }
 
     override fun ad(
-        ad: GADFullScreenContentDelegateProtocol,
+        ad: GADFullScreenPresentingAdProtocol,
         didFailToPresentFullScreenContentWithError: NSError,
     ) {
         onFailed(didFailToPresentFullScreenContentWithError.toWeftAdFailure("Ad presentation failed"))
