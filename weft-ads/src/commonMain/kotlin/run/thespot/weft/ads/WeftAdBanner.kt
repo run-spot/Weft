@@ -97,7 +97,7 @@ internal fun WeftAdPlaceholder(
     modifier: Modifier,
     message: String,
 ) {
-    val loadState by state.loadState.collectAsState()
+    val loadState: WeftAdLoadState = state.loadState.collectAsState().value
     val status = when (loadState) {
         WeftAdLoadState.Idle -> "Ad slot"
         WeftAdLoadState.Loading -> "Loading ad"
