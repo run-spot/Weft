@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The camera launcher writes captures into cacheDir/weft-media and shares only that directory with
+  the camera app. The name matches AndroidCamera.kt's CACHE_DIRECTORY constant.
+-->
+<paths>
+    <cache-path
+        name="weft_media_capture"
+        path="weft-media/" />
+</paths>

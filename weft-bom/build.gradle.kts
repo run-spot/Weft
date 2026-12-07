@@ -40,6 +40,7 @@ dependencies {
         api(project(":weft-webview"))
         api(project(":weft-billing"))
         api(project(":weft-ads"))
+        api(project(":weft-media"))
         if (weftLiveReleaseEnabled.get()) {
             api(project(":weft-live"))
         }
