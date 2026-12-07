@@ -15,6 +15,7 @@
 - [Map APIs and provider support](architecture/maps.md)
 - [Navigation 3 and transition policy](architecture/navigation.md)
 - [WebView capability and keyed pooling](architecture/webview.md)
+- [Ads: AdMob, Desktop banner providers, and Web AdSense slots](architecture/ads.md)
 - [Push notifications](architecture/push-notifications.md)
 - [Billing and purchases](architecture/billing.md)
 - [Sensor capabilities](architecture/sensors.md)

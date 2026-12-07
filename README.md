@@ -238,6 +238,7 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 | `:weft-game:bevy` | `weft-game-bevy` | `WeftGameEngine` capability: `SurfaceView` + `ANativeWindow` into an app-built Rust Bevy runtime on Android, `Unsupported` elsewhere, `BevyRuntime` frame stats for the HUD | ✓ | stub | stub | stub |
 | `:weft-webview` | `weft-webview` | System web view: Android `WebView`, iOS `WKWebView`, Desktop `WKWebView`/WebView2/WebKitGTK, browser frame; observable state, navigator, callbacks, keyed view pooling | ✓ | ✓ | ✓ | ✓ |
 | `:weft-billing` | `weft-billing` | `PurchaseManager` over Google Play Billing and StoreKit 2, with a hosted web checkout for Desktop and Web and a `WeftPurchaseButton` | ✓ | ✓ | ✓ | ✓ |
+| `:weft-ads` | `weft-ads` | AdMob banner, interstitial, and rewarded ads with a shared Compose surface, a Desktop banner provider, and a Web AdSense/HTML slot provider | ✓ | ✓ | provider | provider |
 | `:weft-live` | `weft-live` | Live activities: Android Live Update notifications, Apple ActivityKit | ✓ | ✓ | — | — |
 | `:weft-gradle-plugin` | `weft-gradle-plugin` | `run.thespot.weft.verify` — the five `verifyWeft*` tasks | JVM build plugin | | | |
 | `:weft-bom` | `weft-bom` | Version constraints for the libraries above | metadata only | | | |
@@ -323,7 +324,8 @@ scripts/weft.py        profiles / plan / scaffold / verify CLI
 scripts/verify.sh      repo verification: profiles, docs, skills, links, module landmarks
 build-logic/           weft.* Gradle conventions (KMP, Desktop+Wasm, Compose, Koin, publishing)
 weft-core, weft-navigation, weft-designsystem/*, weft-map/*, weft-sensor/*, weft-game/*, weft-login,
-weft-push, weft-bluetooth, weft-webview, weft-billing, weft-live, weft-gradle-plugin, weft-bom
+weft-push, weft-bluetooth, weft-webview, weft-billing, weft-live, weft-ads, weft-gradle-plugin, weft-bom
+weft-push, weft-bluetooth, weft-webview, weft-live, weft-ads, weft-gradle-plugin, weft-bom
 demo/                  local Gradle composite consumer for the modules
 ```
 
