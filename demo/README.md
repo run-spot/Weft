@@ -17,6 +17,8 @@ changing their Maven coordinates.
 | `:feature-sensors` | `weft-gps` location stream and `weft-bluetooth` BLE scan, the runtime permission requests the two need, and the typed permission failures. |
 | `:feature-platform` | Login, push, live activity and game engine contract status, plus the game controller and message bridge. |
 | `:feature-game-bevy` | The Bevy engine on Android: the engine switch between Unity and Bevy, the native 3D scene with its fps/state badge, and the SPEED/COLOR/PING controls in the panel beside it. |
+| `:feature-ads` | `weft-ads` banner (three sizes), interstitial and rewarded placements filled with Google's published test ad units, plus the library's load state, phases and event log. |
+| `:feature-billing` | `weft-billing` over a mock store and the platform store: a sample catalog, one purchase button per product, restore and completion. |
 | `:composeApp` | The shell: Koin module list, Weft runtime, scaffold, navigation host, catalog list. |
 | `:androidApp`, `:iosApp` | The two platform entry points. |
 
