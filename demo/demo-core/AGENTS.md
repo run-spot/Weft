@@ -11,8 +11,10 @@ installed design system, game engine and map provider (`DemoSession`), the map p
 its key, the map error slot, and the snackbar. It also owns the two navigation routes
 (`DemoCatalogRoute`, `DemoDetailRoute`) and the shared screen frame (`DemoPage` with its optional
 fixed viewport and action bar, `DemoCard` with its folded details, `DemoValueRow`, `DemoPill`,
-`DemoStatusRow`) and the shared controls (`DemoOptionRow`, `DemoSwatchRow`, `DemoTextField`,
-`DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog`, plus the `formatBytes`/`formatPixels`
+`DemoStatusRow`, `DemoSection` with the edge-to-edge block the design system's own components are
+drawn in and `DemoInset` for a page's own cards and controls) and the shared controls
+(`DemoOptionRow`, `DemoSwatchRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`,
+`DemoDestructiveDialog`, plus the `formatBytes`/`formatPixels`
 number formats and `formatClockUtc`) so the feature modules do not each reinvent a top bar, a status
 pill, or an option row. `DemoDesignSystem`, `DemoGameEngine` and `DemoMapProvider` map
 each published leaf to the plugin object the app installs.
@@ -25,8 +27,13 @@ each published leaf to the plugin object the app installs.
 - `DemoDesignSystem` / `DemoGameEngine` / `DemoMapProvider` - each published leaf with the installer
   the app runs.
 - `DemoCatalogRoute` / `DemoDetailRoute` - the app's two `NavKey` routes.
-- `DemoPage`, `DemoCard`, `DemoPill`, `DemoTone`, `DemoValueRow`, `DemoStatusRow`, `DemoBackButton` -
-  shared UI.
+- `DemoPage`, `DemoCard`, `DemoPill`, `DemoTone`, `DemoValueRow`, `DemoStatusRow`, `DemoBackButton`,
+  `DemoSection`, `DemoInset`, `DemoPageInset` - shared UI. `DemoSection` is the edge-to-edge block the
+  design system's own rows, chips and bars are drawn in: a page that uses it passes
+  `contentInset = 0.dp` and keeps its cards in `DemoInset`. `DemoValueRow(amount = true)` prints a
+  price or a count in `WeftTextRole.Amount`.
+- `DemoIcons` - the three 24 dp vectors the demo hands to `WeftBottomNavigation`, because Weft ships
+  no icon set and a `WeftNavItem` takes an `ImageVector` the app owns.
 - `DemoOptionRow`, `DemoSwatchRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`,
   `DemoDestructiveDialog` - shared controls: a labelled exclusive choice, a labelled colour row, a
   labelled field with its error, a setting row the whole row toggles, an empty list whose action is a

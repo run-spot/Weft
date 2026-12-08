@@ -1,14 +1,18 @@
 package run.thespot.weft.demo.feature.designsystem
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,17 +20,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftAnnotatedText
+import run.thespot.weft.core.designsystem.WeftBottomNavigation
 import run.thespot.weft.core.designsystem.WeftBottomSheet
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftCard
+import run.thespot.weft.core.designsystem.WeftChip
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftDivider
+import run.thespot.weft.core.designsystem.WeftListItem
+import run.thespot.weft.core.designsystem.WeftNavItem
+import run.thespot.weft.core.designsystem.WeftPersistentSheet
+import run.thespot.weft.core.designsystem.WeftSkeleton
+import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftSwitch
 import run.thespot.weft.core.designsystem.WeftText
@@ -34,9 +52,13 @@ import run.thespot.weft.core.designsystem.WeftTextField
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoDesignSystem
+import run.thespot.weft.demo.core.DemoIcons
+import run.thespot.weft.demo.core.DemoInset
 import run.thespot.weft.demo.core.DemoPage
+import run.thespot.weft.demo.core.DemoPageInset
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
+import run.thespot.weft.demo.core.DemoSection
 import run.thespot.weft.demo.core.DemoSession
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
@@ -47,6 +69,12 @@ import run.thespot.weft.demo.core.DemoValueRow
  * The switcher does not restyle this screen alone: the choice goes into [DemoSession], the app
  * rebuilds its Weft runtime with the selected leaf, and `WeftApp` re-applies that system's theme.
  * Every screen in the demo is written against `Weft*` components, so the whole app changes with it.
+ *
+ * The screen is the one place the demo shows the design system's own components rather than the
+ * demo's cards: a list row, a chip, a skeleton, a state view, a persistent sheet and a bar are drawn
+ * edge to edge, so their inset, separator, and chevron come from the installed leaf instead of from
+ * a card. Everything that is a control of the demo's own (a field, a button, an explanation) stays
+ * in [DemoInset] at the page's margin.
  */
 @Composable
 internal fun DesignSystemDemoScreen(
@@ -59,148 +87,347 @@ internal fun DesignSystemDemoScreen(
     var switchChecked by remember { mutableStateOf(true) }
     var sheetVisible by remember { mutableStateOf(false) }
     var dialogVisible by remember { mutableStateOf(false) }
+    var selectedChip by remember { mutableStateOf(ChipLabels.first()) }
+    var bottomTab by remember { mutableStateOf(0) }
+    var sheetExpanded by remember { mutableStateOf(false) }
+    val navItems = remember {
+        listOf(
+            WeftNavItem(label = "Home", icon = DemoIcons.Home),
+            WeftNavItem(label = "Search", icon = DemoIcons.Search),
+            WeftNavItem(label = "My", icon = DemoIcons.Profile),
+        )
+    }
+    // One annotated string for the price and its link: the amount is emphasised and keeps tabular
+    // figures by the run's own font setting, the unit stays quiet, and the policy is a link rather
+    // than a second button.
+    val annotatedPrice = remember(theme.colors.primary, theme.colors.onSurfaceVariant) {
+        buildAnnotatedString {
+            withStyle(
+                SpanStyle(
+                    color = theme.colors.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
+            ) {
+                append("₩12,000")
+            }
+            withStyle(SpanStyle(color = theme.colors.onSurfaceVariant)) {
+                append(" · 3 items · ")
+            }
+            withLink(LinkAnnotation.Url("https://github.com/run-spot/Weft")) {
+                withStyle(SpanStyle(color = theme.colors.primary)) {
+                    append("refund policy")
+                }
+            }
+        }
+    }
 
     DemoPage(
         title = "Design systems",
         subtitle = "One Weft runtime installs one design system; the demo rebuilds it on every switch.",
         onBack = onBack,
+        contentInset = 0.dp,
     ) {
-        DemoCard(title = "Installed design system") {
-            WeftText(designSystem.displayName, role = WeftTextRole.Headline)
-            Spacer(Modifier.height(10.dp))
-            DemoValueRow("plugin id", designSystem.id)
-            Spacer(Modifier.height(6.dp))
-            DemoValueRow("theme id", theme.designSystemId)
-            Spacer(Modifier.height(6.dp))
-            DemoValueRow("dark scheme", theme.isDark.toString())
-            Spacer(Modifier.height(6.dp))
-            DemoValueRow("preferred dark", designSystem.preferredDarkTheme?.toString() ?: "follow system")
+        DemoInset {
+            DemoCard(title = "Installed design system") {
+                WeftText(designSystem.displayName, role = WeftTextRole.Headline)
+                Spacer(Modifier.height(10.dp))
+                DemoValueRow("plugin id", designSystem.id)
+                Spacer(Modifier.height(6.dp))
+                DemoValueRow("theme id", theme.designSystemId)
+                Spacer(Modifier.height(6.dp))
+                DemoValueRow("dark scheme", theme.isDark.toString())
+                Spacer(Modifier.height(6.dp))
+                DemoValueRow("preferred dark", designSystem.preferredDarkTheme?.toString() ?: "follow system")
+            }
+
+            DemoCard(
+                title = "Switch at runtime",
+                caption = "The app installs the selected leaf, so the tokens, components and controls below are redrawn by that library.",
+            ) {
+                DemoDesignSystem.entries.forEach { option ->
+                    val active = option == session.designSystem
+                    WeftCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            session.selectDesignSystem(option)
+                            // The runtime rebuild is all this switch does. The host is not wrapped in
+                            // key(weft), so a rebuild that keeps the composition leaves the saved back
+                            // stack untouched; if the new theme recreates the host it starts at the
+                            // catalog, which keeps the top bar's Back meaningful either way. Resetting
+                            // the stack here would be the bug: replaceAll(this page) leaves no route
+                            // for Back to return to.
+                            session.snackbar.show("${option.label} installed")
+                        },
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                WeftText(option.label, role = WeftTextRole.Label)
+                                Spacer(Modifier.height(3.dp))
+                                WeftText(option.note, role = WeftTextRole.Caption)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            DemoPill(
+                                label = if (active) "Installed" else "Install",
+                                tone = if (active) DemoTone.Success else DemoTone.Neutral,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
         }
 
-        DemoCard(
-            title = "Switch at runtime",
-            caption = "The app installs the selected leaf, so the tokens, buttons, cards and bars below are redrawn by that library.",
+        DemoSection(
+            title = "Rows · WeftListItem",
+            caption = "A row meets the screen edge and keeps its own inset, separator and chevron, " +
+                "so a list has one density in every app.",
         ) {
-            DemoDesignSystem.entries.forEach { option ->
-                val active = option == session.designSystem
-                WeftCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        session.selectDesignSystem(option)
-                        // The runtime rebuild is all this switch does. The host is not wrapped in
-                        // key(weft), so a rebuild that keeps the composition leaves the saved back
-                        // stack untouched; if the new theme recreates the host it starts at the
-                        // catalog, which keeps the top bar's Back meaningful either way. Resetting
-                        // the stack here would be the bug: replaceAll(this page) leaves no route
-                        // for Back to return to.
-                        session.snackbar.show("${option.label} installed")
-                    },
+            WeftListItem(
+                headline = "Delivery address",
+                supporting = "110 Sejong-daero, Jung-gu, Seoul",
+                showsChevron = true,
+                divider = true,
+                onClick = { session.snackbar.show("Address row tapped") },
+            )
+            WeftListItem(
+                headline = "Order 2026-1208-0142",
+                supporting = "Two items · arriving today",
+                trailing = { DemoPill("In transit", DemoTone.Notice) },
+                divider = true,
+                onClick = { session.snackbar.show("Order row tapped") },
+            )
+            WeftListItem(
+                headline = "Weekly digest",
+                supporting = "Sent on Monday morning",
+                trailing = {
+                    WeftSwitch(checked = switchChecked, onCheckedChange = { switchChecked = it })
+                },
+                divider = true,
+            )
+            WeftListItem(
+                headline = "Balance",
+                trailing = { WeftText("₩12,400", role = WeftTextRole.Amount) },
+            )
+        }
+
+        DemoSection(
+            title = "Chips · WeftChip",
+            caption = "A chip is a choice that stays. The selected state is drawn and announced by the " +
+                "component, so the screen passes no colour and no role.",
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = DemoPageInset),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChipLabels.forEach { label ->
+                    WeftChip(
+                        label = label,
+                        selected = selectedChip == label,
+                        onClick = { selectedChip = label },
+                    )
+                }
+            }
+        }
+
+        DemoSection(
+            title = "States · WeftSkeleton and WeftStateView",
+            caption = "A skeleton holds the shape of content that is loading; a state view says what " +
+                "is missing and the way out of it.",
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = DemoPageInset),
+            ) {
+                WeftSkeleton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                WeftSkeleton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp),
+                )
+                Spacer(Modifier.height(18.dp))
+                WeftStateView(
+                    title = "No saved places",
+                    body = "Saved places appear here after you save one. The explanation is cut after " +
+                        "two lines by the component.",
+                    actionLabel = "Find a place",
+                    onAction = { session.snackbar.show("Find a place tapped") },
+                    secondaryActionLabel = "Clear filters",
+                    onSecondaryAction = { session.snackbar.show("Filters cleared") },
+                )
+            }
+        }
+
+        DemoSection(
+            title = "Amount · WeftTextRole.Amount",
+            caption = "Tabular figures keep a column of numbers on one edge, so a value that ticks " +
+                "does not shuffle the text beside it.",
+        ) {
+            Column(modifier = Modifier.padding(horizontal = DemoPageInset)) {
+                DemoValueRow("Starter", "₩1,200", amount = true)
+                Spacer(Modifier.height(6.dp))
+                DemoValueRow("Standard", "₩12,000", amount = true)
+                Spacer(Modifier.height(6.dp))
+                DemoValueRow("Supporter", "₩2,500", amount = true)
+                Spacer(Modifier.height(14.dp))
+                WeftAnnotatedText(text = annotatedPrice, role = WeftTextRole.Body)
+                Spacer(Modifier.height(6.dp))
+                WeftText(
+                    text = "One string, three spans: the amount, the count, and a link the text draws " +
+                        "itself.",
+                    role = WeftTextRole.Caption,
+                )
+            }
+        }
+
+        DemoSection(
+            title = "Sheet and bar",
+            caption = "A persistent sheet leaves the surface behind it live and moves between two rest " +
+                "positions; the bar switches one of two to five destinations.",
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp),
+            ) {
+                WeftSurface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = theme.colors.surfaceVariant,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            WeftText(option.label, role = WeftTextRole.Label)
-                            Spacer(Modifier.height(3.dp))
-                            WeftText(option.note, role = WeftTextRole.Caption)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        DemoPill(
-                            label = if (active) "Installed" else "Install",
-                            tone = if (active) DemoTone.Success else DemoTone.Neutral,
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        WeftText(
+                            text = "The map surface keeps its taps: there is no scrim over it.",
+                            role = WeftTextRole.Caption,
+                            modifier = Modifier.padding(horizontal = DemoPageInset),
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                WeftPersistentSheet(
+                    expanded = sheetExpanded,
+                    onExpandedChange = { sheetExpanded = it },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    WeftText("Nearby places", role = WeftTextRole.Title)
+                    Spacer(Modifier.height(4.dp))
+                    WeftText(
+                        text = "Four places within 500 m. Drag the handle to expand this sheet; the " +
+                            "surface behind it still receives taps.",
+                        role = WeftTextRole.Caption,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    WeftButton(
+                        text = "Show the list",
+                        onClick = { session.snackbar.show("Show the list tapped") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
+            WeftBottomNavigation(
+                items = navItems,
+                selectedIndex = bottomTab,
+                onSelect = { bottomTab = it },
+            )
         }
 
-        DemoCard(title = "Type scale") {
-            WeftText("Headline", role = WeftTextRole.Headline)
-            Spacer(Modifier.height(6.dp))
-            WeftText("Title", role = WeftTextRole.Title)
-            Spacer(Modifier.height(6.dp))
-            WeftText("Body text is drawn by the installed design system.", role = WeftTextRole.Body)
-            Spacer(Modifier.height(6.dp))
-            WeftText("Label", role = WeftTextRole.Label)
-            Spacer(Modifier.height(6.dp))
-            WeftText("Caption", role = WeftTextRole.Caption)
-        }
-
-        DemoCard(title = "Colour tokens") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ColorSwatch("primary", theme.colors.primary)
-                ColorSwatch("secondary", theme.colors.secondary)
-                ColorSwatch("surface", theme.colors.surfaceVariant)
-                ColorSwatch("error", theme.colors.error)
+        DemoInset {
+            DemoCard(title = "Type scale") {
+                WeftText("Headline", role = WeftTextRole.Headline)
+                Spacer(Modifier.height(6.dp))
+                WeftText("Title", role = WeftTextRole.Title)
+                Spacer(Modifier.height(6.dp))
+                WeftText("Body text is drawn by the installed design system.", role = WeftTextRole.Body)
+                Spacer(Modifier.height(6.dp))
+                WeftText("Label", role = WeftTextRole.Label)
+                Spacer(Modifier.height(6.dp))
+                WeftText("Caption", role = WeftTextRole.Caption)
+                Spacer(Modifier.height(6.dp))
+                WeftText("₩12,000", role = WeftTextRole.Amount)
             }
-        }
 
-        DemoCard(title = "Buttons") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DemoCard(title = "Colour tokens") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ColorSwatch("primary", theme.colors.primary)
+                    ColorSwatch("secondary", theme.colors.secondary)
+                    ColorSwatch("surface", theme.colors.surfaceVariant)
+                    ColorSwatch("error", theme.colors.error)
+                }
+            }
+
+            DemoCard(title = "Buttons") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WeftButton(
+                        text = "Primary",
+                        onClick = { session.snackbar.show("Primary pressed") },
+                    )
+                    WeftButton(
+                        text = "Secondary",
+                        onClick = { session.snackbar.show("Secondary pressed") },
+                        variant = WeftButtonVariant.Secondary,
+                    )
+                    WeftButton(
+                        text = "Text",
+                        onClick = { session.snackbar.show("Text pressed") },
+                        variant = WeftButtonVariant.Text,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 WeftButton(
-                    text = "Primary",
-                    onClick = { session.snackbar.show("Primary pressed") },
+                    text = "Disabled",
+                    enabled = false,
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            DemoCard(title = "Input") {
+                WeftTextField(
+                    value = fieldValue,
+                    onValueChange = { fieldValue = it },
+                    placeholder = "Type something",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WeftText("WeftSwitch", role = WeftTextRole.Label, modifier = Modifier.weight(1f))
+                    WeftSwitch(checked = switchChecked, onCheckedChange = { switchChecked = it })
+                }
+                Spacer(Modifier.height(6.dp))
+                WeftText("checked = $switchChecked", role = WeftTextRole.Caption)
+            }
+
+            DemoCard(title = "Overlays") {
                 WeftButton(
-                    text = "Secondary",
-                    onClick = { session.snackbar.show("Secondary pressed") },
+                    text = "Open bottom sheet",
+                    onClick = { sheetVisible = true },
+                    modifier = Modifier.fillMaxWidth(),
                     variant = WeftButtonVariant.Secondary,
                 )
+                Spacer(Modifier.height(8.dp))
                 WeftButton(
-                    text = "Text",
-                    onClick = { session.snackbar.show("Text pressed") },
-                    variant = WeftButtonVariant.Text,
+                    text = "Open dialog",
+                    onClick = { dialogVisible = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = WeftButtonVariant.Secondary,
                 )
+                Spacer(Modifier.height(8.dp))
+                WeftButton(
+                    text = "Show snackbar",
+                    onClick = { session.snackbar.show("A design-system snackbar") },
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = WeftButtonVariant.Secondary,
+                )
+                Spacer(Modifier.height(14.dp))
+                WeftDivider()
+                Spacer(Modifier.height(10.dp))
+                WeftText("The divider above is WeftDivider, not a box with a background.", role = WeftTextRole.Caption)
             }
-            Spacer(Modifier.height(10.dp))
-            WeftButton(
-                text = "Disabled",
-                enabled = false,
-                onClick = {},
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        DemoCard(title = "Input") {
-            WeftTextField(
-                value = fieldValue,
-                onValueChange = { fieldValue = it },
-                placeholder = "Type something",
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WeftText("WeftSwitch", role = WeftTextRole.Label, modifier = Modifier.weight(1f))
-                WeftSwitch(checked = switchChecked, onCheckedChange = { switchChecked = it })
-            }
-            Spacer(Modifier.height(6.dp))
-            WeftText("checked = $switchChecked", role = WeftTextRole.Caption)
-        }
-
-        DemoCard(title = "Overlays") {
-            WeftButton(
-                text = "Open bottom sheet",
-                onClick = { sheetVisible = true },
-                modifier = Modifier.fillMaxWidth(),
-                variant = WeftButtonVariant.Secondary,
-            )
-            Spacer(Modifier.height(8.dp))
-            WeftButton(
-                text = "Open dialog",
-                onClick = { dialogVisible = true },
-                modifier = Modifier.fillMaxWidth(),
-                variant = WeftButtonVariant.Secondary,
-            )
-            Spacer(Modifier.height(8.dp))
-            WeftButton(
-                text = "Show snackbar",
-                onClick = { session.snackbar.show("A design-system snackbar") },
-                modifier = Modifier.fillMaxWidth(),
-                variant = WeftButtonVariant.Secondary,
-            )
-            Spacer(Modifier.height(14.dp))
-            WeftDivider()
-            Spacer(Modifier.height(10.dp))
-            WeftText("The divider above is WeftDivider, not a box with a background.", role = WeftTextRole.Caption)
         }
     }
 
@@ -242,6 +469,9 @@ internal fun DesignSystemDemoScreen(
         },
     )
 }
+
+/** The chips the gallery toggles between; one choice stays selected, as the contract expects. */
+private val ChipLabels = listOf("All", "Open now", "Nearby")
 
 @Composable
 private fun ColorSwatch(label: String, color: androidx.compose.ui.graphics.Color) {
