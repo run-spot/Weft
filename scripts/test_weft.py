@@ -948,5 +948,31 @@ class RepositoryLanguageTests(unittest.TestCase):
         self.assertEqual(errors, [f"repository text must be English: docs/notes.md"])
 
 
+class ProductResearchSkillTests(unittest.TestCase):
+    def test_skill_is_registered_and_passes_its_own_rules(self) -> None:
+        self.assertIn("weft-product-research", weft.REQUIRED_SKILLS)
+        errors = [error for error in weft.verify_skills() if "weft-product-research" in error]
+        self.assertEqual(errors, [])
+
+    def test_missing_research_rule_is_reported(self) -> None:
+        with TemporaryDirectory() as directory:
+            repo_root = Path(directory)
+            skill = repo_root / "skills" / "weft-product-research" / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(
+                "---\nname: weft-product-research\ndescription: a domain research skill with no rules"
+                "\n---\n\n# Skill\n",
+                encoding="utf-8",
+            )
+
+            with patch.object(weft, "ROOT", repo_root):
+                errors = weft.verify_skills()
+
+        self.assertTrue(
+            any("required Weft policy rule" in error and "weft-product-research" in error for error in errors),
+            errors,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

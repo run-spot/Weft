@@ -10,7 +10,15 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **`skills/weft-product-research`** — a research skill that runs before a screen prescription: the
+  six-field frame, the domain tuple, the statutes and regulator guidance that apply with their
+  enforcement dates, a six-level evidence grade, a competitor benchmark route (store listings,
+  reviews, official terms, UI archives), an obligation register, and the mapping of each obligation
+  onto a named screen section. It hands the section map to `weft-korean-ui` and does not choose
+  components. `./scripts/verify.sh` now checks its frontmatter and its research contract, and the
+  README skill map and the App Builder plugin route to it.
 
 ## [0.5.0] - 2026-12-09 · `weft-bom:2026.12.5`
 

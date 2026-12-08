@@ -28,6 +28,7 @@ REQUIRED_DOCS = [
 REQUIRED_SKILLS = [
     "weft-architect",
     "weft-ui",
+    "weft-product-research",
     "weft-korean-ui",
     "weft-design-spec",
     "weft-scaffold",
@@ -179,6 +180,15 @@ REQUIRED_SKILL_RULES = {
         "verifyWeftPlugins",
         "WEFT_MISSING_COMPOSE_PREVIEW",
         "../weft-design-spec/SKILL.md",
+    ),
+    "weft-product-research": (
+        "Act on Consumer Protection in Electronic Commerce",
+        "Personal Information Protection Act",
+        "evidence grade",
+        "obligation register",
+        "section map",
+        "review date",
+        "../weft-korean-ui/SKILL.md",
     ),
     "weft-korean-ui": (
         "exactly one design system",
