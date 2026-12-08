@@ -57,8 +57,12 @@ the JDK's `java.desktop`; Web adds nothing. No other Weft leaf depends on this m
   large original is never fully allocated, applies EXIF orientation to the pixels, and encodes
   through `Bitmap.compress`.
 - `iosMain` — `PHPickerViewController` and `UIImagePickerController` are presented from the topmost
-  view controller of the key window; both hold their delegate weakly, so the launcher keeps the only
-  strong reference. The processor redraws through `UIGraphicsImageRenderer` with `scale = 1.0` and
+  view controller of the key window of the app's connected scene, not from the deprecated
+  `UIApplication.keyWindow` that a scene-based app can leave `nil`; both hold their delegate weakly,
+  so the launcher keeps the only strong reference. The picker's per-item payloads are collected
+  under a lock and the collection expires after 30 seconds, so an item whose `NSItemProvider` never
+  calls back fails the selection instead of leaving it in `Processing`. The processor redraws
+  through `UIGraphicsImageRenderer` with `scale = 1.0` and
   encodes with `UIImageJPEGRepresentation`/`UIImagePNGRepresentation`; it reports the pixel size the
   redraw produced, not the size it asked for.
 - `jvmMain` — no system picker or camera exists in a Desktop window, so those launchers report
@@ -76,6 +80,10 @@ the JDK's `java.desktop`; Web adds nothing. No other Weft leaf depends on this m
   `android.permission.CAMERA` or omits `NSCameraUsageDescription` owns that consequence.
 - A dismissal is `WeftMediaResult.Cancelled`, never `Failed`; a partial multi-selection is `Failed`
   so a screen cannot upload half of what the user chose.
+- Never wait forever for the platform: the iOS picker expires its per-item payload collection after
+  30 seconds, and Android caps `maxSelection` at the device picker's own limit before the contract
+  sees it, so neither an unanswered item nor an oversized count reaches the app as a hang or as a
+  framework exception message.
 - A transform only shrinks: `scaledSizeOf` never enlarges an image that already fits, and every
   processor keeps the aspect ratio the transform computed.
 - A format a platform cannot encode is `WeftMediaFailureReason.UnsupportedFormat`, never a silent

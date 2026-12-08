@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,6 +108,14 @@ private class IosPhotoPickerLauncher(
         val collector = WeftPickerDataCollector(expected = results.size) { payloads ->
             scope.launch { finishPicked(results, payloads) }
         }
+        // An item whose `NSItemProvider` never calls back (an iCloud-only photo whose download
+        // stalls) would otherwise leave the session in Processing forever. The expiry is a no-op
+        // when every item has already answered, so a pick that finishes normally pays nothing but
+        // one delay that does nothing.
+        scope.launch {
+            delay(PICKER_PAYLOAD_TIMEOUT_MILLIS)
+            collector.expire()
+        }
         results.forEachIndexed { index, result ->
             result.itemProvider.loadDataRepresentationForTypeIdentifier(
                 typeIdentifier = IMAGE_TYPE_IDENTIFIER,
@@ -120,14 +129,17 @@ private class IosPhotoPickerLauncher(
         }
     }
 
-    private suspend fun finishPicked(results: List<PHPickerResult>, payloads: List<ByteArray?>) {
+    private suspend fun finishPicked(results: List<PHPickerResult>, collected: WeftPickerPayloads) {
         val result = try {
             val images = withContext(Dispatchers.Default) {
                 results.mapIndexed { index, picked ->
-                    val bytes = payloads.getOrNull(index)
+                    val bytes = collected.payloads.getOrNull(index)
                         ?: throw WeftMediaException(
                             reason = WeftMediaFailureReason.CouldNotDecode,
-                            message = "The picker returned no image data for item ${index + 1}.",
+                            message = missingPayloadMessage(
+                                index = index,
+                                timedOut = collected.timedOut,
+                            ),
                         )
                     val processed = processor.process(bytes, request.transform)
                     val id = picked.assetIdentifier ?: "picked-${index + 1}"
@@ -170,6 +182,25 @@ private class IosPickerDelegate(
         onFinished(didFinishPicking.filterIsInstance<PHPickerResult>())
     }
 }
+
+/**
+ * How long the picker may take to deliver the bytes of every selected item.
+ *
+ * An iCloud-only photo has to download before `NSItemProvider` can answer, so the wait is longer
+ * than a local pick needs, but it is bounded: an item that never answers fails the selection
+ * instead of leaving the session in `Processing` for the rest of the app's life.
+ */
+private const val PICKER_PAYLOAD_TIMEOUT_MILLIS: Long = 30_000L
+
+/** The failure text for an item the picker did not deliver bytes for. */
+private fun missingPayloadMessage(index: Int, timedOut: Boolean): String =
+    if (timedOut) {
+        "The picker did not deliver image data for item ${index + 1} within " +
+            "${PICKER_PAYLOAD_TIMEOUT_MILLIS / 1_000} s; an item that is still downloading from " +
+            "iCloud cannot be used."
+    } else {
+        "The picker returned no image data for item ${index + 1}."
+    }
 
 /** The type identifier `NSItemProvider` converts a picked photo to. */
 private const val IMAGE_TYPE_IDENTIFIER: String = "public.image"

@@ -11,21 +11,37 @@ import platform.Foundation.NSLock
 import platform.Foundation.create
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
+import platform.UIKit.UIWindow
+import platform.UIKit.UIWindowScene
 import platform.posix.memcpy
 
 /**
  * The view controller a module sheet may present from.
  *
+ * The window is found through the app's connected scenes, not through the
+ * `UIApplication.keyWindow` property Apple deprecated in iOS 13: a scene-based app (every modern
+ * UIKit app, including Compose's `UIViewController` host) can leave that property `nil`, and the
+ * module then reported [WeftMediaFailureReason.NotConfigured] although it had a window to present
+ * from. The key window is preferred and the first window of a scene is the fallback for the moment
+ * a presentation is already taking the key away.
+ *
  * The key window's root controller is not enough once a screen already presented a sheet, so the
- * search unwinds the presented chain and returns the topmost controller. A window with no root
- * controller means the app has not finished launching, and the caller reports
- * [WeftMediaFailureReason.NotConfigured].
+ * search unwinds the presented chain and returns the topmost controller. An app with no window yet
+ * has not finished launching, and the caller reports [WeftMediaFailureReason.NotConfigured].
  */
 internal fun currentWeftMediaPresenter(): UIViewController? {
-    var controller = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return null
+    var controller = weftMediaKeyWindow()?.rootViewController ?: return null
     while (true) {
         controller = controller.presentedViewController ?: return controller
     }
+}
+
+/** The window a module sheet presents from, found through the app's scenes. */
+private fun weftMediaKeyWindow(): UIWindow? {
+    val windows = UIApplication.sharedApplication.connectedScenes
+        .filterIsInstance<UIWindowScene>()
+        .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }
+    return windows.firstOrNull { window -> window.isKeyWindow() } ?: windows.firstOrNull()
 }
 
 /** Copies [this] into an [NSData] the platform APIs accept. */
@@ -48,31 +64,36 @@ internal fun NSData.toWeftByteArray(): ByteArray {
 }
 
 /**
- * Collects one data payload per picker result.
+ * Collects one data payload per picker result under the lock `NSItemProvider` needs.
  *
- * `NSItemProvider` answers on its own queue, so the partial results are written under a lock and the
- * callback that processes them runs once, on the thread that delivered the last payload.
+ * `NSItemProvider` answers on its own queue, so [WeftPickerPayloadCollector] is only ever touched
+ * with [lock] held, and the callback that processes the payloads runs after the lock is released so
+ * it can start work of its own. [expire] ends the collection when an item never answers.
  */
 internal class WeftPickerDataCollector(
-    private val expected: Int,
-    private val onReady: (List<ByteArray?>) -> Unit,
+    expected: Int,
+    private val onReady: (WeftPickerPayloads) -> Unit,
 ) {
     private val lock = NSLock()
-    private val data = arrayOfNulls<ByteArray>(expected)
-    private var remaining = expected
+    private val collector = WeftPickerPayloadCollector(expected)
 
     fun deliver(index: Int, bytes: ByteArray?) {
-        var ready: List<ByteArray?>? = null
-        lock.lock()
-        try {
-            if (index in data.indices && remaining > 0) {
-                data[index] = bytes
-                remaining -= 1
-                if (remaining == 0) ready = data.toList()
-            }
-        } finally {
-            lock.unlock()
-        }
+        val ready = lock.withLock { collector.deliver(index, bytes) }
         ready?.let(onReady)
+    }
+
+    fun expire() {
+        val ready = lock.withLock { collector.expire() }
+        ready?.let(onReady)
+    }
+}
+
+/** Runs [block] with this lock held, releasing it even when [block] throws. */
+private inline fun <T> NSLock.withLock(block: () -> T): T {
+    lock()
+    try {
+        return block()
+    } finally {
+        unlock()
     }
 }

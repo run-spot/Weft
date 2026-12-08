@@ -129,7 +129,9 @@ public data class WeftImageTransform(
  *
  * @param maxSelection how many images the picker may return. Android picks with the system photo
  *   picker, iOS with `PHPickerViewController`; both present the same single- or multi-select sheet
- *   without asking for a library permission.
+ *   without asking for a library permission. Android caps the count at the system picker's own
+ *   limit (`MediaStore.getPickImagesMaxLimit()`), so a larger value returns at most that many
+ *   images instead of failing (`MEDIA-AND-02`).
  * @param transform how each returned image is resized and re-encoded.
  */
 public data class WeftPhotoPickerRequest(
