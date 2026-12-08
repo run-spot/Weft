@@ -30,11 +30,11 @@ import run.thespot.weft.ads.rememberWeftInterstitialAdController
 import run.thespot.weft.ads.rememberWeftRewardedAdController
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoChipRow
-import run.thespot.weft.demo.core.DemoEmptyState
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
@@ -186,9 +186,12 @@ internal fun AdsDemoScreen(
                 "is in the background.",
         ) {
             if (events.isEmpty()) {
-                DemoEmptyState(
-                    text = "No ad event yet. Loading a full-screen placement is what an event log " +
-                        "gets first.",
+                // An empty log is what the card is, not a line inside it: the state view says what
+                // to do about it and carries the same command the load button does, so a reader who
+                // scrolls here does not have to find the button above.
+                WeftStateView(
+                    title = "No ad event yet",
+                    body = "Loading a full-screen placement is what an event log gets first.",
                     actionLabel = "Load interstitial",
                     onAction = { interstitial.load() },
                 )

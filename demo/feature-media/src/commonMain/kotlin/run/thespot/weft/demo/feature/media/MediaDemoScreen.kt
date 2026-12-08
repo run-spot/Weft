@@ -21,13 +21,14 @@ import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftDivider
+import run.thespot.weft.core.designsystem.WeftSkeleton
+import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoChipRow
 import run.thespot.weft.demo.core.DemoDestructiveDialog
-import run.thespot.weft.demo.core.DemoEmptyState
 import run.thespot.weft.demo.core.DemoMediaStore
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPreview
@@ -166,11 +167,23 @@ internal fun MediaDemoScreen(
             caption = "The bytes are already resized and re-encoded; the original size is not reported, " +
                 "so the page shows only what the library returned.",
         ) {
-            if (lastImages.isEmpty()) {
-                // The text-only empty state (`text_only`): the launchers already sit in the fixed
-                // action bar, so the card says what is missing without a second copy of the button.
-                DemoEmptyState(
-                    text = "No image yet. The picker and the camera both return to this card.",
+            val processing = pickerState is WeftMediaState.Processing ||
+                cameraState is WeftMediaState.Processing
+            if (lastImages.isEmpty() && processing) {
+                // A pick is the page's slow step: the picker runs out of process and the camera
+                // re-encodes what it captured. The card keeps the height the result will take, so the
+                // option rows below it do not jump when the image arrives.
+                WeftSkeleton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(96.dp),
+                )
+            } else if (lastImages.isEmpty()) {
+                // The text-only state (`text_only`): the launchers already sit in the fixed action
+                // bar, so the card says what is missing without a second copy of the button.
+                WeftStateView(
+                    title = "No image yet",
+                    body = "The picker and the camera both return to this card.",
                 )
             } else {
                 lastImages.forEach { image ->

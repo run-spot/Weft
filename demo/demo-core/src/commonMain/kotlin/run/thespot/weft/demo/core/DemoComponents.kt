@@ -27,12 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftAnnotatedText
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftCard
@@ -346,6 +348,41 @@ public fun DemoValueRow(
         WeftText(
             text = value,
             role = if (amount) WeftTextRole.Amount else WeftTextRole.Label,
+            modifier = Modifier.weight(1f, fill = false),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+        )
+    }
+}
+
+/**
+ * A label/value row whose value carries its own spans.
+ *
+ * The price column is what this shape exists for: the amount is the one token a reader compares
+ * down the column, so it is drawn stronger than the currency mark beside it, while the row keeps
+ * the label on the left and the value at the right edge - a styled value still lines up with the
+ * plain ones in [DemoValueRow]. The value keeps [WeftTextRole.Amount]'s tabular figures unless a
+ * caller says otherwise, so three prices stack digit for digit.
+ */
+@Composable
+public fun DemoValueRow(
+    label: String,
+    value: AnnotatedString,
+    modifier: Modifier = Modifier,
+    role: WeftTextRole = WeftTextRole.Amount,
+) {
+    val theme = LocalWeftTheme.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WeftText(label, role = WeftTextRole.Label, color = theme.colors.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        WeftAnnotatedText(
+            text = value,
+            role = role,
             modifier = Modifier.weight(1f, fill = false),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,

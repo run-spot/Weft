@@ -20,10 +20,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
-import run.thespot.weft.core.designsystem.WeftButton
-import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftListItem
 import run.thespot.weft.core.designsystem.WeftScaffold
+import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBar
@@ -192,21 +191,18 @@ internal fun MissingDemoScreen(onBack: () -> Unit) {
             )
         },
     ) { innerPadding ->
-        Column(
+        // A route that outlived its entry is a page-level state: nothing of the page is drawn, so the
+        // design system's state view fills it and the way back is its action.
+        WeftStateView(
+            title = "This demo is not registered",
+            body = "The route points at an entry no module bound. Check the app's Koin module list.",
+            actionLabel = "Back to catalog",
+            onAction = onBack,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(16.dp),
-        ) {
-            WeftText("This demo is not registered", role = WeftTextRole.Title)
-            Spacer(Modifier.height(8.dp))
-            WeftText(
-                "The route points at an entry no module bound. Check the app's Koin module list.",
-                role = WeftTextRole.Body,
-            )
-            Spacer(Modifier.height(14.dp))
-            WeftButton(text = "Back to catalog", onClick = onBack, modifier = Modifier.fillMaxWidth(), variant = WeftButtonVariant.Secondary)
-        }
+        )
     }
 }
 
