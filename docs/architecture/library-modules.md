@@ -138,11 +138,14 @@ kotlin {
 }
 ~~~
 
-As reviewed on 2026-11-26, Koin's official setup lists Koin 4.2.2 and Compiler Plugin 1.2.1; the
-older KSP processor is deprecated. The plugin supports K2 starting at Kotlin 2.3.20, but its
-documented verification matrix currently stops at Kotlin 2.4.20. Weft's Kotlin 2.4.21 compile
-succeeds with a warning that the plugin is using its 2.4.20 adapter; this tuple remains unverified
-by Koin. Automatic discovery from a separately published KMP artifact is also a consumer-validation
+As reviewed on 2026-12-08, Koin's official setup lists Koin 4.2.2 with the Compiler Plugin as a
+separate version; the older KSP processor is deprecated and the plugin supports K2 from Kotlin
+2.3.20. Compiler Plugin 1.2.4 and earlier break on Kotlin 2.5.0 — a `@Module` class crashes the
+compiler with `NoSuchMethodError: IrUtilsKt.hasDefaultValue`, `create(::fn)` definitions fail at
+runtime with "Koin Compiler plugin is missing", and `singleOf`/`factoryOf`/`scopedOf`/`viewModelOf`
+definitions were invisible to compile safety — so Weft pins Compiler Plugin 1.3.0-Beta1, whose
+compatibility list names Kotlin 2.5.0 and verifies 2.4.21. That plugin is a beta: keep the version
+pinned exactly and revisit it when 1.3.0 ships stable. Automatic discovery from a separately published KMP artifact is also a consumer-validation
 gate. See [Koin Compiler Plugin setup](https://insert-koin.io/docs/setup/compiler-plugin/),
 [Koin multi-module apps](https://insert-koin.io/docs/reference/koin-android/multi-module/), and
 [Koin releases](https://insert-koin.io/docs/support/releases/).
@@ -202,7 +205,7 @@ Only create a source-set implementation when a module milestone needs it. Keep A
 
 The common convention declares Android, iOS device (`iosArm64`), and Apple Silicon simulator (`iosSimulatorArm64`) targets. The Phase 1 modules (`:weft-core`, `:weft-navigation`, and the three `:weft-designsystem:*` leaves), the Phase 2 capability leaves (`:weft-login`, `:weft-push`, and `:weft-live`), and the Phase 3 capability leaves (`:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, and `:weft-bluetooth`) additionally apply `weft.kmp-desktop`, which declares `jvm` for Desktop with JVM 17 and `wasmJs` for a browser-consumable Wasm target. The Wasm target intentionally omits a browser test environment: it would make the Kotlin plugin inject Node.js and Yarn repositories into the root project, which the settings-level `FAIL_ON_PROJECT_REPOS` policy rejects. Native map SDKs and BLE hardware adapters remain Android/iOS only while Desktop and Web keep shared composition roots compiling with explicit unsupported placeholders or runtimes (and browser geolocation on Web for `:weft-sensor:gps`). Android uses compile SDK 37, min SDK 24, and JVM bytecode target 17; Compose 1.12 requires API 37. Kakao and Naver Maps support iOS 13.0; the provider frameworks explicitly lower Kotlin 2.4's default iOS 15 minimum to 13.0. The NMapsMap 3.24.1 vendor binary advertises iOS 9.0, while the Naver Weft framework and consumer app retain iOS 13.0. `:weft-live` raises its Apple deployment floor to iOS 16.1 because ActivityKit Live Activities are unavailable before that release. These are leaf-specific targets, not a minimum OS promise for every Weft artifact. The Intel simulator (`iosX64`) target is intentionally absent: Compose Multiplatform stopped publishing `iosX64` artifacts (the last published version is `1.11.0-alpha01`), so a library that depends on the Compose runtime, `:weft-core` included, cannot resolve that target.
 
-The official Kotlin compatibility guide lists Kotlin 2.4.21 with Gradle 7.6.3–9.7.0 and AGP 8.5.2–9.3.1. The repository pins the upper compatible versions for this baseline. Recheck the guide before changing the tuple, and record CI results separately from official compatibility ranges.
+The official Kotlin compatibility guide lists Kotlin 2.5.0 with Gradle 8.14–9.8.1, AGP 8.8.2–9.4.1, and Xcode 27.0. The repository pins Gradle 9.7.0 and AGP 9.3.1, inside that range, while its Apple hosts stay on Xcode 26.3. Recheck the guide before changing the tuple, and record CI results separately from official compatibility ranges.
 
 ### Desktop and Web behaviour of the capability leaves
 

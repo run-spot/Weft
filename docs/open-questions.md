@@ -23,7 +23,7 @@ Resolve these before public project operations or a real library release.
 - Which Android minSdk and iOS deployment target should the first released artifacts support?
 - How should the SwiftPM package repository and XCFramework hosting be managed?
 - Which SDK pair should the first SwiftPM import pilot support, and what Objective-C-visible façade does its Swift API require?
-- Which KGP version should a SwiftPM-backed bridge use? The reviewed SwiftPM guide is Alpha and specifies KGP 2.5.0-RC, while the current KMP/AGP 9+ bridge baseline pins KGP 2.4.21.
+- Which KGP version should a SwiftPM-backed bridge use? The reviewed SwiftPM guide is Alpha and names KGP 2.5.0, and the KMP/AGP 9+ bridge baseline now pins KGP 2.5.0 as well. What remains open is whether the SwiftPM import itself works on that tuple and whether exporting a KMP module that uses it as a Swift package works.
 
 ## Version policy
 

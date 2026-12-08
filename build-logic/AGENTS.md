@@ -27,7 +27,7 @@
 - Keep the Apple target list aligned with what Compose Multiplatform publishes: `iosArm64` and `iosSimulatorArm64`. `iosX64` is not published by Compose and was removed from the shared convention.
 - A module that uses Compose API applies `weft.compose`; a JVM Gradle plugin module applies `weft.jvm`. Do not repeat the compiler or toolchain setup in a module build file.
 - A KMP module that declares Koin definitions applies `weft.koin`. Keep the compiler plugin routed through this included build so the Kotlin Gradle Plugin and Koin plugin share their build classloader.
-- Koin Compiler Plugin 1.2.1 warns on Kotlin 2.4.21 because its published verification matrix ends at 2.4.20; keep the compile result and the warning recorded until Koin updates that matrix.
+- Koin Compiler Plugin 1.3.0-Beta1 is the first plugin line that supports Kotlin 2.5.0 (1.2.4 and earlier crash on a `@Module` class and mis-report `singleOf`-family definitions); it is a beta, so keep the exact version pinned and re-check it when 1.3.0 goes stable.
 - Never put publishing credentials or signing keys in the repository.
 - Maven Central uploads are released automatically from a version tag by `.github/workflows/publish.yml`; keep credentials and signing keys out of tracked files, and never reuse a published version because Central coordinates are immutable.
 - Record official sources and a review date when changing toolchain versions.

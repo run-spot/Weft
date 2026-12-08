@@ -8,6 +8,18 @@ semantic version supplied by the release tag; `weft-bom` carries a calendar vers
 version is `0`, a minor or patch release may still change behavior — every such change is listed under
 **Changed**.
 
+## [Unreleased]
+
+### Changed
+
+- **Toolchain** — Kotlin 2.5.0 (was 2.4.21); Gradle 9.7.0 and AGP 9.3.1 stay as they are. The Koin
+  Compiler Plugin moves to 1.3.0-Beta1, the first plugin line that supports Kotlin 2.5.0: 1.2.4 and
+  earlier crash the compiler on a `@Module` class (`NoSuchMethodError: IrUtilsKt.hasDefaultValue`)
+  and mis-report `singleOf`/`factoryOf`/`scopedOf`/`viewModelOf` definitions. Artifacts published
+  from this tree carry Kotlin 2.5.0 metadata, so a consumer still compiling with Kotlin 2.4.x may
+  not read them; check the consumer tuple before publishing 0.5.0. The scaffolded version catalog
+  and the Naver Maps consumer fixture pin the same tuple.
+
 ## [0.5.0] - TBD (tag date) · `weft-bom:2026.12.5`
 
 ### Added

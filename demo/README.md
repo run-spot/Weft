@@ -138,6 +138,6 @@ repository's toolchain policy. Treat the iOS simulator build as evidence for thi
 not as general Kotlin support or a release guarantee. Device packaging and distribution are outside
 the demo's current scope.
 
-The demo inherits Kotlin 2.4.21, AGP 9.3.1, Gradle 9.7.0, and Compose Multiplatform 1.12.1 from the
+The demo inherits Kotlin 2.5.0, AGP 9.3.1, Gradle 9.7.0, and Compose Multiplatform 1.12.1 from the
 repository. Its Android entry uses `androidx.activity:activity:1.13.0`, the stable version listed in
 the AndroidX release notes.
