@@ -7,7 +7,9 @@ description = "Bevy runtime embedded in an Android SurfaceView for weft (Stage 1
 
 [lib]
 name = "weft_bevy_runtime"
-crate-type = ["cdylib"]
+# `cdylib` is what the APK loads; `rlib` lets the desktop host binary and `cargo test --lib`
+# link the same code. The cdylib itself is unaffected.
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # Pinned to the Bevy release the spike was designed against (0.20.1, 2026-10-28).
@@ -26,6 +28,9 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_anti_alias",
     "bevy_post_process",
     "bevy_gizmos_render",
+    # The Car Kit scene promoted from run-spot/weft-bevy loads `car/sedan.glb` and
+    # `road/tile_*.gltf`; without this feature the scene does not compile at all.
+    "bevy_gltf",
 ] }
 
 jni = { version = "0.21", default-features = false }
@@ -45,3 +50,6 @@ android-activity = { version = "0.6", default-features = false, features = ["nat
 
 [features]
 default = []
+# The winit desktop host is promoted from run-spot/weft-bevy separately; until those sources
+# land here this feature only turns bevy_winit on, so a consumer can already name it.
+desktop = ["bevy/bevy_winit"]
