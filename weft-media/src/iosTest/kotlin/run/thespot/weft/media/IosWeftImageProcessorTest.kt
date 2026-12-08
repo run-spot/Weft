@@ -49,8 +49,11 @@ class IosWeftImageProcessorTest {
     @Test
     fun theEncodedPixelsAreNotTheDeviceScaleMultipleOfTheTarget() = runTest {
         // The scale a renderer gets when it is built without a format, which is what the processor
-        // used to inherit: the device's screen scale on a Retina phone.
-        val deviceScale = UIGraphicsImageRenderer(size = CGSizeMake(1.0, 1.0)).format.scale
+        // used to inherit: the device's screen scale on a Retina phone. The renderer hands back the
+        // base format class, so the cast is how its scale is read.
+        val defaultFormat = UIGraphicsImageRenderer(size = CGSizeMake(1.0, 1.0)).format
+            as UIGraphicsImageRendererFormat
+        val deviceScale = defaultFormat.scale
         val target = WeftImageSize(2048, 1536)
 
         val result = createWeftImageProcessor().process(
