@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -169,26 +170,38 @@ public fun DemoCard(
     }
 }
 
-/** A label/value row used by the status readouts. */
+/**
+ * A label/value row used by the status readouts.
+ *
+ * The label names the field on the left and the value sits at the row's right edge, so a column of
+ * readouts lines up on one edge the way a Korean app's spec sheet does - a value that grows (a byte
+ * count, a transaction id) extends left instead of pushing its own label. The label keeps the muted
+ * text colour and the value the strong one, so the two differ by weight rather than by size alone.
+ *
+ * A value wraps to at most three lines before it ellipsizes: two lines cut an identifier in half,
+ * and a reader cannot copy what is not shown.
+ */
 @Composable
 public fun DemoValueRow(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
 ) {
+    val theme = LocalWeftTheme.current
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WeftText(label, role = WeftTextRole.Label, modifier = Modifier.weight(1f))
+        WeftText(label, role = WeftTextRole.Label, color = theme.colors.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         WeftText(
             text = value,
-            role = WeftTextRole.Caption,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
+            role = WeftTextRole.Label,
+            modifier = Modifier.weight(1f, fill = false),
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
         )
     }
 }

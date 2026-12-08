@@ -27,19 +27,22 @@ import run.thespot.weft.biometrics.BiometricsPlugin
 import run.thespot.weft.biometrics.SecureStore
 import run.thespot.weft.biometrics.SecureStoreState
 import run.thespot.weft.core.LocalWeft
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
-import run.thespot.weft.core.designsystem.WeftSwitch
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
-import run.thespot.weft.core.designsystem.WeftTextField
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoDestructiveDialog
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoStatusRow
+import run.thespot.weft.demo.core.DemoSwitchRow
+import run.thespot.weft.demo.core.DemoTextField
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
 import run.thespot.weft.demo.core.DemoVaultLock
+import run.thespot.weft.demo.core.formatBytes
 
 /** How many log lines the page keeps. */
 private const val EventLogLimit = 10
@@ -90,6 +93,8 @@ internal fun BiometricsDemoScreen(
     var storeValue by remember { mutableStateOf("hello from the demo") }
     var storeRead by remember { mutableStateOf<String?>(null) }
     var storeError by remember { mutableStateOf<String?>(null) }
+    var keyError by remember { mutableStateOf<String?>(null) }
+    var confirmingClear by remember { mutableStateOf(false) }
 
     fun promptRequest(): BiometricPromptRequest = BiometricPromptRequest(
         title = title.trim().ifBlank { "Confirm it is you" },
@@ -117,17 +122,24 @@ internal fun BiometricsDemoScreen(
         }
     }
 
-    fun runStoreAction(label: String, block: suspend (SecureStore) -> String) {
+    fun runStoreAction(
+        label: String,
+        keyScoped: Boolean = true,
+        block: suspend (SecureStore) -> String,
+    ) {
         val target = store ?: return
         scope.launch {
+            keyError = null
+            storeError = null
             try {
                 record("store · $label · ${block(target)}")
-                storeError = null
             } catch (error: BiometricException) {
-                storeError = "${error.reason} · ${error.message ?: "-"}"
+                val message = "${error.reason} · ${error.message ?: "-"}"
+                if (keyScoped) keyError = message else storeError = message
                 record("store · $label · failed · ${error.reason}")
             } catch (error: Throwable) {
-                storeError = error.message ?: error::class.simpleName ?: "store failure"
+                val message = error.message ?: error::class.simpleName ?: "store failure"
+                if (keyScoped) keyError = message else storeError = message
                 record("store · $label · failed")
             }
         }
@@ -195,21 +207,11 @@ internal fun BiometricsDemoScreen(
                 WeftText(message, role = WeftTextRole.Caption)
             }
             Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                WeftSwitch(
-                    checked = allowDeviceCredential,
-                    onCheckedChange = { allowDeviceCredential = it },
-                    modifier = Modifier.weight(1f),
-                )
-                WeftText(
-                    text = "allow device credential",
-                    role = WeftTextRole.Caption,
-                    modifier = Modifier.weight(3f),
-                )
-            }
+            DemoSwitchRow(
+                label = "allow device credential",
+                checked = allowDeviceCredential,
+                onCheckedChange = { allowDeviceCredential = it },
+            )
         }
 
         DemoCard(
@@ -217,49 +219,39 @@ internal fun BiometricsDemoScreen(
             caption = "The library ships no copy: the strings below are the app's, in the app's " +
                 "language. iOS builds one reason string from title, subtitle and description.",
         ) {
-            WeftTextField(
+            DemoTextField(
+                label = "Title",
                 value = title,
                 onValueChange = { title = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Title",
+                placeholder = "Unlock the demo vault",
             )
             Spacer(Modifier.height(8.dp))
-            WeftTextField(
+            DemoTextField(
+                label = "Subtitle",
                 value = subtitle,
                 onValueChange = { subtitle = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Subtitle",
+                placeholder = "Confirm it is you",
             )
             Spacer(Modifier.height(8.dp))
-            WeftTextField(
+            DemoTextField(
+                label = "Description",
                 value = description,
                 onValueChange = { description = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Description",
+                placeholder = "Why the prompt appears",
             )
             Spacer(Modifier.height(8.dp))
-            WeftTextField(
+            DemoTextField(
+                label = "Cancel label (Android, with the fallback)",
                 value = cancelLabel,
                 onValueChange = { cancelLabel = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Cancel label (Android, with the fallback)",
+                placeholder = "Use device PIN",
             )
             Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                WeftSwitch(
-                    checked = confirmationRequired,
-                    onCheckedChange = { confirmationRequired = it },
-                    modifier = Modifier.weight(1f),
-                )
-                WeftText(
-                    text = "confirmation required",
-                    role = WeftTextRole.Caption,
-                    modifier = Modifier.weight(3f),
-                )
-            }
+            DemoSwitchRow(
+                label = "confirmation required",
+                checked = confirmationRequired,
+                onCheckedChange = { confirmationRequired = it },
+            )
             Spacer(Modifier.height(10.dp))
             WeftButton(
                 text = if (prompting) "Prompt open" else "Authenticate",
@@ -298,18 +290,22 @@ internal fun BiometricsDemoScreen(
                 tone = if (storeState == SecureStoreState.Available) DemoTone.Success else DemoTone.Notice,
             )
             Spacer(Modifier.height(10.dp))
-            WeftTextField(
+            DemoTextField(
+                label = "Key",
                 value = storeKey,
-                onValueChange = { storeKey = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Key",
+                onValueChange = {
+                    storeKey = it
+                    keyError = null
+                },
+                placeholder = "demo-key",
+                error = keyError,
             )
             Spacer(Modifier.height(8.dp))
-            WeftTextField(
+            DemoTextField(
+                label = "Value",
                 value = storeValue,
                 onValueChange = { storeValue = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = "Value",
+                placeholder = "hello from the demo",
             )
             Spacer(Modifier.height(10.dp))
             val key = storeKey.trim()
@@ -323,7 +319,7 @@ internal fun BiometricsDemoScreen(
                         runStoreAction("put") { target ->
                             val bytes = storeValue.encodeToByteArray()
                             target.put(key, bytes)
-                            "${bytes.size} bytes written"
+                            "${formatBytes(bytes.size.toLong())} written"
                         }
                     },
                     modifier = Modifier.weight(1f),
@@ -335,7 +331,7 @@ internal fun BiometricsDemoScreen(
                         runStoreAction("get") { target ->
                             val bytes = target.get(key)
                             storeRead = bytes?.decodeToString() ?: ""
-                            if (bytes == null) "no value stored" else "${bytes.size} bytes read"
+                            if (bytes == null) "no value stored" else "${formatBytes(bytes.size.toLong())} read"
                         }
                     },
                     modifier = Modifier.weight(1f),
@@ -362,23 +358,24 @@ internal fun BiometricsDemoScreen(
                 )
                 WeftButton(
                     text = "Clear all",
-                    onClick = {
-                        runStoreAction("clear") { target ->
-                            target.clear()
-                            "cleared"
-                        }
-                    },
+                    onClick = { confirmingClear = true },
                     modifier = Modifier.weight(1f),
                     enabled = store != null,
                     variant = WeftButtonVariant.Secondary,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            DemoValueRow("last read", storeRead?.let { it.ifEmpty { "(no value)" } } ?: "-")
+            // A key-scoped failure stays under the key field; clearing is the store's own failure,
+            // so it reports here where the button is.
             storeError?.let { message ->
                 Spacer(Modifier.height(8.dp))
-                WeftText(message, role = WeftTextRole.Caption)
+                WeftText(
+                    text = message,
+                    role = WeftTextRole.Caption,
+                    color = LocalWeftTheme.current.colors.error,
+                )
             }
+            Spacer(Modifier.height(10.dp))
+            DemoValueRow("last read", storeRead?.let { it.ifEmpty { "(no value)" } } ?: "-")
         }
 
         DemoCard(
@@ -426,6 +423,24 @@ internal fun BiometricsDemoScreen(
             }
         }
     }
+
+    // Clearing the store removes every key it holds, in the Keystore or the Keychain, and no key
+    // can be recovered from the app afterwards.
+    DemoDestructiveDialog(
+        visible = confirmingClear,
+        title = "Clear every stored value?",
+        text = "Every key in ${store?.name ?: "the secure store"} is removed. The values were " +
+            "written by this app and cannot be read back afterwards, so this cannot be undone.",
+        confirmLabel = "Clear all",
+        onConfirm = {
+            confirmingClear = false
+            runStoreAction("clear", keyScoped = false) { target ->
+                target.clear()
+                "cleared"
+            }
+        },
+        onDismissRequest = { confirmingClear = false },
+    )
 }
 
 /** A capability the demo can prompt with right now is the only success tone. */

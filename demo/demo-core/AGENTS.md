@@ -10,9 +10,11 @@ capability tour implements, and the app-level state that has to outlive a single
 installed design system, game engine and map provider (`DemoSession`), the map provider choice and
 its key, the map error slot, and the snackbar. It also owns the two navigation routes
 (`DemoCatalogRoute`, `DemoDetailRoute`) and the shared screen frame (`DemoPage` with its optional
-fixed viewport, `DemoCard`, `DemoValueRow`, `DemoPill`, `DemoStatusRow`) so the feature modules do
-not each reinvent a top bar or a status pill. `DemoDesignSystem`, `DemoGameEngine` and
-`DemoMapProvider` map each published leaf to the plugin object the app installs.
+fixed viewport, `DemoCard`, `DemoValueRow`, `DemoPill`, `DemoStatusRow`) and the shared controls
+(`DemoOptionRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog`, plus
+the `formatBytes`/`formatPixels` number formats) so the feature modules do not each reinvent a top
+bar, a status pill, or an option row. `DemoDesignSystem`, `DemoGameEngine` and `DemoMapProvider` map
+each published leaf to the plugin object the app installs.
 
 ## Entry points
 
@@ -24,6 +26,11 @@ not each reinvent a top bar or a status pill. `DemoDesignSystem`, `DemoGameEngin
 - `DemoCatalogRoute` / `DemoDetailRoute` - the app's two `NavKey` routes.
 - `DemoPage`, `DemoCard`, `DemoPill`, `DemoTone`, `DemoValueRow`, `DemoStatusRow`, `DemoBackButton` -
   shared UI.
+- `DemoOptionRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog` -
+  shared controls: a labelled exclusive choice, a labelled field with its error, a setting row the
+  whole row toggles, an empty list with the action that fills it, and the confirmation a step that
+  cannot be undone asks first.
+- `formatBytes`, `formatPixels` - the number formats the value rows print.
 - `DemoPreview` - the `@Preview` runtime wrapper.
 
 ## Dependencies
@@ -48,6 +55,14 @@ module.
   main action would otherwise sit in the scrolling panel; the bar keeps the action on screen, and a
   screen with a viewport gives the bar the panel's height rather than the surface's.
 - Shared UI respects the design-system tokens; do not hard-code colours except for map content.
+- A step that cannot be undone asks through `DemoDestructiveDialog` first, with a body that says what
+  is lost.
+- A choice is `DemoOptionRow`: the selection is the Primary fill and the `selected` semantics, never a
+  `(selected)` suffix that changes the button's width when it is picked.
+- A field keeps its label above it (`DemoTextField`), so a filled field still says what it is, and its
+  error stays under that field instead of collecting at the bottom of the card.
+- A value row prints numbers through `formatBytes`/`formatPixels`, so a column of readouts shares one
+  right edge and one number shape.
 - Every composable here keeps a `@Preview` that renders through `DemoPreview`.
 
 ## Verification

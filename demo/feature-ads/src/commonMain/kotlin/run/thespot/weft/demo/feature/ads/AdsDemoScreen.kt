@@ -30,6 +30,8 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoEmptyState
+import run.thespot.weft.demo.core.DemoOptionRow
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
@@ -112,23 +114,20 @@ internal fun AdsDemoScreen(
         ) {
             DemoValueRow("load state", loadState.describe())
             Spacer(Modifier.height(10.dp))
-            WeftAdSize.entries.forEach { size ->
-                WeftButton(
-                    text = if (size == bannerSize) "${size.name} (selected)" else size.name,
-                    onClick = { bannerSize = size },
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = if (size == bannerSize) {
-                        WeftButtonVariant.Primary
-                    } else {
-                        WeftButtonVariant.Secondary
-                    },
-                )
-                Spacer(Modifier.height(8.dp))
-            }
+            // The preview sits above the sizes: a bigger format then grows the card downwards
+            // instead of pushing the control that chose it off the screen.
             WeftAdBanner(
                 state = bannerState,
                 modifier = Modifier.fillMaxWidth(),
                 onEvent = record,
+            )
+            Spacer(Modifier.height(10.dp))
+            DemoOptionRow(
+                label = "banner size",
+                options = WeftAdSize.entries,
+                selected = bannerSize,
+                optionLabel = { it.name },
+                onSelect = { bannerSize = it },
             )
             Spacer(Modifier.height(8.dp))
             DemoPill(
@@ -183,7 +182,12 @@ internal fun AdsDemoScreen(
                 "be missed while the app is in the background.",
         ) {
             if (events.isEmpty()) {
-                WeftText("No ad event yet.", role = WeftTextRole.Caption)
+                DemoEmptyState(
+                    text = "No ad event yet. Loading a full-screen placement is what an event log " +
+                        "gets first.",
+                    actionLabel = "Load interstitial",
+                    onAction = { interstitial.load() },
+                )
             } else {
                 events.forEach { line ->
                     WeftText(line, role = WeftTextRole.Caption)

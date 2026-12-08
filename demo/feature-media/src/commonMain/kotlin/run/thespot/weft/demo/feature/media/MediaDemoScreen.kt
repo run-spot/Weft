@@ -3,7 +3,6 @@ package run.thespot.weft.demo.feature.media
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,12 +25,17 @@ import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoDestructiveDialog
+import run.thespot.weft.demo.core.DemoEmptyState
 import run.thespot.weft.demo.core.DemoMediaStore
+import run.thespot.weft.demo.core.DemoOptionRow
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoStatusRow
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
+import run.thespot.weft.demo.core.formatBytes
+import run.thespot.weft.demo.core.formatPixels
 import run.thespot.weft.media.WeftCameraRequest
 import run.thespot.weft.media.WeftImageFormat
 import run.thespot.weft.media.WeftImageTransform
@@ -116,6 +120,8 @@ internal fun MediaDemoScreen(
         }
     }
 
+    var confirmingClear by remember { mutableStateOf(false) }
+
     val pickerState by picker.state.collectAsState()
     val cameraState by camera.state.collectAsState()
     val expected = transform.scaledSizeOf(DemoSourceWidth, DemoSourceHeight)
@@ -152,48 +158,83 @@ internal fun MediaDemoScreen(
             }
         },
     ) {
+        // The result comes before the request. The page's first screen answers "what did I get",
+        // and the four option rows that decide the next pick sit below it: with the launchers in the
+        // action bar, a request-first order pushed the outcome a whole screen down the panel.
+        DemoCard(
+            title = "Result",
+            caption = "The bytes are already resized and re-encoded; the original size is not reported, " +
+                "so the page shows only what the library returned.",
+        ) {
+            if (lastImages.isEmpty()) {
+                DemoEmptyState(
+                    text = "No image yet. The picker and the camera both return to this card.",
+                    actionLabel = "Pick photos",
+                    onAction = picker::launch,
+                )
+            } else {
+                lastImages.forEach { image ->
+                    WeftText(image.describeTitle(), role = WeftTextRole.Label)
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("source", image.source.name)
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("mime type", image.mimeType)
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("size", formatPixels(image.width, image.height))
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("bytes", formatBytes(image.sizeBytes))
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+        }
+
         DemoCard(
             title = "Request",
             caption = "A launcher is remembered against its request: changing a setting starts a new " +
-                "request and the state below returns to Idle.",
+                "request and the state above returns to Idle.",
         ) {
-            OptionButtons(
+            DemoOptionRow(
                 label = "max selection",
                 options = demoSelectionCounts,
                 selected = maxSelection,
                 optionLabel = { it.toString() },
                 onSelect = { maxSelection = it },
             )
-            OptionButtons(
+            Spacer(Modifier.height(12.dp))
+            DemoOptionRow(
                 label = "longest side (px)",
                 options = demoDimensionOptions,
                 selected = maxDimension,
                 optionLabel = { it.toString() },
                 onSelect = { maxDimension = it },
             )
-            OptionButtons(
+            Spacer(Modifier.height(12.dp))
+            DemoOptionRow(
                 label = "quality",
                 options = demoQualityOptions,
                 selected = quality,
                 optionLabel = { it.toString() },
                 onSelect = { quality = it },
             )
-            OptionButtons(
+            Spacer(Modifier.height(12.dp))
+            DemoOptionRow(
                 label = "format",
                 options = demoFormats,
                 selected = format,
                 optionLabel = { it.name.uppercase() },
                 onSelect = { format = it },
             )
+            Spacer(Modifier.height(12.dp))
             DemoValueRow("mime type", format.mimeType)
             Spacer(Modifier.height(6.dp))
             DemoValueRow("lossy", if (transform.isLossy) "yes · quality applies" else "no · quality ignored")
             Spacer(Modifier.height(6.dp))
             DemoValueRow(
                 label = "expected size",
-                value = "${DemoSourceWidth}x$DemoSourceHeight -> ${expected.width}x${expected.height}",
+                value = "${formatPixels(DemoSourceWidth, DemoSourceHeight)} → " +
+                    formatPixels(expected.width, expected.height),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
             WeftText(
                 text = "The transform only shrinks: an image that already fits keeps its own size. " +
                     "WebP is written on Android and Desktop; iOS reports UnsupportedFormat instead " +
@@ -219,29 +260,6 @@ internal fun MediaDemoScreen(
         }
 
         DemoCard(
-            title = "Result",
-            caption = "The bytes are already resized and re-encoded; the original size is not reported, " +
-                "so the page shows only what the library returned.",
-        ) {
-            if (lastImages.isEmpty()) {
-                WeftText("No image yet.", role = WeftTextRole.Caption)
-            } else {
-                lastImages.forEach { image ->
-                    WeftText(image.describeTitle(), role = WeftTextRole.Label)
-                    Spacer(Modifier.height(4.dp))
-                    DemoValueRow("source", image.source.name)
-                    Spacer(Modifier.height(4.dp))
-                    DemoValueRow("mime type", image.mimeType)
-                    Spacer(Modifier.height(4.dp))
-                    DemoValueRow("size", "${image.width}x${image.height}")
-                    Spacer(Modifier.height(4.dp))
-                    DemoValueRow("bytes", image.sizeBytes.toString())
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-        }
-
-        DemoCard(
             title = "App state",
             caption = "DemoMediaStore keeps the last ${DemoMediaStore.MaxImages} images in memory so a " +
                 "later screen can export them. Nothing is uploaded and nothing is written to disk.",
@@ -257,7 +275,8 @@ internal fun MediaDemoScreen(
                 kept.forEach { image ->
                     DemoValueRow(
                         label = image.describeTitle(),
-                        value = "${image.width}x${image.height} · ${image.sizeBytes} bytes",
+                        value = "${formatPixels(image.width, image.height)} · " +
+                            formatBytes(image.sizeBytes),
                     )
                     Spacer(Modifier.height(6.dp))
                 }
@@ -265,7 +284,7 @@ internal fun MediaDemoScreen(
             Spacer(Modifier.height(8.dp))
             WeftButton(
                 text = "Clear app state",
-                onClick = store::clear,
+                onClick = { confirmingClear = true },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = kept.isNotEmpty(),
                 variant = WeftButtonVariant.Secondary,
@@ -286,45 +305,21 @@ internal fun MediaDemoScreen(
             }
         }
     }
-}
 
-/** A labelled row of mutually exclusive buttons, one per option. */
-@Composable
-private fun <T> OptionButtons(
-    label: String,
-    options: List<T>,
-    selected: T,
-    optionLabel: (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    WeftText(label, role = WeftTextRole.Label)
-    Spacer(Modifier.height(6.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { option ->
-            OptionButton(
-                text = if (option == selected) "${optionLabel(option)} (selected)" else optionLabel(option),
-                selected = option == selected,
-                onClick = { onSelect(option) },
-            )
-        }
-    }
-    Spacer(Modifier.height(12.dp))
-}
-
-@Composable
-private fun RowScope.OptionButton(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    WeftButton(
-        text = text,
-        onClick = onClick,
-        modifier = Modifier.weight(1f),
-        variant = if (selected) WeftButtonVariant.Primary else WeftButtonVariant.Secondary,
+    // Dropping the kept images is the one step here that cannot be undone: nothing was written to
+    // disk, so the bytes are gone once the store forgets them.
+    DemoDestructiveDialog(
+        visible = confirmingClear,
+        title = "Clear the app state?",
+        text = "The ${store.assets.size} kept image(s) leave this process. They were never written " +
+            "to disk, so this cannot be undone - pick or take a photo again to get one back.",
+        confirmLabel = "Clear app state",
+        onConfirm = {
+            store.clear()
+            record("cleared · the app state holds no image")
+            confirmingClear = false
+        },
+        onDismissRequest = { confirmingClear = false },
     )
 }
 
@@ -349,7 +344,7 @@ private fun WeftMediaState.tone(): DemoTone = when (this) {
 /** One line describing a result, for the event log. */
 private fun WeftMediaResult.describe(): String = when (this) {
     is WeftMediaResult.Success ->
-        "${images.size} image(s) · ${images.sumOf { it.sizeBytes }} bytes"
+        "${images.size} image(s) · ${formatBytes(images.sumOf { it.sizeBytes })}"
     WeftMediaResult.Cancelled -> "cancelled"
     is WeftMediaResult.Failed -> "failed · ${failure.reason} · ${failure.message}"
 }

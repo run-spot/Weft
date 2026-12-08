@@ -26,7 +26,6 @@ import run.thespot.weft.core.designsystem.WeftCard
 import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
-import run.thespot.weft.core.designsystem.WeftTextField
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.map.CameraPosition
 import run.thespot.weft.core.map.Circle
@@ -43,6 +42,7 @@ import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
+import run.thespot.weft.demo.core.DemoTextField
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
 
@@ -104,11 +104,11 @@ internal fun MapDemoScreen(
                 Spacer(Modifier.height(8.dp))
             }
             Spacer(Modifier.height(2.dp))
-            WeftTextField(
+            DemoTextField(
+                label = "${session.mapProviderChoice.label} key",
                 value = session.enteredMapKey,
                 onValueChange = session::updateEnteredMapKey,
                 placeholder = session.mapProviderChoice.keyPlaceholder,
-                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
             WeftButton(

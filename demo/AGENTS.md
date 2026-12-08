@@ -43,6 +43,9 @@ AdMob application ID, the Play Billing and biometric Activity wiring on Android,
   a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
   its height while the panel beside it scrolls, and a screen whose main action the user starts there
   passes that action to `DemoPage`'s `bottomBar` slot so it stays out of the scrolling panel.
+- A screen composes the shared controls in `:demo-core` instead of drawing its own: `DemoOptionRow`
+  for a choice, `DemoTextField` for a labelled field, `DemoSwitchRow` for a setting, `DemoEmptyState`
+  for an empty list, and `DemoDestructiveDialog` before a step that cannot be undone.
 
 ## Verification
 
