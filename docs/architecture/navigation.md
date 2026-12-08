@@ -122,7 +122,7 @@ Apps that need the stack shape instead of only its top route read `WeftNavContro
 
 `currentRoute` therefore stays Compose state (`mutableStateOf`), not a `StateFlow` derived from `backStack`. `snapshotFlow` observes snapshot state only; a `StateFlow` delegate would compile but silently stop screen tracking. `WeftNavHost` publishes through `snapshotFlow { backStack.toList() }` and keeps its `SideEffect` synchronization as a fallback, so system back reaches `currentRoute` and `backStack` in the same frame.
 
-Before this API, callers waited for host readiness by polling `backStackSize()` (`weft-share` polls every 25 ms). `attached` and `awaitAttached` replace that polling; the two are not the same event as a non-empty stack, because a custom host may attach an empty stack.
+Before this API, callers waited for host readiness by polling `backStackSize()` (`weft-share` polled it every 25 ms). `attached` and `awaitAttached` replace that polling; the two are not the same event as a non-empty stack, because a custom host may attach an empty stack.
 
 ## Adding a feature, checklist
 

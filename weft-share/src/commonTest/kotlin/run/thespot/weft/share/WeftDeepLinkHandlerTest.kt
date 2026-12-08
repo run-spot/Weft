@@ -3,11 +3,15 @@ package run.thespot.weft.share
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -15,13 +19,17 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class WeftDeepLinkHandlerTest {
     private class FakeHost : WeftDeepLinkHost {
+        private val mutableAttached = MutableStateFlow(false)
+        override val attached: StateFlow<Boolean> = mutableAttached
         override var currentRoute: NavKey? = null
             private set
         private var size: Int = 0
+        val depth: Int get() = size
         val pushed: MutableList<NavKey> = mutableListOf()
         var replaced: NavKey? = null
 
-        override fun backStackSize(): Int = size
+        override suspend fun awaitAttached(timeoutMillis: Long): Boolean =
+            withTimeoutOrNull(timeoutMillis) { attached.first { it } } ?: false
 
         override fun push(route: NavKey) {
             pushed += route
@@ -38,6 +46,14 @@ class WeftDeepLinkHandlerTest {
         fun attachHost(root: NavKey) {
             size = 1
             currentRoute = root
+            mutableAttached.value = true
+        }
+
+        /** Attaches with an empty back stack, as a custom host without a root route can. */
+        fun attachEmpty() {
+            size = 0
+            currentRoute = null
+            mutableAttached.value = true
         }
     }
 
@@ -98,9 +114,24 @@ class WeftDeepLinkHandlerTest {
         handler.attach(scope)
 
         handler.handle("weft://record/42")
-        advanceTimeBy(50L)
+        advanceTimeBy(1L)
         host.attachHost(RecordRoute("root"))
-        advanceTimeBy(100L)
+        // Less than one tick of the old 25 ms poll: the attach signal, not a poll, opens the link.
+        advanceTimeBy(2L)
+
+        assertEquals(listOf<NavKey>(RecordRoute("42")), host.pushed)
+        assertTrue(handler.state.value is WeftDeepLinkState.Handled, "was ${handler.state.value}")
+    }
+
+    @Test
+    fun anAttachedHostWithAnEmptyStackOpensTheLink() = runTest {
+        val host = FakeHost()
+        val scope = directScope()
+        val handler = WeftDeepLinkHandler(resolver(), host, emptyList(), config(), scope)
+        handler.attach(scope)
+
+        host.attachEmpty()
+        handler.handle("weft://record/42")
         advanceUntilIdle()
 
         assertEquals(listOf<NavKey>(RecordRoute("42")), host.pushed)
@@ -288,7 +319,7 @@ class WeftDeepLinkHandlerTest {
         advanceUntilIdle()
 
         assertEquals(RecordRoute("9"), host.replaced)
-        assertEquals(1, host.backStackSize())
+        assertEquals(1, host.depth)
     }
 
     @Test

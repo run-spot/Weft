@@ -8,7 +8,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -116,7 +115,23 @@ public enum class WeftDeepLinkDropReason {
  */
 internal interface WeftDeepLinkHost {
     val currentRoute: NavKey?
-    fun backStackSize(): Int
+
+    /**
+     * `true` while a navigation host is attached and accepts operations.
+     *
+     * This is the readiness signal, not the stack depth: a host may attach an empty stack (a custom
+     * host without a root route, or a restore that has not put its root back yet) and still take the
+     * route.
+     */
+    val attached: StateFlow<Boolean>
+
+    /**
+     * Waits until a host attaches.
+     *
+     * @return `true` when attached within [timeoutMillis], `false` when the wait ran out.
+     */
+    suspend fun awaitAttached(timeoutMillis: Long): Boolean
+
     fun push(route: NavKey)
     fun replaceAll(route: NavKey)
 }
@@ -127,7 +142,10 @@ internal class WeftNavControllerHost(
 ) : WeftDeepLinkHost {
     override val currentRoute: NavKey? get() = controller.currentRoute
 
-    override fun backStackSize(): Int = controller.backStackSize()
+    override val attached: StateFlow<Boolean> get() = controller.attached
+
+    override suspend fun awaitAttached(timeoutMillis: Long): Boolean =
+        controller.awaitAttached(timeoutMillis)
 
     override fun push(route: NavKey) {
         controller.push(route)
@@ -144,9 +162,10 @@ internal class WeftNavControllerHost(
  *
  * Two orderings make this a state machine rather than a call. The first is the platform's: an
  * activity's `onNewIntent`, an `onOpenURL`, and a push listener are callbacks on the UI thread, and
- * `WeftNavController` ignores calls made before its host attaches without reporting when it attaches.
- * So a link that arrives before the host is `Pending(HostNotReady)`, and a pump applies it as soon as
- * the back stack exists; that is why this module needs no change in `weft-navigation`. The second is
+ * `WeftNavController` ignores operations issued before its host attaches. So a link that arrives
+ * before the host is `Pending(HostNotReady)`, and a pump waits on the controller's `attached` signal
+ * ([WeftNavController.awaitAttached]) and applies the link as soon as a host attaches. The wait is
+ * bounded by `hostReadyTimeoutMillis`; a link that outlives it is kept, not dropped. The second is
  * the app's: a guard may answer [WeftDeepLinkGuardDecision.Hold], and [resume] continues the same
  * link once the app clears the condition.
  *
@@ -244,31 +263,22 @@ public class WeftDeepLinkHandler internal constructor(
         detach()
         pumpJob = scope.launch {
             while (isActive) {
-                mutableState.first {
+                val pending = mutableState.first {
                     it is WeftDeepLinkState.Pending &&
                         it.cause == WeftDeepLinkPendingCause.HostNotReady
+                } as WeftDeepLinkState.Pending
+                val ready = host.attached.value ||
+                    host.awaitAttached(config.hostReadyTimeoutMillis)
+                if (!ready) {
+                    // The host never attached inside the timeout. The link is kept, not dropped:
+                    // the next link, resume(), or a later attach() call can still take it.
+                    mutableState.first { it !== pending }
+                    continue
                 }
-                var waited = 0L
-                while (isActive) {
-                    // Re-read the pending link on every poll: a newer link replaces it, and the
-                    // replaced one must never be the route that opens.
-                    val pending = mutableState.value as? WeftDeepLinkState.Pending
-                    if (pending == null || pending.cause != WeftDeepLinkPendingCause.HostNotReady) {
-                        break
-                    }
-                    if (host.backStackSize() > 0) {
-                        navigate(generation, pending.link, pending.route, lastLaunchMode)
-                        break
-                    }
-                    if (waited >= config.hostReadyTimeoutMillis) {
-                        // The host never attached inside the timeout. The link is kept, not dropped:
-                        // a later attach, the next link, or resume() can still take it.
-                        mutableState.first { it !== pending }
-                        break
-                    }
-                    delay(HOST_POLL_MILLIS)
-                    waited += HOST_POLL_MILLIS
-                }
+                // A newer link may have replaced this one while the wait ran, and the replaced link
+                // must never be the route that opens.
+                if (mutableState.value !== pending) continue
+                navigate(generation, pending.link, pending.route, lastLaunchMode)
             }
         }
     }
@@ -363,7 +373,7 @@ public class WeftDeepLinkHandler internal constructor(
         mode: WeftDeepLinkMode,
     ) {
         if (current != generation) return
-        if (host.backStackSize() == 0) {
+        if (!host.attached.value) {
             mutableState.value = WeftDeepLinkState.Pending(
                 link = link,
                 route = route,
@@ -385,10 +395,6 @@ public class WeftDeepLinkHandler internal constructor(
             WeftDeepLinkMode.ReplaceRoot -> host.replaceAll(route)
         }
         mutableState.value = WeftDeepLinkState.Handled(link, route)
-    }
-
-    private companion object {
-        const val HOST_POLL_MILLIS: Long = 25L
     }
 }
 
