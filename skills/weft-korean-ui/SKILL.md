@@ -13,8 +13,10 @@ It complements [`../weft-ui/SKILL.md`](../weft-ui/SKILL.md) (how to write a Weft
 
 Read this file, then the reference the current step names. Do not invent component names: every
 `Weft*` symbol below exists in `:weft-core` on `run-spot/Weft@main` (verified 2026-12-08 against
-`main@d3b7172`; `:weft-core` and `:weft-designsystem` are unchanged since `4f50358`, so the symbol
-set is the one the earlier screens used).
+`main@58951d4`, after PR #84 and #85; the designsystem package of `:weft-core` last changed at
+`63986bc`, PR #80, apart from a comment in PR #83). The list row, chip, skeleton, state view,
+annotated text, amount role, bottom navigation and persistent sheet arrived in PR #74, #76, #79 and
+#80: they are on `main` and ship in `0.5.0`, and the published `0.4.4` has none of them.
 
 **Copy in this file is English.** Tracked text in this repository must be English, so the code
 samples and label examples here are English. A Korean screen uses Korean copy of the same shape,
@@ -43,8 +45,9 @@ What this skill does own, and what no other skill decides:
 
 1. One home archetype, A–F, chosen from the entry decision (Step 2).
 2. The overlay/CTA decision per Korean product convention (Step 4).
-3. Amounts, particles, links, and line breaking as one `AnnotatedString` per sentence, and a
-   numeric role that can carry `tnum` (Step 6; proposed `WeftAnnotatedText`).
+3. Amounts, particles, links, and line breaking as one `AnnotatedString` per sentence, and the
+   numeric role that carries `tnum` (Step 6; `WeftAnnotatedText` and `WeftTextRole.Amount` in
+   `:weft-core`).
 4. The red-up / blue-down market convention as explicit `up`/`down` roles instead of
    `success`/`error`.
 5. The first-run gates — which steps must run, which may be skipped, and when a permission
@@ -111,10 +114,12 @@ Full detail, layout skeletons, and Weft code shapes:
 - **Bottom navigation: at most 5 destinations**, short labels (at most five Korean syllables), no
   badges on 3+ tabs, fill-style icons (SEED `bottom-navigation` guidelines). More than 5 → top
   `Tabs`, not a sixth tab.
-- **Weft has no bottom-navigation component.** Compose it from `WeftSurface` + `Row` +
-  `Modifier.clickable` + `WeftText`, or propose `WeftBottomNavigation` (see
-  [references/weft-mapping.md](references/weft-mapping.md)). Do not ship a Material
-  `NavigationBar`.
+- **Bottom navigation is `WeftBottomNavigation(items = 2..5, selectedIndex, onSelect)`** from
+  `:weft-core` (PR #79; on `main` and in 0.5.0). Each destination is a `WeftNavItem(label, icon)`,
+  the bar checks the 2..5 range and the index itself, and it draws its own navigation-bar inset.
+  The icon is an `ImageVector` the app supplies, because Weft ships no icon set — the one gap the
+  bar does not close (see [references/weft-mapping.md](references/weft-mapping.md)). Do not ship a
+  Material `NavigationBar`.
 - **Back vs close is a semantic, not an icon choice.** `←` returns to the previous screen and keeps
   entered state; `✕` ends the flow or layer and may discard input (SEED `top-navigation`). A modal
   sheet or full-screen flow gets `✕`; a deeper page in the hierarchy gets `←`.
@@ -256,9 +261,14 @@ tap-through sheet is a different component — a persistent sheet.
 - **Right slot** holds one thing: an amount, a status, a chevron, or a button — not two. Amounts and
   statuses are right-aligned and set with tabular figures (Step 6).
 - **Chevron only when the row navigates deeper.** A row that opens a sheet gets no chevron.
-- **Empty state** = asset/icon + one-line title + one-line reason + one action ("Create the first
-  record"). Large when it fills the screen, medium inside a section (SEED `result-section`).
-- **Loading:** skeleton when the structure is known and the wait is 1–10s (rows, cards); a spinner
+- **Empty state** = one-line title + one-line reason + one action ("Create the first record").
+  Large when it fills the screen, medium inside a section (SEED `result-section`), and `WeftStateView`
+  draws exactly that shape: title, a body truncated after two lines, and up to two actions. It has
+  no leading icon slot, so an asset- or icon-led state is a composition over `WeftSurface` (a gap,
+  not a component).
+- **Loading:** skeleton when the structure is known and the wait is 1–10s (rows, cards) —
+  `WeftSkeleton(Modifier)` is one primitive whose size and count the caller sets, and it announces
+  nothing to a screen reader, so a loading message beside it is text of the screen's own; a spinner
   for a 1–4s action the user triggered (save, refresh); never a full-screen spinner over a list that
   already has a shape.
 - **Error:** say what failed, offer the one action that fixes it (retry / back / go home), and keep
@@ -333,11 +343,11 @@ How it maps to Weft today: there is no onboarding component and no pager, and th
 step is a normal `WeftScaffold` route, the gate evaluation is app logic in the graph (one
 `FirstRunGate`), the progress line is `WeftText(Caption)`, and the coachmark is a `WeftBottomSheet`
 with one primary and one dismiss action. `WeftPersistentSheet` (a coachmark over a map or a list),
-`WeftStateView` (a step's empty/error), and `WeftChip` (a choice step) arrive in `0.5.0`; on an
-earlier release compose them from `WeftSurface` + `WeftText`, and keep
-[references/weft-mapping.md](references/weft-mapping.md) as the record of what the installed
-release actually declares. Name `WeftOnboardingPager` as a gap instead of pasting a third-party
-pager into a screen.
+`WeftStateView` (a step's empty/error), and `WeftChip` (a choice step) are on `main` now — 0.5.0
+ships them and the published 0.4.4 does not have them; on an earlier release compose them from
+`WeftSurface` + `WeftText`, and keep [references/weft-mapping.md](references/weft-mapping.md) as the
+record of what the installed release actually declares. Name `WeftOnboardingPager` as a gap instead
+of pasting a third-party pager into a screen.
 
 Full vocabulary, platform permission matrix, persistence schema, and edge cases (update with new
 terms, restore from backup, deep-link entry, permanently denied):
@@ -365,10 +375,13 @@ The short form:
    outside the emphasised span so its style follows the sentence. The reference carries the pairs,
    the digit readings, and a KMP-safe helper.
 4. **Tabular figures for anything that changes or stacks:** `fontFeatureSettings = "tnum"` on the
-   numeric `TextStyle`. `WeftText` cannot carry it today (role only) — either declare
-   `fontFeature: "tnum"` in `DESIGN.md` and implement it in the design-system leaf's numeric role,
-   or use the proposed `WeftAnnotatedText`. Verify the font actually has tabular digits: render
-   `1111` above `0000`; if the right edges do not meet, the font ignores the request.
+   numeric `TextStyle`, which `WeftTextRole.Amount` carries — body size with tabular figures in
+   every leaf — and which `WeftText(role = WeftTextRole.Amount)` or
+   `WeftAnnotatedText(…, role = WeftTextRole.Amount)` reaches. A role is one style: a figure that
+   must also be bold has no role of its own, so pick `Headline` or `Amount`. A numeric style of the
+   app's own stays a `DESIGN.md` decision implemented in the design-system leaf. Verify the font
+   actually has tabular digits: render `1111` above `0000`; if the right edges do not meet, the font
+   ignores the request.
 5. **Links are `LinkAnnotation.Url` / `LinkAnnotation.Clickable`** (Compose 1.7+; `ClickableText` is
    deprecated). Give meaningful link text (a phrase naming the destination, not "here"), add
    `Modifier.semantics(mergeDescendants = true)` so TalkBack reaches the app bar first, and check the
@@ -391,24 +404,25 @@ carrier for it — add explicit `up`/`down` roles or fix the mapping in the desi
 ## Step 7 — Map to Weft and name the gaps
 
 [references/weft-mapping.md](references/weft-mapping.md) holds the full table (pattern → today's
-Weft component → gap → allowed composition → proposed API). The load-bearing facts:
+Weft component → what remains). The load-bearing facts:
 
-| Need | Today | Gap |
+| Need | Today | What remains |
 | --- | --- | --- |
 | Top bar with large title + subtitle + badges | `WeftTopBar` (56dp single-line on Montage, leaf default elsewhere) | Large title is content; badges/selectors need composition or a new `WeftTopBar` overload |
-| Bottom navigation | none | compose or propose `WeftBottomNavigation` |
+| Bottom navigation | `WeftBottomNavigation(items = 2..5, selectedIndex, onSelect)` + `WeftNavItem(label, icon: ImageVector)` | the app supplies the vectors; Weft has no icon set |
 | Sticky CTA | `WeftScaffold(bottomBar = …)` | fine today; the inset padding around the bar is leaf-specific |
-| List row | `Row` + `WeftText`s inside `LazyColumn` | propose `WeftListItem` for density/arrow/right-slot consistency |
-| Chip / segmented control | `WeftSurface(shape = pill/small)` + `clickable` | press feedback: foundation has no Material ripple; verify on device |
-| Persistent sheet over a map | `WeftBottomSheet` is modal-only | propose `WeftPersistentSheet` with sheet states |
-| Skeleton | none | compose from `WeftSurface` + alpha animation, or propose `WeftSkeleton` |
-| Empty/error | none | compose from `WeftText` + `WeftButton`, or propose `WeftStateView` |
-| Rich Korean text | `WeftText(String)` only | propose `WeftAnnotatedText(AnnotatedString, role, lineBreak)` |
-| Numeric role with `tnum` | role has no font features | propose `WeftTextRole.Amount` in core + leaf mapping |
-| Icon | none (`material.icons` forbidden) | common-code `ImageVector`, or propose `WeftIcon` |
+| List row | `WeftListItem(headline, supporting, leading, trailing, showsChevron, divider, onClick)` | the row carries its own 20dp content inset, chevron and separator, and the headline is one line |
+| Chip / segmented control | `WeftChip(label, selected, onClick)`; the installed leaf draws the press state | no `WeftSegmentedControl` — chips cover a choice, and an action that submits is a `WeftButton` |
+| Persistent sheet over a map | `WeftPersistentSheet(expanded, onExpandedChange, peekHeight, content)` | v1 has no scrim, outside tap or back interception, and its drag competes with a scrolling child |
+| Skeleton | `WeftSkeleton(Modifier)` — the caller sets the size and count | one primitive only: a shape, with no text and no announcement, so the loading message is the screen's own |
+| Empty/error | `WeftStateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)` | the body truncates at two lines, and there is no leading icon slot |
+| Rich Korean text | `WeftAnnotatedText(AnnotatedString, role, …, inlineContent, lineBreak)` | a span cannot carry its own line break; the particle policy stays app-side |
+| Numeric role with `tnum` | `WeftTextRole.Amount` — body size with tabular figures | one role per text: a figure cannot be bold and tabular at once, so pick `Headline` or `Amount` |
+| Icon | none (`material.icons` forbidden) | the one remaining gap: common-code `ImageVector`, or propose `WeftIcon` |
 
-When an answer needs a gap filled, it says which one and shows the proposed signature — the user
-decides whether to take the policy change or ship the composition this round.
+When an answer needs a component the contract does not have, it names that gap and shows the
+proposed signature — the user decides whether to take the policy change or ship the composition this
+round. A component that is on `main` is simply named and used; it is not proposed again.
 
 ## Step 8 — Write the prescription
 

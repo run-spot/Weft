@@ -1,12 +1,14 @@
 # Mapping Korean UI patterns onto Weft
 
-Verified against `run-spot/Weft@main` (`d3b7172`, 2026-12-08): `weft-core/.../designsystem/*`,
-`weft-designsystem/montage/.../MontageDesignSystem.kt`,
+Verified against `run-spot/Weft@main` (`58951d4`, 2026-12-08, after PR #84 and #85):
+`weft-core/.../designsystem/*`, `weft-designsystem/montage/.../MontageDesignSystem.kt`,
 `weft-designsystem/material3/.../Material3DesignSystem.kt`,
 `weft-designsystem/miuix/.../MiuixDesignSystem.kt`, `harness/dependency-policy.json`,
-`demo/demo-core/.../DemoComponents.kt`. `:weft-core` and `:weft-designsystem` are unchanged since
-`4f50358`: `0a2c9c4` added only `weft-share` and `d3b7172` only `weft-analytics`, so every symbol
-below is the same symbol an earlier draft verified at `4f50358`.
+`demo/demo-core/.../DemoComponents.kt`. The designsystem package of `:weft-core` last changed at
+`63986bc` (PR #80), apart from a comment added in PR #83: PR #74 added `WeftAnnotatedText` and
+`WeftTextRole.Amount`, #76 the list row, chip, skeleton and state view, #79 the bottom navigation,
+and #80 the persistent sheet. All of them are on `main` and ship in `0.5.0`; the published `0.4.4`
+has none of them. The rest of §1 was verified at `4f50358` and has not changed since.
 
 Code samples use English labels because tracked repository text must be English; screen copy on a
 Korean product is Korean of the same shape.
@@ -27,16 +29,26 @@ Korean product is Korean of the same shape.
 | `WeftBottomSheet` | `(visible, onDismissRequest, modifier, content: ColumnScope.() -> Unit)` | **Montage**: scrim + outside-tap dismiss, `navigationBarsPadding`, 20dp padding, 20dp top corners, **no `BackHandler`** (system back does not dismiss). **Material3**: `ModalBottomSheet` (back and drag). **MIUIX**: `OverlayBottomSheet` |
 | `WeftDialog` | `(visible, onDismissRequest, title, modifier, text, confirmButton, dismissButton, content)` | 20dp radius, width ≤560dp, dismiss then confirm, end-aligned |
 | `WeftSnackbar` / `WeftSnackbarHost` / `rememberWeftSnackbarState` | `state.show(message, actionLabel, duration, action)` | 3 lines max, one action, 4s/10s/indefinite |
+| `WeftListItem` | `(headline, modifier, supporting, leading, trailing, showsChevron, divider, onClick)` | Montage's `WantedListCell` at full width: its own 20dp content inset, chevron, separator, and a click that stays `null` (and silent) on a static row; headline is the body role, one line |
+| `WeftChip` | `(label, selected, onClick, modifier, enabled)` | Montage's `WantedChip`: solid when selected, outlined when not, and `selected` is also the accessibility state |
+| `WeftSkeleton` | `(modifier)` | Montage's `WantedSkeletonRectangle` (shimmer included); the caller sets size, count and layout, and nothing is announced to accessibility services |
+| `WeftStateView` | `(title, modifier, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)` | Montage's `WantedFallbackView`: heading, a description capped at two lines, and one button or two in a row |
+| `WeftAnnotatedText` | `(text: AnnotatedString, modifier, role, color, maxLines, overflow, textAlign, inlineContent, lineBreak)` | the leaf's own text primitive with the spans, inline content and line-break policy of the string |
+| `WeftTextRole.Amount` | the seventh `WeftTextRole` (ordinal after `Caption`) | body size with `fontFeatureSettings = "tnum"` in every leaf |
+| `WeftBottomNavigation` / `WeftNavItem` | `(items: List<WeftNavItem>, selectedIndex, onSelect, modifier)` / `(label, icon: ImageVector, enabled)` | Montage publishes a bottom-app-bar inset but no bar, so the leaf draws 56dp above that inset with one `selectable(role = Role.Tab)` per destination; `require` checks 2..5 items and an in-range index |
+| `WeftPersistentSheet` | `(expanded, onExpandedChange, modifier, peekHeight = 96.dp, content: ColumnScope.() -> Unit)` | the design-system surface in its large shape with a handle; drag between the expanded position and the `peekHeight` band, no scrim, no outside-tap or back dismissal, state reported rather than owned |
 
 Tokens: `LocalWeftTheme.current` → `.colors` (`primary`, `surface`, `surfaceVariant`, `onSurfaceVariant`,
 `outline`, `error`, `success`, `disabledContainer`, …), `.typography` (`display…caption`),
 `.spacing` (`xxs 2, xs 4, sm 8, md 12, lg 16, xl 24, xxl 32`), `.shapes` (`small 4, medium 8,
 large 16, pill`).
 
-Not in the contract: bottom navigation, tabs, chip, list row, FAB, icon, skeleton, empty state,
-progress, persistent sheet, rich text, numeric role, onboarding pager, identity verification.
+Not in the contract: segmented control, tabs, FAB, an icon set, a status badge, a search field,
+progress, onboarding pager, identity verification. The parts a Korean screen used to compose by
+hand — a list row, a chip, a skeleton, an empty/error state, rich text, a numeric role, bottom
+navigation and a persistent sheet — are components now, and §5 keeps only what is still missing.
 
-## 2. Compositions that are correct today
+## 2. Components and compositions that are correct today
 
 Every snippet below uses only allowed APIs (`androidx.compose.foundation.*`,
 `androidx.compose.ui.*`, `run.thespot.weft.core.*`). Each screen-level composable still needs a
@@ -73,35 +85,24 @@ only actions.
 
 ```kotlin
 @Composable
-fun WeftBottomBar(items: List<Tab>, selected: Int, onSelect: (Int) -> Unit) {
-    val theme = LocalWeftTheme.current
-    WeftSurface(modifier = Modifier.fillMaxWidth().navigationBarsPadding(), shape = theme.shapes.small) {
-        Row(Modifier.fillMaxWidth().height(56.dp)) {
-            items.forEachIndexed { index, tab ->
-                val on = index == selected
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable { onSelect(index) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    WeftText(
-                        tab.label,                       // Korean: at most 5 syllables
-                        role = WeftTextRole.Caption,
-                        color = if (on) theme.colors.primary else theme.colors.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
+fun AppBottomBar(selected: Int, onSelect: (Int) -> Unit) {
+    WeftBottomNavigation(
+        items = listOf(
+            WeftNavItem(label = "Home", icon = HomeIcon),      // Korean: at most 5 syllables
+            WeftNavItem(label = "Search", icon = SearchIcon),
+            WeftNavItem(label = "My", icon = MyIcon),
+        ),
+        selectedIndex = selected,
+        onSelect = onSelect,                                  // the caller moves the selection
+    )
 }
 ```
 
-Caveats: `WeftSurface`'s `content` is not a `BoxScope`, so alignment lives inside child composables;
-`Modifier.clickable` in a Material-free build may show no ripple — check press feedback on device
-and add an `indication` if it feels dead.
+The vectors are the app's (§3): `WeftNavItem` takes an `ImageVector` because Weft has no icon set.
+Two to five items and an in-range `selectedIndex` are checked inside `:weft-core` before the leaf is
+reached, so a one-item or six-item bar throws instead of drawing; more than five destinations is a
+top `Tabs` problem, not a sixth tab. The bar draws its own navigation-bar inset — do not wrap it in
+`navigationBarsPadding()`.
 
 ### 2.3 Sticky CTA and state bar
 
@@ -141,113 +142,83 @@ With Montage, `inner` is zero (the frame applies insets itself and pads the bars
 MIUIX the content receives real padding and the bar needs its own. Always apply `inner` so the same
 screen is portable.
 
-### 2.4 List row (1–3 line, right-aligned amount)
+### 2.4 List row (one or two lines, right-aligned amount)
 
 ```kotlin
 @Composable
-fun DriveRow(record: DriveRecord, onClick: () -> Unit) {
-    val theme = LocalWeftTheme.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = theme.spacing.lg, vertical = theme.spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            WeftText(record.title, role = WeftTextRole.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            WeftText(record.date, role = WeftTextRole.Caption, color = theme.colors.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(theme.spacing.md))
-        WeftText(record.distance, role = WeftTextRole.Label)   // tabular via the Amount role when it lands
-    }
-    WeftDivider()
-}
-```
-
-Rules tied to the tokens: vertical padding `sm/md/lg` = 8/12/16dp; horizontal gutter `lg` = 16dp;
-one right slot; chevron only when it pushes a route.
-
-### 2.5 Chips and segmented control
-
-```kotlin
-@Composable
-fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val theme = LocalWeftTheme.current
-    WeftSurface(
-        modifier = Modifier
-            .clip(theme.shapes.pill)
-            .clickable(onClick = onClick),
-        color = if (selected) theme.colors.primary else theme.colors.surfaceVariant,
-        shape = theme.shapes.pill,
-    ) {
-        Box(Modifier.padding(horizontal = theme.spacing.md, vertical = theme.spacing.sm)) {
-            WeftText(
-                label,
-                role = WeftTextRole.Label,
-                color = if (selected) theme.colors.onPrimary else theme.colors.onSurfaceVariant,
+fun DriveList(records: List<DriveRecord>, onOpen: (DriveRecord) -> Unit) {
+    LazyColumn {
+        items(records) { record ->
+            WeftListItem(
+                headline = record.title,
+                supporting = record.date,                       // null for a one-line row
+                trailing = { WeftText(record.distance, role = WeftTextRole.Amount) },
+                showsChevron = true,                            // only when it opens a route
+                divider = true,
+                onClick = { onOpen(record) },
             )
         }
     }
 }
+```
 
+The cell owns what used to drift: its 20dp content inset, the separator, the chevron, and the
+click that a static row leaves `null`. So a row goes straight into the page's `LazyColumn` — putting it
+inside a `WeftCard` stacks the card's 16dp padding on the row's inset and clips the separator. One
+right slot only (an amount, a status, a chevron, or a button), and a static row passes `onClick =
+null` so a screen reader does not announce it as tappable. An amount in that slot is
+`WeftTextRole.Amount`, which keeps the column's figures tabular.
+
+### 2.5 Chips and segmented control
+
+```kotlin
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChipRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun FilterChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(LocalWeftTheme.current.spacing.sm)) {
-        labels.forEachIndexed { i, l -> FilterChip(l, i == selected) { onSelect(i) } }
+        labels.forEachIndexed { i, label ->
+            WeftChip(label = label, selected = i == selected, onClick = { onSelect(i) })
+        }
     }
 }
 ```
 
-A segmented control is the same idea with `WeftSurface(shape = shapes.small)` in a `Row`, the
-selected segment filled with `surfaceVariant`/`primary` and the label switched to `onPrimary`. If it
-appears on three screens, propose `WeftSegmentedControl` instead of copying it.
+`selected` is both the fill and the accessibility state, and the installed leaf draws the press
+state (`WantedChip` on Montage), so a screen passes no colour, role or ripple of its own. A chip
+selects or clears one value; an action that submits or navigates is a `WeftButton`, never a chip.
+There is no `WeftSegmentedControl` in the contract: a 2–4 segment control that must read as one pill
+is still `WeftSurface(shape = shapes.small)` in a `Row` (§5), and chips are the right answer on most
+screens.
 
 ### 2.6 Skeleton
 
 ```kotlin
-@Composable
-fun RowSkeleton() {
-    val theme = LocalWeftTheme.current
-    val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 0.35f, targetValue = 0.7f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha",
-    )
-    Row(Modifier.fillMaxWidth().padding(theme.spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-        WeftSurface(modifier = Modifier.size(40.dp).alpha(alpha), shape = theme.shapes.pill) {}
-        Spacer(Modifier.width(theme.spacing.md))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(theme.spacing.sm)) {
-            WeftSurface(modifier = Modifier.fillMaxWidth(0.6f).height(14.dp).alpha(alpha), shape = theme.shapes.small) {}
-            WeftSurface(modifier = Modifier.fillMaxWidth(0.4f).height(12.dp).alpha(alpha), shape = theme.shapes.small) {}
-        }
-    }
+Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    repeat(3) { WeftSkeleton(Modifier.fillMaxWidth().height(56.dp)) }
 }
 ```
 
-Keep the skeleton's shape equal to the loaded row (same heights and gutters) or the transition jumps.
+`WeftSkeleton` is one primitive — a rounded rectangle with the leaf's shimmer — and the caller sets
+its size, count and layout, so a card's skeleton and a row's skeleton stay the same primitive and
+differ only in geometry. Keep the placeholder's shape equal to the loaded row (same heights and
+gutters) or the transition jumps, and put the loading sentence in a `WeftText` of the screen's own:
+the skeleton announces nothing to a screen reader.
 
 ### 2.7 Empty / error state
 
 ```kotlin
-@Composable
-fun StateBlock(title: String, body: String, action: String?, onAction: () -> Unit) {
-    val theme = LocalWeftTheme.current
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(theme.spacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(theme.spacing.sm),
-    ) {
-        WeftText(title, role = WeftTextRole.Title, textAlign = TextAlign.Center)
-        WeftText(body, role = WeftTextRole.Caption, color = theme.colors.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (action != null) {
-            Spacer(Modifier.height(theme.spacing.sm))
-            WeftButton(action, onClick = onAction, variant = WeftButtonVariant.Secondary)
-        }
-    }
-}
+WeftStateView(
+    title = "No drives yet",
+    body = "A recorded drive appears here after you finish one.",
+    actionLabel = "Record a drive",
+    onAction = { startRecording() },
+)
 ```
 
+Title, explanation, and the way out in one order on every leaf. The body truncates after two lines,
+so it carries one or two sentences and never a list; at most two actions are drawn, the first is the
+primary one, and a state with nothing to do passes `null` for both labels. The component has no
+leading icon slot — an asset-led empty state is a composition over `WeftSurface` (a gap, §5).
 Large: fills the content area and centres vertically. Medium: used as a section's last item.
 
 ### 2.8 Sheet with a text field
@@ -330,103 +301,95 @@ calls in the app, not a Weft contract.
 ## 3. Icons
 
 `androidx.compose.material.icons.*` is forbidden by the dependency policy, and neither Montage nor
-`:weft-core` publishes icons. Until `WeftIcon` exists:
+`:weft-core` publishes icons. The components take the app's marks rather than supplying them —
+`WeftNavItem` needs an `ImageVector` and a `WeftListItem`'s `leading` takes content — so the app
+owns this in one place:
 
 - build an `ImageVector` in common code (`ImageVector.Builder().path { … }`) — allowed, it is
-  `compose-ui`;
+  `compose-ui`. `demo/demo-core/.../DemoIcons.kt` is the working example: the three 24dp vectors the
+  demo hands to `WeftBottomNavigation`;
 - or use a typographic glyph (`→`, `‹`, `×`, `⋯`) inside `WeftText`, which is what several Korean
   apps do for chevrons;
 - or ship platform vector resources and load them in the platform source set, with the file in the
   module that owns that platform's resources.
 
 A screen that needs 10 distinct icons has an icon-system problem, not a screen problem: propose
-`WeftIcon` (a small named set in `:weft-core`) before scattering glyphs.
+`WeftIcon` (§5) before scattering glyphs.
 
 ## 4. Persistent (non-modal) sheet over a map
 
 `WeftBottomSheet` is modal by construction (a scrim is a sibling that consumes taps, and on Montage
-there is no back dismissal either). A map screen needs a sheet the map stays interactive behind.
-Interim composition:
+there is no back dismissal either). A map screen needs a sheet the map stays interactive behind,
+and that is `WeftPersistentSheet`: no scrim, no outside-tap dismissal, no back interception — back
+still navigates the screen.
 
 ```kotlin
+var expanded by remember { mutableStateOf(false) }
+
 Box(Modifier.fillMaxSize()) {
     MapSurface(Modifier.fillMaxSize())                       // full-bleed, own insets
-    WeftSurface(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .offset(y = sheetOffset)                          // 0 = collapsed, negative = expanded
-            .draggable(orientation = Orientation.Vertical, state = rememberDraggableState { sheetOffset += it }),
-        shape = theme.shapes.large,
+    WeftPersistentSheet(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = Modifier.align(Alignment.BottomCenter),
+        peekHeight = 112.dp,
     ) {
-        Column(Modifier.navigationBarsPadding().padding(theme.spacing.lg)) { /* states */ }
+        WeftText("Nearby", role = WeftTextRole.Title)
+        WeftText("4 places within 500 m", role = WeftTextRole.Caption)
     }
 }
 ```
 
-This is a sketch, not a finished component: it has no velocity snapping, no accessibility action, and
-no back handling. The durable answer is `WeftPersistentSheet` (§5) with declared states; the interim
-belongs in one private composable with a comment naming the policy change.
+The caller owns `expanded`: a released drag reports the mode it settled on and the sheet never
+changes it alone. The sheet measures its content and slides by `content height − peekHeight`,
+resting either fully open or with the `peekHeight` band above the bottom edge; `peekHeight` includes
+the navigation-bar inset, so the 96dp default leaves room for about one line and a two-line summary
+wants ~112dp. It occupies only its own bounds, so everything outside it still reaches the map, and
+`Modifier.align(Alignment.BottomCenter)` inside the map's `Box` is the whole placement.
 
-## 5. Policy changes to propose
+Known limits of v1: a vertical drag anywhere on the sheet moves it, so a list long enough to scroll
+inside competes with the sheet's own drag; there is no fling velocity and no animation contract
+beyond the two resting offsets; and its accessibility actions are expand and collapse only. A screen
+that needs a scrolling sheet body keeps the body short or waits for v2 (§5).
 
-Add to `:weft-core` and implement in **every** design-system leaf (`montage`, `material3`, `miuix`),
-plus a test in `weft-core/src/commonTest/.../WeftDesignSystemTest.kt` and a `@Preview` per new
-composable (`verifyWeftPlugins` requires it).
+## 5. What the contract still lacks
 
-```kotlin
-// :weft-core — designsystem/WeftComponents.kt
-@Composable fun WeftAnnotatedText(
-    text: AnnotatedString, modifier: Modifier = Modifier, role: WeftTextRole = WeftTextRole.Body,
-    color: Color = Color.Unspecified, maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip, textAlign: TextAlign? = null,
-    inlineContent: Map<String, InlineTextContent> = mapOf(),
-    lineBreak: LineBreak = LineBreak.Unspecified,
-)
+The eight parts a Korean screen used to compose by hand are components now (see §1), so this
+section lists only what `:weft-core` still does not give a screen. A proposal is added the way those
+eight were: declared in `:weft-core`, implemented in **every** design-system leaf (`montage`,
+`material3`, `miuix`), with a test in `weft-core/src/commonTest/.../WeftDesignSystemTest.kt` and a
+`@Preview` per new composable (`verifyWeftPlugins` requires it). The contract is append-only: a new
+member is a minor release, and no member gets a default implementation.
 
-@Composable fun WeftListItem(
-    headline: String, modifier: Modifier = Modifier, supporting: String? = null,
-    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
-    showsChevron: Boolean = false, onClick: (() -> Unit)? = null,
-)
+| Need | Today | What a proposal would add |
+| --- | --- | --- |
+| An icon set | nothing (`material.icons` is forbidden); every `WeftNavItem` and row `leading` takes the app's own `ImageVector` | `WeftIcon` — a small named set in `:weft-core`, and `WeftNavItem(icon: WeftIcon)` once it exists |
+| A status badge / pill label | `WeftSurface(shape = pill) + WeftText`; the demo audit found 28 such pills across its screens | `WeftBadge(label, tone)` so a status reads the same on every leaf |
+| A segmented control | chips (`WeftChip`) or buttons cover the choice | `WeftSegmentedControl(options, selectedIndex, onSelect)` once three screens need one pill of 2–4 segments |
+| A search field | `WeftSurface(shape = pill)` + `WeftTextField` + a leading glyph | `WeftSearchField` once more than one app composes the same clear button |
+| A three-line list row | `WeftListItem` headline is one line plus an optional supporting line | a second supporting line or a body slot |
+| An icon-led empty state | `WeftStateView` has no leading slot | an `icon`/asset slot on `WeftStateView` |
+| A bold tabular figure | one role per text: `Amount` is body size with `tnum`, `Headline` is bold without it | a weight parameter on the role, or a second numeric role |
+| Montage's modal sheet on system back | Montage's `bottomSheet` has no `BackHandler`, so back does not close it (Material3's `ModalBottomSheet` and MIUIX's `OverlayBottomSheet` dismiss on back) | a `BackHandler` in the Montage leaf — a contract fix, not a component |
+| A persistent sheet with a scrolling child | v1 drags on the whole sheet, so an inner list competes with it, and there is no fling or state object | a nested-scroll rule and a `sheetState` in a v2 |
+| An onboarding pager | none | `WeftOnboardingPager` only if a second app needs the same pager; a route per step is correct today |
 
-@Composable fun WeftChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier)
-@Composable fun WeftSegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
-@Composable fun WeftBottomNavigation(items: List<WeftNavItem>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier)
-@Composable fun WeftStateView(title: String, body: String, actionLabel: String? = null, onAction: () -> Unit = {}, modifier: Modifier = Modifier)
-@Composable fun WeftSkeleton(modifier: Modifier = Modifier, shape: Shape? = null)
-
-// A numeric role, so tnum can live in the leaf:
-// WeftTextRole { …, Amount } with a `fontFeature: "tnum"` TextStyle per leaf.
-```
-
-The one non-composable item: **a `BackHandler` in Montage's `bottomSheet`** so a modal sheet closes
-on system back like the Material3 and MIUIX leaves already do. Until then the default leaf's sheet
-closes on an outside tap only, and a screen cannot fix that without owning back handling itself.
-
-Why each one earns a contract slot rather than staying app code:
-
-| Proposal | Signal it belongs in core |
-| --- | --- |
-| `WeftAnnotatedText` | Every Korean screen with a price or a policy link needs it; `BasicText` already accepts the type, so the leaf change is one call |
-| `WeftTextRole.Amount` | Tabular figures are a property of the role, not of a screen; `DESIGN.md` cannot fix it from the app side |
-| `WeftListItem` | Row density/arrow/right-slot consistency is exactly what a design system is for; three apps will drift otherwise |
-| `WeftChip`, `WeftSegmentedControl` | Selection controls appear on most Korean screens and their press states must match the design system |
-| `WeftBottomNavigation` | It is the frame of every multi-job app; composing it per app guarantees five different heights |
-| `WeftStateView`, `WeftSkeleton` | Empty/loading states are where screens most visibly diverge |
-| `WeftPersistentSheet` | Only a component can own sheet states, back handling, and a11y actions |
-| Montage sheet `BackHandler` | Dismissal behaviour is a contract property; two of three leaves already have it |
-
-For a proposal, state the change, the leaf work, the test, and the check (`./gradlew :weft-core:check`,
-`verifyWeftDesignSystemLayout`, `verifyWeftDependencies`, `verifyWeftPlugins`). Do not open a PR from
-this skill; hand the proposal to the main agent, who owns repository changes.
+The test for a contract slot is the one the shipped components passed: two apps writing the same
+composition, or a property only the leaf can own — an inset, a height, an accessibility role, a press
+state. For a proposal, state the change, the leaf work, the test, and the check
+(`./gradlew :weft-core:check`, `verifyWeftDesignSystemLayout`, `verifyWeftDependencies`,
+`verifyWeftPlugins`). Do not open a PR from this skill; hand the proposal to the main agent, who owns
+repository changes.
 
 ## 6. What to say instead of a workaround
 
 | Tempting workaround | Why it is refused | Say instead |
 | --- | --- | --- |
-| `import androidx.compose.material3.Text` in a feature | Forbidden prefix; fails `verifyWeftDependencies` | `BasicText` shim + `WeftAnnotatedText` proposal |
+| `import androidx.compose.material3.Text` in a feature | Forbidden prefix; fails `verifyWeftDependencies` | `WeftText`, or `WeftAnnotatedText` when the string carries spans |
 | Copy Montage's `WantedSolidButton` into the screen | Leaks a provider type; breaks the one-system rule | `WeftButton` |
 | `Modifier.background(Color(0xFF…))` for a brand chip | Hard-coded palette, breaks dark mode and other leaves | `theme.colors.*` or a `DESIGN.md`/leaf change |
 | A second `install(...)` for a second design system | `DuplicateWeftPluginException` at runtime | one system, always |
 | Hide the CTA with `opacity = 0f` while the keyboard opens | TDS explicitly warns against animating opacity/bottom on IME | resize/translate, or `imePadding()` |
+| Hand-build a list row, a chip, or a bottom bar | The leaf owns the row's 20dp inset and separator, the chip's press state, and the bar's 56dp above the gesture inset; a copy drifts, and the demo audit counted 35 places to replace | `WeftListItem`, `WeftChip`, `WeftBottomNavigation` |
+| Put `WeftListItem` rows inside a `WeftCard` | The card's 16dp padding stacks on the row's 20dp inset and clips its separator | rows straight on the page surface, under a section caption |
+| Set `fontFeatureSettings = "tnum"` on one screen's `TextStyle` | A per-screen style is invisible to the next screen and to the other two leaves | `WeftTextRole.Amount` |

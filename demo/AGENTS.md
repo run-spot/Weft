@@ -39,21 +39,34 @@ AdMob application ID, the Play Billing and biometric Activity wiring on Android,
 - A screen that reads an installed capability uses `LocalWeft.current.getOrNull<…>()` and treats
   the missing plugin as a normal state, because a `@Preview` runtime installs only a design system.
 - Every UI composable carries an `@Preview` that renders through `DemoPreview` (a Montage runtime
-  with no Koin graph), and every screen sits in `DemoPage`'s frame: text-only screens scroll whole,
-  a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
-  its height while the panel beside it scrolls, and a screen whose main action the user starts there
-  passes that action to `DemoPage`'s `bottomBar` slot so it stays out of the scrolling panel.
-- A screen composes the shared controls in `:demo-core` instead of drawing its own: `DemoOptionRow`
-  for a choice, `DemoSwatchRow` for a colour, `DemoTextField` for a labelled field, `DemoSwitchRow`
-  for a setting, `DemoEmptyState` for an empty list, and `DemoDestructiveDialog` before a step that
-  cannot be undone.
+  with no Koin graph), and every screen sits in one of two frames. A text-only screen scrolls whole
+  in `DemoPage`, and a screen whose main action the user starts there passes that action to
+  `DemoPage`'s `bottomBar` slot so it stays out of the scrolling panel. A screen whose surface
+  carries the page - the map, the game scene - is `DemoSurfacePage`: the surface fills the body under
+  the top bar and the controls are a `WeftPersistentSheet` over its bottom edge, with no scrim and no
+  back interception.
+- A screen builds its list, its choices and its states from the components in `:weft-core` instead
+  of drawing them: rows are `WeftListItem`, a choice is a labelled row of `WeftChip`s
+  (`DemoChipRow`), a colour is `DemoSwatchRow`, a field is `DemoTextField`, a setting is
+  `DemoSwitchRow`, an empty or loading state is `WeftStateView` / `WeftSkeleton`, and a step that
+  cannot be undone asks through `DemoDestructiveDialog` first. An amount is
+  `WeftTextRole.Amount`, never a hand-set tabular `TextStyle`.
 - An empty state offers its action only when the screen has no fixed action bar: a page whose main
   action already sits in `bottomBar` passes the text-only `DemoEmptyState`, so one command never has
   two buttons.
 - A card states one sentence and folds the rest: `DemoCard`'s `caption` is what the card is, and
   `details` holds the part only a reader who asks for it needs, behind `Show details`.
-- A screen whose surface carries the page (the map, the game scene) passes a larger `viewportShare`
-  to `DemoPage`, so the surface reads as the page and the controls as the sheet under it.
+- A list is not a card: `WeftListItem` rows sit directly on the page surface (the catalog puts them
+  straight into its `LazyColumn`), because the row already carries its own 20 dp content inset and
+  its separator and a card's 16 dp padding would stack on both. A card holds a form or one
+  explanation; a list is a section of its own, under a `DemoSection` caption where the page uses
+  the design system's edge-to-edge blocks.
+- The sheet of a `DemoSurfacePage` collapses to its **last** block: v1 measures the sheet's content
+  and slides it down by its own height minus `peekHeight`, so the one line a reader should see
+  before dragging (a provider and a zoom, a scene and its frames) is written last, and `peekHeight`
+  includes the navigation-bar inset the sheet draws. A control that needs the keyboard or a page of
+  its own is a modal `WeftBottomSheet` (the map's provider chooser), so the keyboard never decides
+  the sheet's height.
 
 ## Verification
 
