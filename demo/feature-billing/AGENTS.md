@@ -33,6 +33,9 @@ itself.
   and keep the on-screen note that a real build turns it off.
 - Grant nothing from a `PurchaseResult.Completed`: the page says the app's server verifies the
   receipt (Play purchase token or StoreKit 2 JWS) before the product is delivered.
+- The product card draws the name and the price in rows of its own and passes
+  `showPriceInTitle = false, showProductTitle = false` to `WeftPurchaseButton`, so the button shows
+  its verb alone and no line appears twice. Turning a flag back on means removing the matching row.
 - The manager is closed with the composition (`DisposableEffect`), and the catalog is loaded once
   per manager so switching stores does not reuse a closed store connection.
 - Keep the `@Preview`; it renders the mock store with its catalog already loaded.

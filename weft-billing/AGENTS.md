@@ -33,7 +33,9 @@ an app-supplied catalog, not a process-wide capability.
   `WebCheckoutSession`, `ExternalCheckoutBridge`, `ExternalCheckoutCallback`, `parseCheckoutCallback`,
   `CheckoutCallbackFields`, `HostedCheckoutProvider`, `WebCheckoutVerifier`, and
   `WebCheckoutPurchaseStore`.
-- `WeftPurchaseButton.kt` — the `@Composable WeftPurchaseButton(manager, productId, ...)`.
+- `WeftPurchaseButton.kt` — the `@Composable WeftPurchaseButton(manager, productId, ...)` and
+  the two text flags that let a screen own the product name and the price
+  (`showPriceInTitle`, `showProductTitle`; both default to `true`).
 - `androidMain` — `initializeWeftBilling(context)`, `attachWeftBillingActivity(activity)`,
   `GooglePlayPurchaseStore`, and `AndroidExternalCheckoutBridge`.
 - `iosMain` — `StoreKitPurchaseStore` over the `WeftBillingKit` Swift façade and
@@ -84,6 +86,9 @@ by `:weft-bom` in the coordinated release.
   instead of opening a second vendor sheet.
 - A checkout callback is a claim, not a receipt: the hosted path settles only after the app's server
   verifies the payment.
+- The purchase button's title and subtitle belong to the button. A screen that shows the product
+  name or the price itself turns the matching flag off (`showProductTitle`,
+  `showPriceInTitle`) instead of drawing the button's text a second time or hiding it with styling.
 
 ## Verification
 

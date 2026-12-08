@@ -52,20 +52,18 @@ private enum class DemoStoreChoice(val label: String) {
 }
 
 /**
- * One kind of product the card lists together.
+ * What a product kind is called on its price row.
  *
- * The kind is the card's group heading rather than a line per product, because the purchase button
- * already prints the product's name and price: a heading says what the kind is without repeating
- * what the button below it says.
+ * The kind is a word beside the price rather than a group heading above the product: the demo lists
+ * one product of each kind, so a heading would say the same word twice on neighbouring lines.
  */
-private class DemoBillingProductGroup(val label: String, val types: Set<PurchaseProductType>)
-
-/** The kinds the demo's three sample products belong to, in reading order. */
-private val DemoBillingGroups = listOf(
-    DemoBillingProductGroup("Consumable", setOf(PurchaseProductType.Consumable)),
-    DemoBillingProductGroup("One-time purchase", setOf(PurchaseProductType.NonConsumable)),
-    DemoBillingProductGroup("Subscription", setOf(PurchaseProductType.AutoRenewableSubscription)),
-)
+private fun PurchaseProductType.describe(): String = when (this) {
+    PurchaseProductType.Consumable -> "Consumable"
+    PurchaseProductType.NonConsumable -> "One-time purchase"
+    PurchaseProductType.AutoRenewableSubscription -> "Subscription"
+    PurchaseProductType.NonRenewingSubscription -> "Non-renewing subscription"
+    PurchaseProductType.Unknown -> "Unknown kind"
+}
 
 /**
  * The billing tour.
@@ -129,30 +127,33 @@ internal fun BillingDemoScreen(
         DemoCard(
             title = "Products",
             caption = "Each button reads the catalog and disables itself while its own purchase is in flight.",
-            details = "WeftPurchaseButton draws the product's name and price itself, so the card does not " +
-                "repeat them above it; the samples are grouped by the kind of product they are.",
+            details = "The card owns the two text lines — the product name, then the kind with the price at " +
+                "the right edge — and the button passes showPriceInTitle = false and " +
+                "showProductTitle = false, so each line is drawn once instead of twice.",
         ) {
-            DemoBillingGroups.forEach { group ->
-                val offered = demoBillingCatalog.filter { it.type in group.types }
-                if (offered.isEmpty()) return@forEach
-                WeftText(group.label, role = WeftTextRole.Caption)
-                Spacer(Modifier.height(6.dp))
-                offered.forEach { product ->
-                    WeftPurchaseButton(
-                        manager = manager,
-                        productId = product.id,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "Buy",
-                        onResult = { result ->
-                            lastResult = result.describe()
-                            if (result is PurchaseResult.Completed) {
-                                session.snackbar.show("Purchased ${result.purchase.productId}")
-                            }
-                        },
-                    )
-                    Spacer(Modifier.height(6.dp))
-                }
-                Spacer(Modifier.height(10.dp))
+            demoBillingCatalog.forEach { product ->
+                // The card draws the name and the price itself: one line each, with the price on the
+                // right edge so the three prices can be compared at a glance. The button is asked for
+                // its verb alone — the two flags exist for exactly this screen.
+                WeftText(product.title, role = WeftTextRole.Label)
+                Spacer(Modifier.height(4.dp))
+                DemoValueRow(label = product.type.describe(), value = product.priceLabel)
+                Spacer(Modifier.height(8.dp))
+                WeftPurchaseButton(
+                    manager = manager,
+                    productId = product.id,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "Buy",
+                    showPriceInTitle = false,
+                    showProductTitle = false,
+                    onResult = { result ->
+                        lastResult = result.describe()
+                        if (result is PurchaseResult.Completed) {
+                            session.snackbar.show("Purchased ${result.purchase.productId}")
+                        }
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
             }
             lastResult?.let { text ->
                 WeftText(text, role = WeftTextRole.Caption)

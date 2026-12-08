@@ -44,10 +44,20 @@ import kotlinx.coroutines.launch
  * The result callback runs after the store answers. A completed purchase still needs the app's
  * server verification before the app grants anything.
  *
+ * The button writes the verb, the price, and the store's product name itself: the title is [label]
+ * followed by the localized price, and the subtitle is the product title. A screen that already
+ * lays the product name and the price out in its own rows passes [showPriceInTitle] and
+ * [showProductTitle] as `false` and draws each line once; both default to the current behavior, so
+ * an existing call keeps its appearance.
+ *
  * @param manager the manager that owns the store connection.
  * @param productId the loaded product this button buys.
  * @param modifier size and placement of the button.
  * @param label the verb shown before the price.
+ * @param showPriceInTitle whether the title carries the price after [label]. `false` draws the verb
+ *   alone, for a screen that shows the price in its own row.
+ * @param showProductTitle whether the store product title is drawn as the subtitle. `false` leaves
+ *   one line, for a screen that shows the product name in its own row.
  * @param onResult receives the store outcome, including cancellation and failure.
  */
 @Composable
@@ -56,6 +66,8 @@ public fun WeftPurchaseButton(
     productId: String,
     modifier: Modifier = Modifier,
     label: String = "Buy",
+    showPriceInTitle: Boolean = true,
+    showProductTitle: Boolean = true,
     onResult: (PurchaseResult) -> Unit = {},
 ) {
     val products by manager.products.collectAsState()
@@ -65,8 +77,8 @@ public fun WeftPurchaseButton(
     val purchasing = (state as? PurchaseState.Purchasing)?.productId == productId
 
     WeftPurchaseButtonContent(
-        title = if (product == null) "Product unavailable" else "$label · ${product.priceLabel}",
-        subtitle = product?.title,
+        title = purchaseButtonTitle(label, product, showPriceInTitle),
+        subtitle = purchaseButtonSubtitle(product, showProductTitle),
         enabled = product != null && !purchasing,
         busy = purchasing,
         modifier = modifier,
@@ -76,6 +88,31 @@ public fun WeftPurchaseButton(
         },
     )
 }
+
+/**
+ * The title line of the manager-bound button.
+ *
+ * A missing product always says so, whatever the flags ask for; otherwise the title is [label]
+ * alone or [label] with the localized price after a middle dot.
+ */
+internal fun purchaseButtonTitle(
+    label: String,
+    product: PurchaseProduct?,
+    showPriceInTitle: Boolean,
+): String = when {
+    product == null -> "Product unavailable"
+    showPriceInTitle -> "$label · ${product.priceLabel}"
+    else -> label
+}
+
+/**
+ * The subtitle line of the manager-bound button: the store product title, or `null` when the screen
+ * shows the product name itself or the catalog has no such product.
+ */
+internal fun purchaseButtonSubtitle(
+    product: PurchaseProduct?,
+    showProductTitle: Boolean,
+): String? = if (showProductTitle) product?.title else null
 
 /**
  * The drawn purchase button, without a manager.
@@ -135,6 +172,22 @@ internal fun WeftPurchaseButtonContent(
 private fun WeftPurchaseButtonPreview() {
     val manager = remember { MockPurchaseManager(listOf(WeftBillingPreviewCatalog.YearPass)) }
     WeftPurchaseButton(manager = manager, productId = WeftBillingPreviewCatalog.YearPass.id)
+}
+
+/**
+ * Preview of the manager-bound button with both text flags off: the verb alone, for a screen that
+ * lays out the product name and the price in its own rows.
+ */
+@Preview
+@Composable
+private fun WeftPurchaseButtonVerbOnlyPreview() {
+    val manager = remember { MockPurchaseManager(listOf(WeftBillingPreviewCatalog.YearPass)) }
+    WeftPurchaseButton(
+        manager = manager,
+        productId = WeftBillingPreviewCatalog.YearPass.id,
+        showPriceInTitle = false,
+        showProductTitle = false,
+    )
 }
 
 /** Preview of the button surface in its idle and busy forms. */
