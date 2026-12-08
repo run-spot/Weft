@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package run.thespot.weft.analytics
 
 import platform.Foundation.NSUserDefaults

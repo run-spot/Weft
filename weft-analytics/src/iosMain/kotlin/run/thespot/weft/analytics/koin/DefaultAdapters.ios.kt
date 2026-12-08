@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package run.thespot.weft.analytics.koin
 
 import run.thespot.weft.analytics.IosFirebaseAnalyticsAdapter
