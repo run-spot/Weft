@@ -1,5 +1,11 @@
 package run.thespot.weft.designsystem.miuix
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,19 +16,27 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
@@ -46,8 +60,10 @@ import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixDivider
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Surface as MiuixSurface
+import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
@@ -69,9 +85,11 @@ import kotlin.reflect.KClass
  * }
  * ```
  *
- * MIUIX supplies the MIUI-flavoured color scheme, type scale, and every primitive this adapter
- * needs. Only this module may depend on `top.yukonga.miuix.kmp`; an app uses the `Weft*` components
- * from `:weft-core` and never imports MIUIX directly.
+ * MIUIX supplies the MIUI-flavoured color scheme, type scale, and most primitives this adapter
+ * needs. It publishes no chip, no skeleton, and no empty-state view, so those three are composed in
+ * this module from its surface, text, button, and divider. Only this module may depend on
+ * `top.yukonga.miuix.kmp`; an app uses the `Weft*` components from `:weft-core` and never imports
+ * MIUIX directly.
  */
 public object MiuixDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
     override val type: KClass<WeftDesignSystem> = WeftDesignSystem::class
@@ -319,6 +337,156 @@ private class MiuixWeftDesignSystem(
     }
 
     @Composable
+    override fun listItem(
+        headline: String,
+        modifier: Modifier,
+        supporting: String?,
+        leading: (@Composable () -> Unit)?,
+        trailing: (@Composable () -> Unit)?,
+        showsChevron: Boolean,
+        divider: Boolean,
+        onClick: (() -> Unit)?,
+    ) {
+        val colors = MiuixTheme.colorScheme
+        val endActionsSlot: (@Composable RowScope.() -> Unit)? =
+            if (trailing == null && !showsChevron) {
+                null
+            } else {
+                {
+                    trailing?.invoke()
+                    if (showsChevron) {
+                        if (trailing != null) Spacer(Modifier.width(8.dp))
+                        MiuixIcon(
+                            imageVector = ChevronRightIcon,
+                            contentDescription = null,
+                            tint = colors.onSurfaceContainer,
+                        )
+                    }
+                }
+            }
+        Column(modifier = modifier) {
+            // BasicComponent is MIUIX's row: a title, a summary, a start action, end actions, and a
+            // click that stays null on a static row. It publishes no chevron and no separator, so
+            // both are added here from the leaf's own vector and divider.
+            MiuixBasicComponent(
+                title = headline,
+                summary = supporting,
+                startAction = leading,
+                endActions = endActionsSlot,
+                onClick = onClick,
+            )
+            if (divider) MiuixDivider()
+        }
+    }
+
+    @Composable
+    override fun chip(
+        label: String,
+        selected: Boolean,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        val colors = MiuixTheme.colorScheme
+        // MIUIX 0.9.4 publishes no chip, so this leaf composes one: a pill surface, the button text
+        // style, and Modifier.selectable, which supplies the accessibility state that a chip's
+        // selection needs. Its press ripple is therefore a selection indication, not MIUIX's own.
+        val containerColor = when {
+            !enabled -> colors.disabledSecondaryVariant
+            selected -> colors.primary
+            else -> colors.surfaceContainer
+        }
+        val contentColor = when {
+            !enabled -> colors.disabledOnSurface
+            selected -> colors.onPrimary
+            else -> colors.onSurfaceContainer
+        }
+        MiuixSurface(
+            modifier = modifier,
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+        ) {
+            Row(
+                modifier = Modifier
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.Checkbox,
+                        onClick = onClick,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MiuixText(
+                    text = label,
+                    style = MiuixTheme.textStyles.button,
+                    color = contentColor,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+
+    @Composable
+    override fun skeleton(modifier: Modifier) {
+        SkeletonRectangle(
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            color = MiuixTheme.colorScheme.surfaceContainer,
+        )
+    }
+
+    @Composable
+    override fun stateView(
+        title: String,
+        body: String?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    ) {
+        val colors = MiuixTheme.colorScheme
+        val textStyles = MiuixTheme.textStyles
+        val bodyText = body ?: ""
+        Column(
+            modifier = modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            MiuixText(
+                text = title,
+                style = textStyles.title3,
+                color = colors.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            if (body != null) {
+                Spacer(Modifier.height(8.dp))
+                MiuixText(
+                    text = bodyText,
+                    style = textStyles.main,
+                    color = colors.onSurfaceContainer,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (actionLabel != null) {
+                Spacer(Modifier.height(20.dp))
+                MiuixButton(
+                    onClick = onAction,
+                    colors = MiuixButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    MiuixText(text = actionLabel, style = textStyles.button)
+                }
+            }
+            if (secondaryActionLabel != null) {
+                MiuixTextButton(text = secondaryActionLabel, onClick = onSecondaryAction)
+            }
+        }
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,
@@ -480,4 +648,50 @@ private fun roleStyle(
     WeftTextRole.Caption -> textStyles.footnote1
     // Tabular figures give every digit the same width, so a changing price keeps its columns.
     WeftTextRole.Amount -> textStyles.main.copy(fontFeatureSettings = "tnum")
+}
+
+/**
+ * The chevron a row shows when it opens another route.
+ *
+ * MIUIX publishes no chevron for its rows and the dependency policy forbids `material-icons`, so
+ * the shape is built from a vector path here. It is private: Weft has no icon API yet, and a row
+ * marker is not one.
+ */
+private val ChevronRightIcon: ImageVector = ImageVector.Builder(
+    name = "weft.chevronRight",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(9f, 6f)
+        lineTo(11f, 6f)
+        lineTo(17f, 12f)
+        lineTo(11f, 18f)
+        lineTo(9f, 18f)
+        lineTo(15f, 12f)
+        close()
+    }
+}.build()
+
+/**
+ * Draws the animated placeholder a skeleton needs, which MIUIX does not publish.
+ *
+ * The pulse is an alpha animation, and it has no reduced-motion handling because Compose exposes
+ * none; a screen that must respect the setting shows a progress indicator instead.
+ */
+@Composable
+private fun SkeletonRectangle(modifier: Modifier, shape: Shape, color: Color) {
+    val transition = rememberInfiniteTransition(label = "weft-skeleton")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.75f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "weft-skeleton-alpha",
+    )
+    Box(modifier = modifier.clip(shape).background(color.copy(alpha = alpha)))
 }

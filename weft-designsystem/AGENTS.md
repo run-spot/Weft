@@ -38,6 +38,13 @@ or feature module may depend on that library directly.
   leaf's own text primitive. None of the three primitives takes `lineBreak` as a parameter, so the
   policy rides in the role style's paragraph style. `WeftTextRole.Amount` resolves to the body style
   with `fontFeatureSettings = "tnum"` in every leaf.
+- `listItem`, `chip`, `skeleton`, and `stateView` are the row and loading family. Montage renders all
+  four natively (`WantedListCell`, `WantedChip`, `WantedSkeletonRectangle`, `WantedFallbackView`).
+  Material 3 has no row click (`Modifier.clickable` supplies it), no icon set for the chevron, and no
+  skeleton; MIUIX has no chip, no skeleton, and no empty-state view. Those gaps are composed inside
+  the leaf from foundation and the leaf's own tokens, and each leaf's `AGENTS.md` names its gap. A
+  composed chip keeps `Modifier.selectable` so its selected state still reaches accessibility
+  services, and a static row (`onClick == null`) must carry no click modifier at all.
 - Install exactly one design system per runtime. All leaves declare `type = WeftDesignSystem::class`,
   so a second installation must fail through the core duplicate-plugin check.
 - Do not expose an underlying library type in a public signature. The only public API of a leaf is

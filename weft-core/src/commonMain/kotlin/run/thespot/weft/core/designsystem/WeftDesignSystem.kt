@@ -24,9 +24,10 @@ import androidx.compose.ui.text.style.TextOverflow
  *    [run.thespot.weft.core.DuplicateWeftPluginException] and installing none fails when a screen
  *    resolves the capability.
  * 2. It renders the shared components and tokens. Screens use [WeftText], [WeftAnnotatedText],
- *    [WeftButton], [WeftTextField], [WeftSwitch], [WeftCard], [WeftTopBar], [WeftDivider], and
- *    [WeftSurface] from this package instead of a provider's composables, and the installed
- *    implementation draws them with its own library.
+ *    [WeftButton], [WeftTextField], [WeftSwitch], [WeftCard], [WeftTopBar], [WeftDivider],
+ *    [WeftSurface], [WeftListItem], [WeftChip], [WeftSkeleton], and [WeftStateView] from this
+ *    package instead of a provider's composables, and the installed implementation draws them with
+ *    its own library.
  *
  * An implementation lives in `:weft-designsystem:<id>` and is the only module allowed to depend on
  * its underlying UI library. Implementations are not written by apps.
@@ -198,5 +199,77 @@ public interface WeftDesignSystem {
         textAlign: TextAlign?,
         inlineContent: Map<String, InlineTextContent>,
         lineBreak: LineBreak,
+    )
+
+    /**
+     * Draws one list row: a [headline], optional [supporting] text, side slots, and its decorations.
+     *
+     * A row with `onClick == null` is static: it carries no click indication and no button role.
+     *
+     * @param supporting secondary text under the headline, or `null` for a single-line row.
+     * @param leading content before the headline, for example an avatar or a status mark.
+     * @param trailing content after the headline, before the chevron, for example a value or a
+     *   toggle.
+     * @param showsChevron marks the row as one that opens a route; it is a promise about the
+     *   action's consequence, not decoration.
+     * @param divider whether to draw the row's separator. Leaves that own no separator draw the
+     *   contract's divider primitive below the row.
+     * @param onClick the row's action, or `null` for a static row.
+     */
+    @Composable
+    public fun listItem(
+        headline: String,
+        modifier: Modifier,
+        supporting: String?,
+        leading: (@Composable () -> Unit)?,
+        trailing: (@Composable () -> Unit)?,
+        showsChevron: Boolean,
+        divider: Boolean,
+        onClick: (() -> Unit)?,
+    )
+
+    /**
+     * Draws a chip whose [selected] state is both its visual state and its accessibility state.
+     *
+     * A chip selects or clears one filter value. An action that navigates or submits belongs in
+     * [button], so a screen's chips read as one set of toggles to a screen reader.
+     */
+    @Composable
+    public fun chip(
+        label: String,
+        selected: Boolean,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    )
+
+    /**
+     * Draws a content placeholder that animates while the real content loads.
+     *
+     * The placeholder announces nothing to accessibility services: it is a shape, not content. A
+     * screen sizes it with [modifier], because the skeleton carries no text of its own.
+     */
+    @Composable
+    public fun skeleton(modifier: Modifier)
+
+    /**
+     * Draws an empty, error, or offline state: a [title], optional [body], and one or two actions.
+     *
+     * At most two actions are drawn, and [actionLabel] is the primary one. A state with nothing to
+     * do passes `null` for both labels.
+     *
+     * @param body one or two sentences of explanation, or `null` for a title-only state.
+     * @param actionLabel the primary action's label, or `null` when the state offers no action.
+     * @param secondaryActionLabel the alternative action's label, drawn with less emphasis.
+     */
+    @Composable
+    public fun stateView(
+        title: String,
+        body: String?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
     )
 }
