@@ -4,15 +4,26 @@
       The share sheet hands a target app a readable content URI for each shared file, so the file
       never leaves the app's cache and no storage permission is required of the app by this module.
       The authority is derived from the consuming application's id.
+
+      The provider lives inside <application> because the manifest merger only accepts components
+      there: a provider placed directly under <manifest> makes the consuming app's resource linking
+      fail with "unexpected element <provider> found in <manifest>".
+
+      The class is the module's own FileProvider rather than androidx's, because two modules that
+      both declare androidx.core.content.FileProvider with different authorities fail the merge in
+      an app that consumes both ("Attribute provider#androidx.core.content.FileProvider
+      @authorities ... is also present at ..."). The authority is unchanged.
     -->
-    <provider
-        android:name="androidx.core.content.FileProvider"
-        android:authorities="${applicationId}.weft.share"
-        android:exported="false"
-        android:grantUriPermissions="true">
-        <meta-data
-            android:name="android.support.FILE_PROVIDER_PATHS"
-            android:resource="@xml/weft_share_file_paths" />
-    </provider>
+    <application>
+        <provider
+            android:name="run.thespot.weft.share.WeftShareFileProvider"
+            android:authorities="${applicationId}.weft.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/weft_share_file_paths" />
+        </provider>
+    </application>
 
 </manifest>

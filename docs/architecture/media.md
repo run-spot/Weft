@@ -98,14 +98,20 @@ Button(onClick = picker::launch) { Text("Add photos") }
 
 The Android launchers register activity-result contracts, so the host must be a `ComponentActivity`
 (or a `Fragment` host that provides a registry); the merged manifest contributes the capture
-`FileProvider` with the authority `${applicationId}.weft.media.capture`. No initialization call is
-needed on either mobile platform.
+`FileProvider` with the authority `${applicationId}.weft.media.capture`, inside `<application>`
+where the manifest merger accepts a component. No initialization call is needed on either mobile
+platform. The path of a capture that is waiting for the camera app lives in the saved instance
+state, so a rotation or a recreation while the camera is open still delivers the photo instead of
+reporting a cancellation.
 
 ## Testing and verification
 
 Shared tests cover the transform math, the request and result validation, the session state
 machine, and the file-name rule. `jvmTest` re-encodes generated images through ImageIO and asserts
 the resulting size, MIME type, JPEG signature, alpha flattening, quality effect, and the two refusal
-paths. `iosTest` pins the WebP refusal and the empty-input rule, which do not need a decoded image.
-A live pick and a live capture need a device or a camera app, so no CI job claims one; the Apple
+paths. `iosTest` pins the WebP refusal, the empty-input rule, and the pixel size of a resized image,
+which it draws itself so a renderer left at the device scale cannot inflate the file behind the
+reported size. `androidHostTest` covers the handover of a pending capture file between the launcher
+that wrote it and the launcher a recreation builds. A live pick and a live capture need a device or
+a camera app, so no CI job claims one; the Apple
 framework link proves the `PhotosUI` and `UIKit` imports compile on a macOS host.
