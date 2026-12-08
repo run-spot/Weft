@@ -109,9 +109,15 @@ reporting a cancellation.
 Shared tests cover the transform math, the request and result validation, the session state
 machine, and the file-name rule. `jvmTest` re-encodes generated images through ImageIO and asserts
 the resulting size, MIME type, JPEG signature, alpha flattening, quality effect, and the two refusal
-paths. `iosTest` pins the WebP refusal, the empty-input rule, and the pixel size of a resized image,
-which it draws itself so a renderer left at the device scale cannot inflate the file behind the
-reported size. `androidHostTest` covers the handover of a pending capture file between the launcher
-that wrote it and the launcher a recreation builds. A live pick and a live capture need a device or
+paths. `iosTest` draws its own inputs and pins the WebP refusal, the empty-input rule, and the
+pixel size of six resize cases: a 12-megapixel photo, an image that already fits, one exactly at
+the target, a 64-pixel thumbnail, a panorama, and PNG (twice, to show it ignores the quality
+setting). Every case compares the reported size with the pixels the encoded bytes decode to, and
+one case names the device scale outright, so a renderer left at the screen scale fails instead of
+merely looking inconsistent. Those assertions need an Apple Silicon host
+(`:weft-media:iosSimulatorArm64Test`); an Intel Mac links the test binary but skips the run, so the
+pixel cases are compiled there and executed on an arm64 simulator or CI. `androidHostTest` covers
+the handover of a pending capture file between the launcher that wrote it and the launcher a
+recreation builds. A live pick and a live capture need a device or
 a camera app, so no CI job claims one; the Apple
 framework link proves the `PhotosUI` and `UIKit` imports compile on a macOS host.
