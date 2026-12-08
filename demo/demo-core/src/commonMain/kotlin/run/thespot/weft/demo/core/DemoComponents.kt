@@ -47,14 +47,17 @@ import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBar
 
 /**
- * The frame every demo screen uses: a top bar with a back action, an optional fixed viewport, one
- * scrollable control panel, and an optional action bar pinned to the bottom edge.
+ * One of the demo's two frames: a top bar with a back action, an optional fixed viewport, one
+ * scrollable control panel, and an optional action bar pinned to the bottom edge. The other,
+ * [DemoSurfacePage], is for a screen whose surface is the page and whose controls are a persistent
+ * sheet over it.
  *
  * PR #40's rule - every screen sits in a scrollable frame - is kept here once instead of in each
  * feature module, and [WeftScaffold] keeps the content clear of the status bar, cutout, and gesture
  * bar.
  *
- * A screen that hosts a native surface (map, web view, 3D scene) passes [viewport]. The viewport
+ * A screen that hosts a native surface beside its panel (a web view, a scene whose controls are the
+ * work) passes [viewport]. The viewport
  * keeps a share of the height and does not scroll, so the native surface never scrolls out of view
  * and never swallows the page's own scroll gesture: only the panel beside it scrolls. Without a
  * viewport the whole page scrolls, which is what the text-only demos want.
@@ -63,9 +66,10 @@ import run.thespot.weft.core.designsystem.WeftTopBar
  * the panel, so the action stays where the finger is while the panel scrolls; a screen with a
  * viewport hands the action bar the height the panel gave up.
  *
- * A screen whose surface carries the page - the map's bound, the game scene - passes a larger
- * [viewportShare]; the scene then reads as the page and the controls as the sheet under it, which
- * is the shape those screens have in a Korean app.
+ * A surface that carries the page - the map's bound, the game scene - does not pass a larger
+ * [viewportShare] any more: it is [DemoSurfacePage], which fills the body with the surface and puts
+ * the controls in a `WeftPersistentSheet` on the bottom edge, the shape those screens have in a
+ * Korean app.
  *
  * A screen that shows the design system's own edge-to-edge components passes `contentInset = 0.dp`
  * and draws the rows and bars through [DemoSection], keeping the rest of its controls in a

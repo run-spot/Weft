@@ -103,16 +103,17 @@ real screens, Baemin 21 of 7), which is why the count says unique.
 
 ## Weft (code facts, not claims)
 
-| Path (repo `run-spot/Weft`, `main@d3b7172`) | Establishes |
+| Path (repo `run-spot/Weft`, `main@58951d4`) | Establishes |
 | --- | --- |
-| `weft-core/src/commonMain/kotlin/run/thespot/weft/core/designsystem/WeftDesignSystem.kt` | The contract: `provideTheme`, `theme`, `scaffold`, `bottomSheet`, `dialog`, `snackbar`, `text`, `button`, `textField`, `switch`, `card`, `topBar`, `divider`, `surface` |
+| `weft-core/src/commonMain/kotlin/run/thespot/weft/core/designsystem/WeftDesignSystem.kt` | The append-only contract: `provideTheme`, `theme`, `scaffold`, `bottomSheet`, `dialog`, `snackbar`, `text`, `button`, `textField`, `switch`, `card`, `topBar`, `divider`, `surface`, and since PR #74/#76/#79/#80 `annotatedText`, `listItem`, `chip`, `skeleton`, `stateView`, `bottomNavigation` |
 | `…/WeftComponents.kt` | Public `WeftText/WeftButton/WeftTextField/WeftSwitch/WeftCard/WeftScaffold/WeftTopBar/WeftDivider/WeftSurface` signatures; `WeftTextRole`, `WeftButtonVariant` |
 | `…/WeftOverlays.kt` | `WeftBottomSheet` (delegates to the leaf), `WeftDialog`, `WeftSnackbar`, `WeftSnackbarHost`, `WeftSnackbarState.show(message, actionLabel, duration, action)`, durations 4s/10s/indefinite |
-| `…/WeftTokens.kt` | `WeftColors` roles, `WeftTypography` roles, `WeftSpacing` 2/4/8/12/16/24/32, `WeftShapes` small/medium/large/pill |
-| `weft-designsystem/montage/…/MontageDesignSystem.kt` | Top bar = 56dp fixed, single-line `title1Bold`; card 16dp/16dp padding; sheet = scrim + outside-tap dismiss + 20dp radius + 20dp padding, **no `BackHandler`**; dialog width ≤560dp with dismiss-then-confirm; scaffold applies `contentWindowInsets` to its own `Column` and passes the content `PaddingValues(0.dp)`, so the bars are already inside the safe area |
+| `…/WeftItems.kt`, `…/WeftNavigation.kt`, `…/WeftStates.kt`, `…/WeftPersistentSheet.kt`, `…/WeftAnnotatedText.kt` | `WeftListItem(headline, supporting, leading, trailing, showsChevron, divider, onClick)`, `WeftChip(label, selected, onClick, enabled)`, `WeftBottomNavigation(items = 2..5)` + `WeftNavItem(label, icon: ImageVector)`, `WeftSkeleton(modifier)`, `WeftStateView(title, body, two actions)`, `WeftPersistentSheet(expanded, onExpandedChange, peekHeight = 96.dp)`, `WeftAnnotatedText(AnnotatedString, role, inlineContent, lineBreak)` |
+| `…/WeftTokens.kt` | `WeftColors` roles, `WeftTypography` roles, `WeftSpacing` 2/4/8/12/16/24/32, `WeftShapes` small/medium/large/pill, and `WeftTextRole.Amount` — the seventh role, body size with `fontFeatureSettings = "tnum"` |
+| `weft-designsystem/montage/…/MontageDesignSystem.kt` | Top bar = 56dp fixed, single-line `title1Bold`; card 16dp/16dp padding; sheet = scrim + outside-tap dismiss + 20dp radius + 20dp padding, **no `BackHandler`**; dialog width ≤560dp with dismiss-then-confirm; scaffold applies `contentWindowInsets` to its own `Column` and passes the content `PaddingValues(0.dp)`, so the bars are already inside the safe area; the list row is `WantedListCell` (20dp content inset), the chip is `WantedChip` (solid when selected), the skeleton is `WantedSkeletonRectangle`, the state view is `WantedFallbackView`, and the bottom bar is drawn by the leaf (56dp above the bottom-app-bar inset) because Montage publishes the inset but no bar |
 | `weft-designsystem/material3/…/Material3DesignSystem.kt` | `Scaffold` with `contentWindowInsets` given to the content only (the app pads the bars); `bottomSheet` = `ModalBottomSheet` (back and drag dismiss); `topBar` = `TopAppBar` (its own height) |
 | `weft-designsystem/miuix/…/MiuixDesignSystem.kt` | `MiuixScaffold`, same inset shape as Material3; `bottomSheet` = `OverlayBottomSheet`; `topBar` = `MiuixTopAppBar` |
-| `demo/demo-core/…/DemoComponents.kt` | `DemoPage` = the working large-title page pattern: `WeftScaffold(topBar = WeftTopBar(...))`, back as a `WeftButton(Text)`, scrolling panel |
+| `demo/demo-core/…/DemoComponents.kt`, `…/DemoIcons.kt` | `DemoPage` = the working large-title page pattern: `WeftScaffold(topBar = WeftTopBar(...))`, back as a `WeftButton(Text)`, scrolling panel, plus `DemoSection`/`DemoInset` (PR #84) for a page that gives up its inset to the design system's own edge-to-edge rows; `DemoIcons` is the app-side `ImageVector` set a `WeftBottomNavigation` needs |
 | `harness/dependency-policy.json` | Forbidden direct dependencies and import prefixes: `run.thespot.montage.`, `androidx.compose.material(3).`, `org.jetbrains.compose.material(3).`, `top.yukonga.miuix.` — which also rules out `androidx.compose.material.icons.*` |
 | `skills/weft-ui/SKILL.md`, `skills/weft-design-spec/SKILL.md` | The house rules this skill extends; the design-spec skill already records the missing tabular-figure switch on `WeftText` |
 
@@ -121,7 +122,8 @@ real screens, Baemin 21 of 7), which is why the count says unique.
 - Whether Montage's `WantedTypography` faces ship `tnum` digits — needs a device render of `1111`
   over `0000`; if not, the numeric role must use a different face or fixed digit slots.
 - Whether `Modifier.clickable` in a Montage-only build shows any press indication (foundation's
-  default indication) — check on device before shipping composed chips/tabs.
+  default indication) — still open for a hand-composed surface (a search-field pill, an inline
+  filter strip); rows, chips and the bottom bar now take their press state from the leaf.
 - The exact CTA height and corner radii of Montage's `WantedSolidButton` (not read from the artifact;
   only that `WeftButton` delegates to it).
 - 29CM, Banksalad and the Kakao apps were first referenced by category (uibowl counts) and general
