@@ -10,15 +10,30 @@ components with Montage's buttons and text field plus Compose foundation for the
 0.0.13 does not publish. Montage types stay inside this module; the public contract is
 `:weft-core`'s `WeftDesignSystem`.
 
+On iOS 26 and newer the bottom navigation is drawn as the system's own glass material instead of a
+Compose strip, through the checked-in `WeftGlassKit` Swift package under `iosInterop/`. That is the
+only platform-native component in this leaf, and every other platform and every earlier iOS version
+keeps the Compose bar.
+
 ## Entry points
 
 - `MontageDesignSystem.kt` exposes the `MontageDesignSystem` plugin object, its
   `WeftDesignSystemConfig` (`darkTheme`), and the private implementation that renders plain and
   annotated text, buttons, text fields, switches, cards, top bars, dividers, surfaces, list rows
   (`WantedListCell`), chips (`WantedChip`), skeletons (`WantedSkeletonRectangle`), the empty-state
-  view (`WantedFallbackView`), the bottom navigation (composed: a 56 dp strip over
-  `WantedBottomAppBarDefaults.windowInsets`, icons drawn with `rememberVectorPainter`), the scaffold,
-  the bottom sheet, the dialog, and the snackbar.
+  view (`WantedFallbackView`), the bottom navigation (a 56 dp strip over
+  `WantedBottomAppBarDefaults.windowInsets`, icons drawn with `rememberVectorPainter`, or the iOS
+  glass bar), the scaffold, the bottom sheet, the dialog, and the snackbar.
+- The scaffold keeps the window safe area on its own container and hands the content the bottom
+  bar's measured height as bottom padding, so a bar sits on the window's bottom edge and content can
+  run behind it. A scaffold without a bottom bar hands the whole inset to its container instead.
+- `WeftGlassBar.kt` (`commonMain`) declares the `WeftGlassBottomBar` hook, which answers `true` when
+  the platform drew the bar and `false` when the Compose bar must draw it. `WeftGlassBar.android.kt`,
+  `.jvm.kt`, and `.wasmJs.kt` answer `false`; `WeftGlassBar.ios.kt` asks the `WeftGlassKit` façade.
+- `iosInterop/WeftGlassKit` is the Objective-C-visible Swift façade. `WeftGlassBar` owns the
+  `UIGlassEffect` material, the destination views, their taps, and their accessibility elements, and
+  exposes `hasGlass`, `resetItems`, `appendItemWithLabel:icon:isEnabled:`, and
+  `updateSelectionWithIndex:tintColor:selectedTintColor:disabledTintColor:fontSize:bottomInset:`.
 - `koin/MontageDesignSystemWeftContribution.kt` installs the plugin without configuration so an app
   can collect it with `getAll<WeftContribution>()`.
 - `koin/MontageDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
@@ -26,7 +41,10 @@ components with Montage's buttons and text field plus Compose foundation for the
 ## Dependencies
 
 - Depends on: `:weft-core` for `WeftDesignSystem` and the token contracts, `run.thespot.montage:montage-kmp`
-  as an implementation dependency, and Koin Annotations for the contribution.
+  as an implementation dependency, Koin Annotations for the contribution, and the checked-in
+  `WeftGlassKit` Swift package on the Apple targets (a released artifact resolves the same sources
+  through the root `Package.swift` catalog at its release tag, as `weft-live` does for
+  `WeftLiveKit`).
 - Depended on by: applications that select Montage, the default design system. Do not depend on it
   from another design-system leaf.
 
@@ -41,9 +59,18 @@ components with Montage's buttons and text field plus Compose foundation for the
   setting inside the adapter.
 - Add a component only when `:weft-core` declares it, and keep the adapter free of app-specific
   styling.
+- Never reference `UIGlassEffect` (or any other iOS 26 symbol) from Kotlin. A Kotlin reference is
+  strongly linked and crashes the app at launch on iOS 16 to 25; availability belongs in the Swift
+  façade, and the Kotlin side only asks the façade what it drew.
+- The glass bar is additive to the `bottomNavigation` contract: the items, the selected index, the
+  callback, and the two-to-five-item rule stay in `:weft-core`. Do not widen the contract for it.
+- The glass path may decline: no glass material, or an icon that will not rasterize, falls back to
+  the Compose bar. A screen must never lose its navigation because the native path failed.
 
 ## Verification
 
 - `./gradlew :weft-designsystem:montage:check`
+- `./gradlew :weft-designsystem:montage:compileKotlinIosArm64 :weft-designsystem:montage:compileKotlinIosSimulatorArm64`
+- `swift test --package-path weft-designsystem/montage/iosInterop/WeftGlassKit`
 - `./gradlew :weft-core:check`
 - `./gradlew verifyWeftDesignSystemLayout`

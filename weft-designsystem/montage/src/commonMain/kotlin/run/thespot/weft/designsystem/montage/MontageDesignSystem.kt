@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +36,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -176,8 +184,21 @@ private class MontageWeftDesignSystem(
         contentWindowInsets: WindowInsets,
         content: @Composable (PaddingValues) -> Unit,
     ) {
-        // Montage publishes no scaffold, so the frame applies the insets on its own container and
-        // hands the content zero padding. The bars sit inside the safe area, as an app expects.
+        // Montage publishes no scaffold, so the frame applies the insets on its own container.
+        // A bottom bar sits on the window's bottom edge so its own material can reach the gesture
+        // bar, and the content runs to that same edge behind it: the bar's measured height comes
+        // back through the content slot as bottom padding, so a screen that passes the padding to
+        // a list's content scrolls behind the bar while a screen that applies it to its root still
+        // ends above the bar. A scaffold without a bottom bar keeps the whole inset, so a last row
+        // never slides under the gesture bar.
+        val frameInsets = if (bottomBar == null) {
+            contentWindowInsets
+        } else {
+            contentWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        }
+        var bottomBarHeightPx by remember { mutableIntStateOf(0) }
+        val density = LocalDensity.current
+        val bottomBarHeight = with(density) { bottomBarHeightPx.toDp() }
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -186,22 +207,48 @@ private class MontageWeftDesignSystem(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(contentWindowInsets),
+                    .windowInsetsPadding(frameInsets)
+                    // The bar owns the bottom inset, so the content subtree sees it as consumed:
+                    // a bottom bar a screen draws inside its own content keeps the zero gap it
+                    // had before this frame became edge to edge.
+                    .then(
+                        if (bottomBar == null) {
+                            Modifier
+                        } else {
+                            Modifier.consumeWindowInsets(
+                                contentWindowInsets.only(WindowInsetsSides.Bottom),
+                            )
+                        },
+                    ),
             ) {
                 topBar?.invoke()
                 Box(modifier = Modifier.weight(1f)) {
-                    content(PaddingValues(0.dp))
+                    content(
+                        PaddingValues(bottom = if (bottomBar == null) 0.dp else bottomBarHeight),
+                    )
                 }
-                bottomBar?.invoke()
+            }
+            bottomBar?.let { bar ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { size -> bottomBarHeightPx = size.height },
+                ) {
+                    bar()
+                }
             }
             snackbarHost?.let { host ->
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .navigationBarsPadding()
+                        // The bar spans the window edge and carries the gesture-bar inset itself, so
+                        // a snackbar with a bar measures its bottom gap from the bar and from the
+                        // inset once, not twice.
+                        .then(if (bottomBar == null) Modifier.navigationBarsPadding() else Modifier)
                         .imePadding()
-                        .padding(bottom = 12.dp),
+                        .padding(bottom = 12.dp + if (bottomBar == null) 0.dp else bottomBarHeight),
                 ) {
                     host()
                 }
@@ -474,58 +521,11 @@ private class MontageWeftDesignSystem(
         onSelect: (Int) -> Unit,
         modifier: Modifier,
     ) {
-        val colors = DesignSystemTheme.colors
-        val typography = DesignSystemTheme.typography
-        // Montage 0.0.13 publishes a bottom app bar's window insets but no bar, so this leaf draws
-        // the bar: a 56 dp strip with the gesture-bar inset below it, one equal-width tab per
-        // destination, and Modifier.selectable(role = Role.Tab) so the selected tab and its role
-        // reach accessibility services. The tab is tinted rather than pilled or indented, because
-        // Montage has no bottom-bar tab component whose selected indicator this could reuse.
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .background(colors.backgroundElevatedNormal)
-                .windowInsetsPadding(WantedBottomAppBarDefaults.windowInsets)
-                .height(56.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { index, item ->
-                val selected = index == selectedIndex
-                val contentColor = when {
-                    !item.enabled -> colors.labelDisable
-                    selected -> colors.primaryNormal
-                    else -> colors.labelAlternative
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .selectable(
-                            selected = selected,
-                            enabled = item.enabled,
-                            role = Role.Tab,
-                            onClick = { onSelect(index) },
-                        ),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(
-                        painter = rememberVectorPainter(item.icon),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        colorFilter = ColorFilter.tint(contentColor),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    BasicText(
-                        text = item.label,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        style = typography.caption1Regular.copy(color = contentColor),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        // The platform's own glass material, where it exists, is drawn by the platform: on iOS 26
+        // and newer that is a UIKit bar above the Compose canvas, and every other platform and
+        // system version keeps the Compose strip below.
+        if (WeftGlassBottomBar(items, selectedIndex, onSelect, modifier)) return
+        MontageBottomBar(items, selectedIndex, onSelect, modifier)
     }
 
     @Composable
@@ -741,5 +741,70 @@ private fun MontageSwitch(
                 .clip(CircleShape)
                 .background(if (enabled) colors.staticWhite else colors.labelDisable),
         )
+    }
+}
+
+/**
+ * The Compose bottom bar: a 56 dp strip with the gesture-bar inset below it and one equal-width
+ * tab per destination.
+ */
+@Composable
+private fun MontageBottomBar(
+    items: List<WeftNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+) {
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+    // Montage 0.0.13 publishes a bottom app bar's window insets but no bar, so this leaf draws
+    // the bar: a 56 dp strip with the gesture-bar inset below it, one equal-width tab per
+    // destination, and Modifier.selectable(role = Role.Tab) so the selected tab and its role
+    // reach accessibility services. The tab is tinted rather than pilled or indented, because
+    // Montage has no bottom-bar tab component whose selected indicator this could reuse.
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.backgroundElevatedNormal)
+            .windowInsetsPadding(WantedBottomAppBarDefaults.windowInsets)
+            .height(MontageBottomBarHeight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEachIndexed { index, item ->
+            val selected = index == selectedIndex
+            val contentColor = when {
+                !item.enabled -> colors.labelDisable
+                selected -> colors.primaryNormal
+                else -> colors.labelAlternative
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .selectable(
+                        selected = selected,
+                        enabled = item.enabled,
+                        role = Role.Tab,
+                        onClick = { onSelect(index) },
+                    ),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Image(
+                    painter = rememberVectorPainter(item.icon),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    colorFilter = ColorFilter.tint(contentColor),
+                )
+                Spacer(Modifier.height(2.dp))
+                BasicText(
+                    text = item.label,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = typography.caption1Regular.copy(color = contentColor),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
