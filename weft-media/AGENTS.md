@@ -57,12 +57,13 @@ the JDK's `java.desktop`; Web adds nothing. No other Weft leaf depends on this m
   large original is never fully allocated, applies EXIF orientation to the pixels, and encodes
   through `Bitmap.compress`.
 - `iosMain` — `PHPickerViewController` and `UIImagePickerController` are presented from the topmost
-  view controller of the key window of the app's connected scene, not from the deprecated
-  `UIApplication.keyWindow` that a scene-based app can leave `nil`; both hold their delegate weakly,
-  so the launcher keeps the only strong reference. The picker's per-item payloads are collected
-  under a lock and the collection expires after 30 seconds, so an item whose `NSItemProvider` never
-  calls back fails the selection instead of leaving it in `Processing`. The processor redraws
-  through `UIGraphicsImageRenderer` with `scale = 1.0` and
+  view controller of the key window of the app's connected scene; a host that has not adopted
+  scenes (a plain `AppDelegate` window) falls back to the app-level `UIApplication.keyWindow`
+  Apple deprecated in iOS 13, which is `nil` in a scene-based app and so only answers last. Both
+  hold their delegate weakly, so the launcher keeps the only strong reference. The picker's
+  per-item payloads are collected under a lock and the collection expires after 30 seconds, so an
+  item whose `NSItemProvider` never calls back fails the selection instead of leaving it in
+  `Processing`. The processor redraws through `UIGraphicsImageRenderer` with `scale = 1.0` and
   encodes with `UIImageJPEGRepresentation`/`UIImagePNGRepresentation`; it reports the pixel size the
   redraw produced, not the size it asked for.
 - `jvmMain` — no system picker or camera exists in a Desktop window, so those launchers report
