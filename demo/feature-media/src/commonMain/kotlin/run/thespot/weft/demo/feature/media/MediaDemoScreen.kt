@@ -25,10 +25,10 @@ import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoChipRow
 import run.thespot.weft.demo.core.DemoDestructiveDialog
 import run.thespot.weft.demo.core.DemoEmptyState
 import run.thespot.weft.demo.core.DemoMediaStore
-import run.thespot.weft.demo.core.DemoOptionRow
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoStatusRow
@@ -193,7 +193,7 @@ internal fun MediaDemoScreen(
             caption = "A launcher is remembered against its request: changing a setting starts a new " +
                 "request and the state above returns to Idle.",
         ) {
-            DemoOptionRow(
+            DemoChipRow(
                 label = "max selection",
                 options = demoSelectionCounts,
                 selected = maxSelection,
@@ -201,7 +201,7 @@ internal fun MediaDemoScreen(
                 onSelect = { maxSelection = it },
             )
             Spacer(Modifier.height(12.dp))
-            DemoOptionRow(
+            DemoChipRow(
                 label = "longest side (px)",
                 options = demoDimensionOptions,
                 selected = maxDimension,
@@ -209,7 +209,7 @@ internal fun MediaDemoScreen(
                 onSelect = { maxDimension = it },
             )
             Spacer(Modifier.height(12.dp))
-            DemoOptionRow(
+            DemoChipRow(
                 label = "quality",
                 options = demoQualityOptions,
                 selected = quality,
@@ -217,7 +217,7 @@ internal fun MediaDemoScreen(
                 onSelect = { quality = it },
             )
             Spacer(Modifier.height(12.dp))
-            DemoOptionRow(
+            DemoChipRow(
                 label = "format",
                 options = demoFormats,
                 selected = format,

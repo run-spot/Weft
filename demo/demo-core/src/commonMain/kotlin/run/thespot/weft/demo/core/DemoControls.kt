@@ -2,6 +2,7 @@ package run.thespot.weft.demo.core
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,13 +28,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftChip
 import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftSwitch
 import run.thespot.weft.core.designsystem.WeftText
@@ -43,11 +45,12 @@ import run.thespot.weft.core.designsystem.WeftTextRole
  * The controls every demo screen composes the same way: a labelled option row, a swatch row, a
  * labelled field, a switch row, an empty state, and a destructive confirmation.
  *
- * Each one is the design system's own primitive arranged the way a Korean app arranges it, because
- * the library has no chip, segmented control, labelled field or empty-state component yet:
+ * Each one arranges a `:weft-core` component the way a Korean app arranges it, so a demo screen
+ * never draws a second version of a chip, a row, or a field:
  *
- * - [DemoOptionRow] shows the choice in the button's fill instead of a `(selected)` suffix that
- *   changes the button's width when it is picked.
+ * - [DemoChipRow] lays a labelled choice out as [WeftChip]s: the chip's `selected` state is the
+ *   fill and the state a screen reader announces, so no screen passes a colour, a role, or a
+ *   `(selected)` suffix of its own.
  * - [DemoSwatchRow] draws a colour choice as 32dp chips with a ring on the chosen one.
  * - [DemoTextField] keeps the label above the field, so a filled field still says what it is; the
  *   placeholder alone disappears on the first keystroke.
@@ -61,50 +64,39 @@ import run.thespot.weft.core.designsystem.WeftTextRole
  */
 
 /**
- * A labelled row of mutually exclusive options, each drawn as a weighted button.
+ * A labelled row of mutually exclusive options, each drawn as a [WeftChip].
  *
- * [optionsPerRow] caps one row at three buttons - the same layout the Bevy scene's SPEED row uses -
- * so a long list wraps instead of squeezing every label onto one line. The chosen option is the
- * Primary variant and nothing else changes, so selecting an option never reflows the row; the
- * `selected` semantics property carries the state that the missing suffix would have said.
+ * A choice row always holds exactly one value, so tapping the chosen chip keeps it chosen; the chip
+ * reports `selected` to a screen reader and a screen never writes the state a second time. The row
+ * scrolls sideways instead of wrapping: a chip keeps its intrinsic width, which is how five speed
+ * options stay readable on a 360dp screen instead of squeezing each label into a third of the line.
  */
 @Composable
-public fun <T> DemoOptionRow(
+public fun <T> DemoChipRow(
     label: String,
     options: List<T>,
     selected: T,
     optionLabel: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    optionsPerRow: Int = 3,
     enabled: Boolean = true,
 ) {
-    require(optionsPerRow > 0) { "optionsPerRow must be positive, was $optionsPerRow" }
     Column(modifier = modifier.fillMaxWidth()) {
         WeftText(label, role = WeftTextRole.Label)
         Spacer(Modifier.height(6.dp))
-        options.chunked(optionsPerRow).forEachIndexed { index, row ->
-            if (index > 0) Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                row.forEach { option ->
-                    val chosen = option == selected
-                    WeftButton(
-                        text = optionLabel(option),
-                        onClick = { onSelect(option) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics(mergeDescendants = true) { this.selected = chosen },
-                        enabled = enabled,
-                        variant = if (chosen) {
-                            WeftButtonVariant.Primary
-                        } else {
-                            WeftButtonVariant.Secondary
-                        },
-                    )
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { option ->
+                WeftChip(
+                    label = optionLabel(option),
+                    selected = option == selected,
+                    onClick = { onSelect(option) },
+                    enabled = enabled,
+                )
             }
         }
     }
@@ -331,7 +323,7 @@ private fun DemoControlsPreview() {
         var on by remember { mutableStateOf(true) }
         var paint by remember { mutableStateOf(PreviewSwatches.first()) }
         DemoCard(title = "Shared controls") {
-            DemoOptionRow(
+            DemoChipRow(
                 label = "size",
                 options = listOf("Small", "Medium", "Large", "Extra large"),
                 selected = choice,

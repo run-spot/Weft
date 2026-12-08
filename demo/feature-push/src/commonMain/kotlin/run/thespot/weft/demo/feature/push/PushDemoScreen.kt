@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -23,7 +22,6 @@ import kotlinx.coroutines.launch
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
-import run.thespot.weft.core.designsystem.WeftSwitch
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTextField
@@ -32,6 +30,7 @@ import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoStatusRow
+import run.thespot.weft.demo.core.DemoSwitchRow
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
 import run.thespot.weft.push.PushNotificationRequest
@@ -190,18 +189,12 @@ internal fun PushDemoScreen(onBack: () -> Unit) {
                 enabled = push != null && !busy,
             )
             Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WeftText("Sound", role = WeftTextRole.Label, modifier = Modifier.weight(1f))
-                WeftSwitch(
-                    checked = soundEnabled,
-                    onCheckedChange = { soundEnabled = it },
-                    enabled = push != null && !busy,
-                )
-            }
+            DemoSwitchRow(
+                label = "Sound",
+                checked = soundEnabled,
+                onCheckedChange = { soundEnabled = it },
+                enabled = push != null && !busy,
+            )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WeftButton(

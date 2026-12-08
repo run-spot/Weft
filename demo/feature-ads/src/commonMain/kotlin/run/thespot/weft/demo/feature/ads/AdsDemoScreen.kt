@@ -33,8 +33,8 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoChipRow
 import run.thespot.weft.demo.core.DemoEmptyState
-import run.thespot.weft.demo.core.DemoOptionRow
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
@@ -125,7 +125,7 @@ internal fun AdsDemoScreen(
                 onEvent = record,
             )
             Spacer(Modifier.height(10.dp))
-            DemoOptionRow(
+            DemoChipRow(
                 label = "banner size",
                 options = WeftAdSize.entries,
                 selected = bannerSize,
