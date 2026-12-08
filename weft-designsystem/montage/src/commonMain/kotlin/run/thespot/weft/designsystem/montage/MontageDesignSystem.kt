@@ -287,6 +287,11 @@ private class MontageWeftDesignSystem(
         modifier: Modifier,
         content: @Composable ColumnScope.() -> Unit,
     ) {
+        // The hook runs before the visibility check: a native sheet has to stay composed to
+        // animate the dismissal it starts when the screen sets `visible = false`. On the native
+        // path a tap outside no longer dismisses (a page sheet has no public equivalent); the hook's
+        // KDoc records that decision and the one-line rollback.
+        if (WeftGlassSheet(visible, onDismissRequest, modifier, content)) return
         if (!visible) return
         val colors = DesignSystemTheme.colors
         Box(modifier = modifier.fillMaxSize()) {
