@@ -854,6 +854,14 @@ private class FakeDesignSystem(
     ): Unit = Unit
 
     @Composable
+    override fun topBar(
+        title: String,
+        leading: WeftTopBarItem?,
+        actions: List<WeftTopBarItem>,
+        modifier: Modifier,
+    ): Unit = Unit
+
+    @Composable
     override fun divider(modifier: Modifier): Unit = Unit
 
     @Composable

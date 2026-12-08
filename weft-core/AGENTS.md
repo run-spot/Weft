@@ -55,7 +55,12 @@ Three pieces of the contract reach beyond installation:
   navigation to the screen. `WeftScaffold` defaults `contentWindowInsets` to
   `WindowInsets.safeDrawing`, so a screen that applies its `innerPadding` stays clear of the status
   bar, display cutout, gesture bar, and iOS safe area, and its `snackbarHost` slot keeps the
-  feedback bar above the bottom bar.
+  feedback bar above the bottom bar. `WeftTopBar` has two shapes: the slot version (a navigation
+  slot and a trailing `RowScope`) that composes the bar itself, and a data version that takes a
+  `WeftTopBarItem` list so a platform can draw the whole bar — the iOS 26 glass bar needs its
+  content inside the material, above the Compose canvas. Both are contract members, so every leaf
+  implements both in the release that adds one; the slot version stays for a bar that needs an
+  arbitrary composable.
 
 ## Game contract
 

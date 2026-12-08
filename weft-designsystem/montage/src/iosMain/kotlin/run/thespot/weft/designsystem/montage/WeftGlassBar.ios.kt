@@ -12,41 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asSkiaBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
-import platform.Foundation.NSData
-import platform.Foundation.create
-import platform.UIKit.UIImage
-import platform.UIKit.UIImageRenderingMode
-import platform.UIKit.UIColor
 import run.thespot.weft.core.designsystem.WeftNavItem
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassBar
-
-/**
- * The icon raster is encoded once per icon at 3x the 24 pt drawing size, which is the sharpest of
- * the scales an iPhone renders. The bar draws it into a 24 pt square, so the exact pixel count only
- * affects sharpness, never layout.
- */
-private const val GlassIconPixels = 72
 
 /**
  * Draws the Montage bottom bar as an iOS 26 `UIGlassEffect` material, and reports whether it did.
@@ -71,7 +43,7 @@ internal actual fun WeftGlassBottomBar(
     val bar = remember { WeftGlassBar({ index -> latestOnSelect(index) }) }
     if (!bar.hasGlass) return false
 
-    val icons = items.map { item -> rememberGlassIcon(item.icon) }
+    val icons = items.map { item -> rememberGlassTemplateImage(item.icon) }
     if (icons.any { icon -> icon == null }) return false
 
     val colors = DesignSystemTheme.colors
@@ -108,58 +80,4 @@ internal actual fun WeftGlassBottomBar(
         properties = UIKitInteropProperties(placedAsOverlay = true),
     )
     return true
-}
-
-/** One token colour as the UIKit colour the bar tints its icons and labels with. */
-private fun Color.toUiColor(): UIColor = UIColor(
-    red = red.toDouble(),
-    green = green.toDouble(),
-    blue = blue.toDouble(),
-    alpha = alpha.toDouble(),
-)
-
-/**
- * Rasterizes one vector icon into a template image the bar tints per state, and remembers it.
- *
- * The image is drawn in white and handed over as `.alwaysTemplate`, so the bar recolours the same
- * mask for the unselected, selected, and disabled tints instead of asking Compose to redraw the
- * icon on every selection change.
- */
-@Composable
-private fun rememberGlassIcon(icon: ImageVector): UIImage? {
-    val density = LocalDensity.current
-    val painter = rememberVectorPainter(icon)
-    return remember(painter, density) {
-        painter.toTemplateImage(density)
-    }
-}
-
-/** Draws the painter into a transparent bitmap and returns it as a template `UIImage`, or null. */
-private fun Painter.toTemplateImage(density: Density): UIImage? = try {
-    val side = GlassIconPixels.toFloat()
-    val bitmap = ImageBitmap(GlassIconPixels, GlassIconPixels)
-    CanvasDrawScope().draw(
-        density = density,
-        layoutDirection = LayoutDirection.Ltr,
-        canvas = Canvas(bitmap),
-        size = Size(side, side),
-    ) {
-        with(this@toTemplateImage) {
-            draw(Size(side, side), colorFilter = ColorFilter.tint(Color.White))
-        }
-    }
-    val png = Image.makeFromBitmap(bitmap.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)
-    val bytes = png?.bytes
-    if (bytes == null || bytes.isEmpty()) {
-        null
-    } else {
-        val data: NSData = bytes.usePinned { pinned ->
-            NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
-        }
-        UIImage(data = data)?.imageWithRenderingMode(UIImageRenderingMode.UIImageRenderingModeAlwaysTemplate)
-    }
-} catch (failure: Throwable) {
-    // An icon that cannot rasterize falls back to the Compose bar rather than drawing an empty
-    // destination: the bar is the screen's only route switch.
-    null
 }

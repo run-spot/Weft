@@ -26,9 +26,10 @@ import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBar
+import run.thespot.weft.core.designsystem.WeftTopBarItem
 import run.thespot.weft.core.map.MapPlugin
-import run.thespot.weft.demo.core.DemoBackButton
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoIcons
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
@@ -187,7 +188,7 @@ internal fun MissingDemoScreen(onBack: () -> Unit) {
         topBar = {
             WeftTopBar(
                 title = "Weft Demo",
-                navigationIcon = { DemoBackButton(onBack = onBack) },
+                leading = WeftTopBarItem(DemoIcons.Back, "Back", onClick = onBack),
             )
         },
     ) { innerPadding ->

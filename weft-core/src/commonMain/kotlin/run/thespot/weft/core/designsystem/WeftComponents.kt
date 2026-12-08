@@ -175,6 +175,39 @@ public fun WeftTopBar(
     )
 }
 
+/**
+ * Draws a screen's top bar from [WeftTopBarItem] data, so the platform can draw the bar itself.
+ *
+ * ```kotlin
+ * WeftTopBar(
+ *     title = "Filters",
+ *     leading = WeftTopBarItem(DemoIcons.Back, "Back", onClick = onBack),
+ *     actions = listOf(WeftTopBarItem(DemoIcons.Search, "Search", onClick = onSearch)),
+ * )
+ * ```
+ *
+ * On iOS 26 the bar is the system's Liquid Glass material; elsewhere it is the design system's own
+ * row, drawn from the same items. A screen that needs an arbitrary composable in the bar keeps
+ * [WeftTopBar] with slots.
+ *
+ * @param leading the leading control, or `null` for none.
+ * @param actions trailing controls, in the order listed, laid out from the trailing end.
+ */
+@Composable
+public fun WeftTopBar(
+    title: String,
+    leading: WeftTopBarItem?,
+    actions: List<WeftTopBarItem> = emptyList(),
+    modifier: Modifier = Modifier,
+) {
+    designSystem().topBar(
+        title = title,
+        leading = leading,
+        actions = actions,
+        modifier = modifier,
+    )
+}
+
 /** Draws a divider line between content. */
 @Composable
 public fun WeftDivider(modifier: Modifier = Modifier) {

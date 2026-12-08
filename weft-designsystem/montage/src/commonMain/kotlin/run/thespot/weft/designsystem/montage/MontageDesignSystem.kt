@@ -85,6 +85,7 @@ import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
 import run.thespot.weft.core.designsystem.WeftTextRole
+import run.thespot.weft.core.designsystem.WeftTopBarItem
 import run.thespot.weft.core.designsystem.WeftTheme
 import run.thespot.weft.core.designsystem.WeftTypography
 import kotlin.reflect.KClass
@@ -654,33 +655,40 @@ private class MontageWeftDesignSystem(
         navigationIcon: (@Composable () -> Unit)?,
         actions: @Composable RowScope.() -> Unit,
     ) {
-        val colors = DesignSystemTheme.colors
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .background(colors.backgroundElevatedNormal)
-                // The bar sits on the window's top edge and carries the status-bar inset inside its
-                // own material, the way the bottom bar carries the gesture-bar inset, so the frame
-                // can hand the content the measured height as top padding and a list can scroll
-                // behind the bar.
-                .windowInsetsPadding(WantedTopAppBarDefaults.windowInsets)
-                // A fixed height instead of heightIn(min = …): the slots are measured against a
-                // bounded bar, so a child that wants to fill its slot cannot grow the bar.
-                .height(56.dp)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            navigationIcon?.invoke()
-            BasicText(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = DesignSystemTheme.typography.title1Bold.copy(color = colors.labelNormal),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            actions()
-        }
+        MontageTopBarRow(
+            title = title,
+            modifier = modifier,
+            navigationIcon = navigationIcon,
+            actions = actions,
+        )
+    }
+
+    /**
+     * The data bar: iOS 26 draws the system's glass material from the items, and every other
+     * platform — or a system whose material the façade does not report — draws the same row from
+     * the items' icons and labels, so a screen sees one bar either way.
+     */
+    @Composable
+    override fun topBar(
+        title: String,
+        leading: WeftTopBarItem?,
+        actions: List<WeftTopBarItem>,
+        modifier: Modifier,
+    ) {
+        if (WeftGlassTopBar(title, leading, actions, modifier)) return
+        val leadingItem = leading
+        MontageTopBarRow(
+            title = title,
+            modifier = modifier,
+            navigationIcon = if (leadingItem == null) {
+                null
+            } else {
+                { MontageTopBarItemButton(leadingItem) }
+            },
+            actions = {
+                actions.forEach { item -> MontageTopBarItemButton(item) }
+            },
+        )
     }
 
     @Composable
@@ -708,6 +716,70 @@ private class MontageWeftDesignSystem(
         ) {
             content()
         }
+    }
+}
+
+/**
+ * The Compose row both top-bar paths draw when the platform has no material of its own.
+ *
+ * The bar sits on the window's top edge and carries the status-bar inset inside its own material,
+ * the way the bottom bar carries the gesture-bar inset, so the frame can hand the content the
+ * measured height as top padding and a list can scroll behind the bar.
+ */
+@Composable
+private fun MontageTopBarRow(
+    title: String,
+    modifier: Modifier,
+    navigationIcon: (@Composable () -> Unit)?,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    val colors = DesignSystemTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.backgroundElevatedNormal)
+            .windowInsetsPadding(WantedTopAppBarDefaults.windowInsets)
+            // A fixed height instead of heightIn(min = …): the slots are measured against a
+            // bounded bar, so a child that wants to fill its slot cannot grow the bar.
+            .height(56.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        navigationIcon?.invoke()
+        BasicText(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = DesignSystemTheme.typography.title1Bold.copy(color = colors.labelNormal),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        actions()
+    }
+}
+
+/**
+ * One [WeftTopBarItem] as the Compose row draws it: the item's tinted glyph in a 44 dp hit target,
+ * the same target the glass bar gives it, so a bar looks the same on every platform.
+ */
+@Composable
+private fun MontageTopBarItemButton(item: WeftTopBarItem) {
+    val colors = DesignSystemTheme.colors
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(enabled = item.enabled, onClick = item.onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = rememberVectorPainter(item.icon),
+            contentDescription = item.contentDescription,
+            modifier = Modifier.size(24.dp),
+            colorFilter = ColorFilter.tint(
+                if (item.enabled) colors.labelNormal else colors.labelDisable,
+            ),
+        )
     }
 }
 

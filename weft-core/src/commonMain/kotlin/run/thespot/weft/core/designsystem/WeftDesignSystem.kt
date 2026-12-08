@@ -9,10 +9,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+
+/**
+ * One leading or trailing control on a [WeftDesignSystem.topBar].
+ *
+ * The bar describes its controls as data — an icon, a label an assistive technology reads, an
+ * enabled flag, and the handler — rather than as composable slots. A platform that can draw the
+ * bar's material itself (iOS 26's Liquid Glass) draws the whole bar, and the content of a glass
+ * material cannot be a Compose slot because the material has to sit above the Compose canvas. The
+ * slot-based `topBar` stays for the bars a screen composes itself; a bar that wants the platform's
+ * own chrome takes this one.
+ *
+ * @param icon the control's glyph, drawn at 24 dp.
+ * @param contentDescription what an assistive technology announces for the control.
+ * @param enabled `false` draws the control in the disabled colour and ignores taps.
+ * @param onClick invoked when the control is activated.
+ */
+public class WeftTopBarItem(
+    public val icon: ImageVector,
+    public val contentDescription: String,
+    public val enabled: Boolean = true,
+    public val onClick: () -> Unit,
+)
 
 /**
  * Provider-neutral design-system capability exposed through the Weft plugin registry.
@@ -167,6 +190,26 @@ public interface WeftDesignSystem {
         modifier: Modifier,
         navigationIcon: (@Composable () -> Unit)?,
         actions: @Composable RowScope.() -> Unit,
+    )
+
+    /**
+     * Draws a screen's top bar from data controls, so the platform can draw the bar itself.
+     *
+     * A screen with an icon-leading control and icon actions takes this member instead of the
+     * slot-based [topBar]. Every design system implements it in the same release: one that has no
+     * native bar draws the same row the slot version draws, from [WeftTopBarItem] values. A screen
+     * that needs an arbitrary composable in the bar keeps using the slot version, and that screen
+     * keeps the design system's own bar rather than the platform's.
+     *
+     * @param leading the leading control, normally back, or `null` for none.
+     * @param actions trailing controls, laid out from the trailing end in the order given.
+     */
+    @Composable
+    public fun topBar(
+        title: String,
+        leading: WeftTopBarItem?,
+        actions: List<WeftTopBarItem> = emptyList(),
+        modifier: Modifier,
     )
 
     /** Draws a divider line between content. */
