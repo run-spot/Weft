@@ -1,0 +1,154 @@
+# Changelog
+
+All notable changes to Weft are documented in this file. Earlier releases are described in their
+GitHub release notes.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The libraries carry a
+semantic version supplied by the release tag; `weft-bom` carries a calendar version. While the major
+version is `0`, a minor or patch release may still change behavior — every such change is listed under
+**Changed**.
+
+## [0.5.0] - TBD (tag date) · `weft-bom:2026.12.5`
+
+### Added
+
+- **`weft-media`** (new coordinate) — one contract for the system photo picker, the camera, and a
+  single aspect-preserving, scale-down-only image transform (`WeftPhotoPickerRequest`,
+  `WeftCameraRequest`, `WeftImageTransform`, `rememberWeftPhotoPicker`, `rememberWeftCamera`).
+  Android picks through `PickVisualMedia` and captures through `TakePicture` with the module's own
+  `FileProvider` (`${applicationId}.weft.media.capture`); iOS uses `PHPickerViewController` and
+  `UIImagePickerController`; Desktop implements resize and encode with ImageIO and reports the
+  pickers as `Unsupported`; the Web reports every launcher as `Unsupported`.
+- **`weft-biometrics`** (new coordinate) — `BiometricPrompt` on Android and `LAContext` on iOS
+  through the new `WeftBiometricsKit` Swift product, a capability query, a prompt request with a
+  17-reason failure taxonomy, and a `SecureStore` backed by the Android Keystore (AES-GCM) and the
+  iOS Keychain (`WhenUnlockedThisDeviceOnly`). The iOS minimum deployment target for this module is
+  16.1.
+- **`weft-share`** (new coordinate) — the system share sheet (`rememberWeftShareSheet`,
+  `WeftShareLauncher`, `WeftShareRequest`/`WeftShareContent`/`WeftShareResult`) and the
+  `URI → NavKey` deep-link bridge (`WeftLink`, `WeftLinkPattern`, `WeftDeepLinkResolver`,
+  `WeftDeepLinkHandler`, and the per-platform intake helpers). The module holds its own
+  `FileProvider` (`${applicationId}.weft.share`, declared as `WeftShareFileProvider`) so it can
+  share an app with `weft-media`'s provider.
+- **`weft-analytics`** (new coordinate) — one `AnalyticsPlugin` (`track`, `screen`, `identify`,
+  `setUserProperties`, `record`, `setCrashKeys`, `breadcrumb`, `setConsent`, `flush`) with the Google
+  Analytics 4 collection limits applied once before fan-out, a consent state machine with a
+  memory-only buffer, adapter isolation, `WeftTrackScreen`/`WeftNavScreenTracker` screen tracking,
+  and a crash sentinel that reports the previous run's fatal exit without installing the platform's
+  uncaught-exception handler.
+- **`weft-navigation`** — `backStack: StateFlow<List<NavKey>>`, `attached: StateFlow<Boolean>`,
+  `publishBackStack(routes)`, and `awaitAttached(timeoutMillis = 5_000)`. No existing signature
+  changed and `currentRoute` stays Compose state.
+- **`weft-navigation`** — the route interceptor surface: `WeftNavInterceptor`,
+  `WeftNavInterception` (`Allow`/`Redirect`/`Refuse`), `WeftNavOrigin`
+  (`Feature`/`DeepLink`/`Push`/`Host`), `WeftNavRefusal` (`Refused`/`Redirected`), an
+  interceptor-list constructor, `origin` overloads of `push`/`replaceAll`/`replaceCurrent`, and
+  `lastRefusal` as observable state.
+- **`weft-navigation`** — a value can come back with a pop (G3): `WeftNavResult` (`Value`,
+  `Cancelled`, `TimedOut`, `Failed`), `WeftNavResultRegistry` (`newToken`, `await` with or without a
+  timeout, `deliver`, `cancel`, `cancelAll`), `WeftNavController.popWithResult(registry, token,
+  value)`, and `rememberWeftNavResult(…, cancelOnDispose = false)`. A token is single-shot, delivery
+  happens before the pop so a stale token cannot pop a screen, and a token never survives process
+  death — a restored screen receives `Cancelled` instead of waiting forever.
+- **`weft-login`** — `LoginStorageAvailability` (`Available`/`Locked`/`Unsupported`),
+  `StatefulLoginStorage` (adds `availability()`), and `StatefulLoginPlugin` (adds
+  `storageAvailability`, `migrateStorage`, `releaseStorage`). The three members live on a
+  sub-interface, so `LoginPlugin` keeps its six members.
+- **`weft-core` — rich text:** `WeftAnnotatedText(text, role, color, maxLines, overflow, textAlign,
+  inlineContent, lineBreak)` draws an `AnnotatedString` with its spans, inline content, and
+  line-break policy, and `WeftTextRole.Amount` adds tabular figures for amounts. The six existing
+  roles keep their names and order; `Amount` is appended after `Caption`.
+- **`weft-core` — screen components:** `WeftListItem` (headline, supporting, leading, trailing,
+  chevron, divider, optional click), `WeftChip` (label, selected, enabled, click), `WeftSkeleton`
+  (one placeholder primitive sized by the screen), `WeftStateView` (title, body, one or two actions),
+  `WeftBottomNavigation` with `WeftNavItem` (two to five destinations, icon and label, caller-owned
+  selection), and `WeftPersistentSheet` (a non-modal sheet that stays over a map or a list, collapsed
+  at `peekHeight` or expanded, dragged between the two).
+- **`skills/weft-korean-ui`** — a prescription skill for structuring a Korean-market app before its
+  screens are written, with seven references: home archetypes A–F and their selection criteria,
+  component decisions (top bar, primary action, overlay, form, list and state), first-run gates
+  (`required_conds`, `skip_conds`, JIT permission coachmark timing, Korean legal consent), Korean
+  `AnnotatedString` typography (particles on rendered numbers, tabular figures, inline badges, link
+  semantics), a playbook, the source list, and the Weft component mapping with its open gaps. It
+  links the house rules in `weft-ui` and `weft-design-spec` instead of repeating them; `scripts/weft.py`
+  registers its rule keys, its Step 5 onboarding gate, and the `WEFT_ALLOW_KOREAN` marker exception
+  that lets the one reference about Korean text keep Korean examples.
+- **`weft-billing` — the purchase button's title text is caller-owned:** `WeftPurchaseButton`
+  takes `showPriceInTitle` and `showProductTitle` (both `true` by default, so every existing call
+  renders unchanged). The demo billing screen turns the price out of the title and shows the product
+  name on its own row, so a product's price appears once. Kotlin default arguments keep this source
+  compatible but not binary compatible: a compiled consumer must rebuild.
+- **`weft-bom`** — version constraints for the four new modules.
+
+### Changed
+
+- **`weft-core`: the `WeftDesignSystem` contract gained six members** — `annotatedText`, `listItem`,
+  `chip`, `skeleton`, `stateView`, and `bottomNavigation`. Each is abstract on purpose: a
+  design-system module that does not draw the component fails to compile instead of falling back to
+  a second provider. Every Weft screen composable added in this release delegates to one of them;
+  `WeftPersistentSheet` is composed in `weft-core` from the installed surface. Apps install one of
+  the three leaves and implement nothing.
+- **`weft-login`: a locked store is no longer reported as signed out.**
+  - `initialize` on a store that cannot be read returns `null` with `storageAvailability = Locked`
+    instead of letting the read failure escape. A custom `LoginStorage` that is not a
+    `StatefulLoginStorage` and throws is reported as `Available` with a `null` session.
+  - `AndroidLoginStorage` keeps its session file when decryption fails. A locked store refuses writes
+    with `LoginException("storage_locked")`; a store with an invalidated key or unreadable bytes stays
+    writable so a fresh sign-in can replace it.
+  - `refreshSession` raises `LoginException("storage_locked")` while the store is locked, instead of
+    returning `null`.
+  - iOS Keychain write and delete failures raise `LoginException` (a subclass of
+    `IllegalStateException`, so existing catch blocks still work) with `storage_locked` or
+    `storage_failure`.
+- **`weft-navigation`** now declares `kotlinx-coroutines-core` as an `api` dependency, because
+  `StateFlow` and `suspend awaitAttached` are part of its published contract.
+- **`weft-share`** reports what the navigation surface did with a deep link: an interceptor
+  `Refuse` becomes `Dropped(Blocked)`, a `Redirect` becomes `Handled` for the route the interceptor
+  chose, and every link is applied with `WeftNavOrigin.DeepLink`.
+- **`weft-gradle-plugin`** recognizes the analytics contribution and Koin module in its capability
+  analysis.
+- **The demo app** walks `weft-ads` (ADS), `weft-billing` (PAY), `weft-media` (MEDIA), and
+  `weft-biometrics` (BIO) in addition to the earlier screens.
+- **The demo app reads like a Korean app** — all twelve screens take one frame (a 48 dp back glyph,
+  the subtitle on the title's second line, the screen's one action on the bottom edge, the map at
+  52% with its provider folded), one shape per control (`DemoOptionRow`, `DemoSwitchRow`,
+  `DemoTextField`, `DemoDestructiveDialog`, `DemoEmptyState`), `DemoFormats` for won amounts, byte
+  and pixel sizes, and `HH:mm:ss UTC`, and one sentence per card with the rest behind
+  `Show details`. The catalog is five clusters behind a status strip. `demo/` only: no library
+  line changed.
+
+### Fixed
+
+- iOS image resize multiplied the requested size by the screen scale, so a 2048 request could store a
+  6144×4608 file (`MEDIA-IOS-01`).
+- An Android capture lost its pending file when the activity was recreated, reported `Cancelled`, and
+  left an orphan in the cache (`MEDIA-AND-01`).
+- The `weft-media` and `weft-share` `FileProvider` entries were declared directly under `<manifest>`,
+  which failed the consumer's resource linking; both now sit inside `<application>`, and
+  `weft-share` uses its own provider class so two modules can share one app.
+- A deep link aimed at an attached host with an empty back stack waited forever instead of opening;
+  the handler now waits on the host's attach signal instead of polling the stack every 25 ms.
+- A refused deep link was reported as `Handled`; it is now `Dropped(Blocked)`.
+
+### Removed
+
+- No public API was removed. `WeftDeepLinkHost.backStackSize()` was removed from an `internal`
+  interface, and the deep-link host reports outcomes instead.
+
+### Known limits
+
+- Real-device share sheets, universal links (AASA/`assetlinks.json`), photo pick and camera capture,
+  the biometric prompt, and the Keychain round trip are not validated; CI and local runs cover
+  compilation, framework links, and unit tests.
+- Analytics has no real Firebase project, consent dialog, or `gtag` page behind it; iOS ships no
+  Crashlytics adapter (the app supplies `WeftCrashAdapter`), and delivery is fire-and-forget.
+- `verify-apple` does not build `weft-ads`, `weft-media`, `weft-biometrics`, `weft-share`, or
+  `weft-analytics` until its workflow is patched.
+- `weft-login`'s Android exception classifier and iOS `OSStatus` probe mapping are verified on a
+  device only; a corrupt store is reported as `Locked` because the public enum has no `Corrupt`
+  value.
+- `WeftPersistentSheet` moves on a vertical drag anywhere on the sheet, so a scrolling child inside
+  it competes for the gesture; a long list inside the sheet needs its own drag handling (v1 limit).
+- `WeftBottomNavigation` takes an `ImageVector` per destination because Weft still ships no icon
+  set; a screen builds or imports its own vectors. `WeftIcon` is expected to replace that type in a
+  later release.
