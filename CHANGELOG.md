@@ -10,6 +10,10 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.5.1] - 2026-12-09 · `weft-bom:2026.12.6`
+
 ### Added
 
 - **`skills/weft-product-research`** — a research skill that runs before a screen prescription: the
@@ -18,7 +22,37 @@ version is `0`, a minor or patch release may still change behavior — every suc
   reviews, official terms, UI archives), an obligation register, and the mapping of each obligation
   onto a named screen section. It hands the section map to `weft-korean-ui` and does not choose
   components. `./scripts/verify.sh` now checks its frontmatter and its research contract, and the
-  README skill map and the App Builder plugin route to it.
+  README skill map and the App Builder plugin route to it. (#91)
+- **`weft-designsystem`** — on iOS 26 the Montage bottom bar is drawn as the system glass material:
+  a `WeftGlassKit` SwiftPM façade (`UIGlassEffect(style: .regular, isInteractive)`, item controls
+  with selected/disabled tints and accessibility traits) behind `WeftGlassBottomBar`, so Kotlin
+  never references an iOS 26 symbol and a launch on 16–18 cannot strong-link it. The bar is placed
+  with `UIKitView(placedAsOverlay = true)` and `scaffold` keeps content clear of the measured bar
+  height while leaving a screen's own bar at zero gap. Android, Desktop and Web keep today's bar.
+  (#92)
+- **Verification tooling** — `scripts/check_wasm_js_expressions.py` reads every `js("…")` literal in
+  the Kotlin sources and fails when a snippet is a statement rather than an expression, which
+  Kotlin/Wasm would embed as an invalid arrow-function body; `./scripts/verify.sh` runs it first, so
+  the Linux `verify` job catches the next such call before any Gradle work. It is stdlib-only and
+  reports how many interpolated snippets it skipped.
+
+### Fixed
+
+- **`weft-media`** — an iOS picker session no longer stays in `Processing` forever when one item
+  never calls back (an iCloud-only photo): the shared `WeftPickerPayloadCollector` completes exactly
+  once, ignores duplicate and late responses, and the launcher expires the wait after 30 s with
+  `Failed(CouldNotDecode)` naming the item and the wait. The picker is presented from the scene's key
+  window instead of the deprecated `UIApplication.keyWindow`. On Android, a requested count above
+  `MediaStore.getPickImagesMaxLimit()` is clamped before the contract is created, so the raw
+  `IllegalArgumentException` no longer surfaces as `failure.message`. (#93)
+- **Web (`*-wasm-js`)** — the `js("…")` snippets in `weft-push`, `weft-share`, `weft-analytics` and
+  `weft-game-unity` were statements; Kotlin/Wasm embeds them as `() => <snippet>`, so webpack
+  rejected the whole browser bundle of any app linking them. All 21 are now expressions or blocks.
+  This affected the published artifacts 0.3.0–0.5.0. (#94)
+
+### Changed
+
+- Nothing that changes a public signature: `0.5.1` is a patch on top of `0.5.0`.
 
 ## [0.5.0] - 2026-12-09 · `weft-bom:2026.12.5`
 

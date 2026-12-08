@@ -29,9 +29,9 @@ android {
         // Montage, the default demo design system, declares Android minSdk 26.
         minSdk = 26
         targetSdk = 37
-        versionCode = 50
+        versionCode = 51
         // The demo APK ships with the library release it exercises.
-        versionName = "0.5.0"
+        versionName = "0.5.1"
 
         ndk {
             // The only native library here is the Bevy runtime, and it is built for arm64.
