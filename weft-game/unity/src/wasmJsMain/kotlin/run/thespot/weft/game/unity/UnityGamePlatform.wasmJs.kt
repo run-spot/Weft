@@ -161,4 +161,4 @@ private class WebUnityBridge : QueuedUnityBridge() {
 }
 
 /** Quits the build without touching the canvas; the surface removes that on its own. */
-private fun quitUnityWeb(): Unit = js("if (window.__weftUnity) window.__weftUnity.quit()")
+private fun quitUnityWeb(): Unit = js("{ if (window.__weftUnity) window.__weftUnity.quit(); }")

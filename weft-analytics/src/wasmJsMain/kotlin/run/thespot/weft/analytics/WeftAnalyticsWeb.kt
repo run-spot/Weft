@@ -112,19 +112,19 @@ internal fun webAnalyticsHasSink(): Boolean =
 
 /** Configures the page's gtag with a measurement id, once. */
 internal fun webAnalyticsConfigure(measurementId: String): Unit =
-    js("if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.configure(measurementId)")
+    js("{ if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.configure(measurementId); }")
 
 /** Sends one event with a JSON parameter object. */
 internal fun webAnalyticsEvent(name: String, parametersJson: String): Unit =
-    js("if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.event(name, parametersJson)")
+    js("{ if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.event(name, parametersJson); }")
 
 /** Sets or clears the gtag user id. */
 internal fun webAnalyticsSetUser(userId: String): Unit =
-    js("if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.setUser(userId)")
+    js("{ if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.setUser(userId); }")
 
 /** Sets one gtag user property. */
 internal fun webAnalyticsSetProperty(name: String, value: String): Unit =
-    js("if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.setProperty(name, value)")
+    js("{ if (globalThis.__weftAnalytics) globalThis.__weftAnalytics.setProperty(name, value); }")
 
 /** Encodes a flat string map as JSON, for the `page_view` call. */
 internal fun jsonOf(values: Map<String, String>): String {
