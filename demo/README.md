@@ -10,7 +10,7 @@ changing their Maven coordinates.
 | Module | What it owns |
 | --- | --- |
 | `:demo-core` | `WeftDemoEntry` (the demo contract), `DemoSession` (app-level state: installed design system, engine and map provider with its key, snackbar), the shared routes (`DemoCatalogRoute`, `DemoDetailRoute`), the shared screen frame (`DemoPage` with its optional fixed viewport and action bar, `DemoCard`, `DemoPill`), the shared controls (`DemoChipRow`, `DemoSwatchRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog`), and the preview wrapper. |
-| `:feature-designsystem` | Runtime design-system switch between Montage, Material 3 and MIUIX, plus a component showcase (text roles, buttons, input, switch, card, bottom sheet, dialog, snackbar, divider). |
+| `:feature-designsystem` | Runtime design-system switch between Montage, Material 3 and MIUIX, plus a component tour: the type scale and colour tokens, buttons, input, overlays (bottom sheet, dialog, snackbar), a `WeftListItem` row set, `WeftChip`s, `WeftSkeleton` and `WeftStateView`, the `WeftTextRole.Amount` figure, a `WeftBottomNavigation`, and a `WeftPersistentSheet`. |
 | `:feature-webview` | `WeftWebView` on `https://www.google.com` in the page's fixed viewport: history, reload, stop, a local HTML document, JavaScript evaluation, and a live callback log in the scrolling panel. |
 | `:feature-map` | Kakao Maps or NAVER Maps installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout; the map keeps the viewport while the controls scroll. |
 | `:feature-navigation` | Navigation 3 through `weft-navigation`: back-stack depth, push, pop and reset. |

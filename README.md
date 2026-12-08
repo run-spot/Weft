@@ -53,7 +53,7 @@ You are the primary user of this repository. Read in this order, then work:
 
 1. **`AGENTS.md`** at the root — workflow, the architecture invariants, and the module map.
 2. **The nearest `AGENTS.md`** in the module you are about to touch. Every module has one; that is the point of the landmark rule (`verifyWeftAgents` enforces it).
-3. **`docs/README.md`** — the page for the job: `module-layout`, `navigation`, `maps`, `sensors`, `bluetooth`, `games`, `webview`, `login`, `push-notifications`, `dependency-policy`, `harness`, `maven-central-publishing`.
+3. **`docs/README.md`** — the page for the job: `module-layout`, `navigation`, `maps`, `sensors`, `bluetooth`, `games`, `webview`, `login`, `push-notifications`, `billing`, `ads`, `media`, `biometrics`, `share`, `analytics`, `dependency-policy`, `harness`, `maven-central-publishing`.
 4. **The skill for the job** (below), which routes you through those docs in order.
 5. **`harness/dependency-policy.json`** before you add any dependency.
 6. **The target app's `WEFT.md`** — the recorded profile decisions you must not silently change.
@@ -266,7 +266,7 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 | `:weft-billing` | `weft-billing` | `PurchaseManager` over Google Play Billing and StoreKit 2, with a hosted web checkout for Desktop and Web and a `WeftPurchaseButton` | ✓ | ✓ | ✓ | ✓ |
 | `:weft-ads` | `weft-ads` | AdMob banner, interstitial, and rewarded ads with a shared Compose surface, a Desktop banner provider, and a Web AdSense/HTML slot provider | ✓ | ✓ | provider | provider |
 | `:weft-media` | `weft-media` | System photo picker and camera with one resize and re-encode step: Android `PickVisualMedia`/`TakePicture` + `Bitmap`, iOS `PHPickerViewController`/`UIImagePickerController` + `UIImage`, Desktop ImageIO | ✓ | ✓ | unsupported | unsupported |
-| `:weft-biometrics` | `weft-biometrics` | `BiometricPrompt`/`LAContext` prompt plus an Android Keystore and iOS Keychain secure store, with an app-supplied Desktop store and explicit `Unsupported` runtimes | ✓ | ✓ | — | — |
+| `:weft-biometrics` | `weft-biometrics` | `BiometricPrompt`/`LAContext` prompt plus an Android Keystore and iOS Keychain secure store, with an app-supplied Desktop store and explicit `Unsupported` runtimes | ✓ | ✓ | stub | stub |
 | `:weft-share` | `weft-share` | System share sheet (Android chooser with `FileProvider` files, iOS `UIActivityViewController`, the AWT clipboard on Desktop, `navigator.share` on the Web) plus the `URI -> NavKey` deep-link bridge with patterns, guards, and a host-aware handler | ✓ | ✓ | clipboard | provider |
 | `:weft-analytics` | `weft-analytics` | `AnalyticsPlugin` over Firebase Analytics and Crashlytics on Android, Firebase Analytics on iOS, `gtag` on the Web, and a no-sink Desktop adapter: events, screens, identity, provider limits, consent buffering, and a previous-run crash sentinel | ✓ | ✓ | no sink | gtag |
 | `:weft-live` | `weft-live` | Live activities: Android Live Update notifications, Apple ActivityKit | ✓ | ✓ | — | — |
@@ -347,7 +347,7 @@ See the [harness documentation](docs/harness.md#app-builder-plugin) for packagin
 ```text
 AGENTS.md              workflow, invariants, module map — read first
 docs/                  architecture decisions; the source of truth
-skills/                twelve agent skills (scaffold, architect, ui, korean-ui, design-spec, review, apple-bridge, game, game-bevy, icon, assetkit, r8)
+skills/                thirteen agent skills (scaffold, architect, ui, product-research, korean-ui, design-spec, review, apple-bridge, game, game-bevy, icon, assetkit, r8)
 plugins/               shared App Builder package for Codex, Claude Code, and Gemini CLI
 harness/               profiles, dependency-policy.json, fixtures
 scripts/weft.py        profiles / plan / scaffold / verify CLI
@@ -370,9 +370,16 @@ demo/                  local Gradle composite consumer for the modules
 - [Supabase login](docs/architecture/login.md)
 - [Push notifications](docs/architecture/push-notifications.md)
 - [Billing and purchases](docs/architecture/billing.md)
+- [Ads: AdMob, Desktop banner providers, and Web AdSense slots](docs/architecture/ads.md)
+- [Media: photo picker, camera, and image transforms](docs/architecture/media.md)
+- [Biometrics and the platform secure store](docs/architecture/biometrics.md)
+- [Sharing and deep links](docs/architecture/share.md)
 - [Analytics and crash reporting](docs/architecture/analytics.md)
+- [WebView capability and keyed pooling](docs/architecture/webview.md)
+- [Game engines](docs/architecture/games.md)
 - [Apple interop and distribution](docs/architecture/apple-interop.md)
 - [Bridge library contract](docs/architecture/bridge-library.md)
+- [Bridge library modules](docs/architecture/library-modules.md)
 - [Maven Central publishing](docs/architecture/maven-central-publishing.md)
 - [Backend choices and PKCE](docs/architecture/backend.md)
 - [Application dependency policy](docs/architecture/dependency-policy.md)
