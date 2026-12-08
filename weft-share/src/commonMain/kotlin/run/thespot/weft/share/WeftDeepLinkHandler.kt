@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import run.thespot.weft.navigation.WeftNavController
+import run.thespot.weft.navigation.WeftNavOrigin
+import run.thespot.weft.navigation.WeftNavRefusal
 
 /**
  * A check that runs before a deep link navigates.
@@ -107,6 +109,28 @@ public enum class WeftDeepLinkDropReason {
 }
 
 /**
+ * What the navigation surface did with a route the handler asked it to open.
+ *
+ * `weft-navigation` runs its interceptors on every request, so "the handler called `push`" and "the
+ * link opened" are not the same statement. A refusal opens nothing and is reported as
+ * [WeftDeepLinkDropReason.Blocked]; a redirect opens the interceptor's screen, so it counts as
+ * handled and the state names the route that actually opened.
+ */
+internal sealed interface WeftDeepLinkNavOutcome {
+    /** The route entered the back stack as asked. */
+    data object Applied : WeftDeepLinkNavOutcome
+
+    /** An interceptor put [route] on the stack instead of the requested route. */
+    data class Redirected(val route: NavKey) : WeftDeepLinkNavOutcome
+
+    /** An interceptor refused the request; the back stack did not change. */
+    data class Refused(val reason: String) : WeftDeepLinkNavOutcome
+
+    /** No host was attached, so the request never reached the interceptors. */
+    data object NotApplied : WeftDeepLinkNavOutcome
+}
+
+/**
  * The navigation surface a handler drives.
  *
  * `WeftNavController` already *is* this surface; the interface exists so the state machine can be
@@ -132,8 +156,15 @@ internal interface WeftDeepLinkHost {
      */
     suspend fun awaitAttached(timeoutMillis: Long): Boolean
 
-    fun push(route: NavKey)
-    fun replaceAll(route: NavKey)
+    /**
+     * Pushes [route] and reports what the navigation surface did with it.
+     *
+     * @param origin where the request came from, handed to every interceptor.
+     */
+    fun push(route: NavKey, origin: WeftNavOrigin): WeftDeepLinkNavOutcome
+
+    /** Clears the stack and pushes [route], reporting the outcome like [push]. */
+    fun replaceAll(route: NavKey, origin: WeftNavOrigin): WeftDeepLinkNavOutcome
 }
 
 /** The adapter from [WeftNavController] onto [WeftDeepLinkHost]. */
@@ -147,13 +178,32 @@ internal class WeftNavControllerHost(
     override suspend fun awaitAttached(timeoutMillis: Long): Boolean =
         controller.awaitAttached(timeoutMillis)
 
-    override fun push(route: NavKey) {
-        controller.push(route)
+    override fun push(route: NavKey, origin: WeftNavOrigin): WeftDeepLinkNavOutcome {
+        if (!controller.attached.value) return WeftDeepLinkNavOutcome.NotApplied
+        controller.push(route, origin)
+        return controller.outcome()
     }
 
-    override fun replaceAll(route: NavKey) {
-        controller.replaceAll(route)
+    override fun replaceAll(route: NavKey, origin: WeftNavOrigin): WeftDeepLinkNavOutcome {
+        if (!controller.attached.value) return WeftDeepLinkNavOutcome.NotApplied
+        controller.replaceAll(route, origin)
+        return controller.outcome()
     }
+
+    /**
+     * Reads the record the controller kept for the request that just ran.
+     *
+     * `WeftNavController` rewrites `lastRefusal` on every request, so at this point it describes this
+     * call and nothing earlier: `null` means the route was applied, `Redirected` names the screen the
+     * interceptor chose, `Refused` means the stack did not move. The attach check above is what keeps
+     * the record from being a stale one — an ignored request leaves the previous record in place.
+     */
+    private fun WeftNavController.outcome(): WeftDeepLinkNavOutcome =
+        when (val refusal = lastRefusal) {
+            null -> WeftDeepLinkNavOutcome.Applied
+            is WeftNavRefusal.Redirected -> WeftDeepLinkNavOutcome.Redirected(refusal.to)
+            is WeftNavRefusal.Refused -> WeftDeepLinkNavOutcome.Refused(refusal.reason)
+        }
 }
 
 /**
@@ -175,6 +225,11 @@ internal class WeftNavControllerHost(
  *
  * The last link wins. A cold start can deliver a deep link and a push notification moments apart, and
  * the later one is the user's actual intent.
+ *
+ * The navigation controller runs the app's interceptors on every request, so the last step is theirs:
+ * an interceptor's redirect is reported as [WeftDeepLinkState.Handled] on the screen it chose (a
+ * screen did open), and its refusal as [WeftDeepLinkState.Dropped] with
+ * [WeftDeepLinkDropReason.Blocked] and the interceptor's reason in the detail.
  *
  * @param resolver turns link text into a route.
  * @param controller the app's navigation controller.
@@ -390,11 +445,24 @@ public class WeftDeepLinkHandler internal constructor(
             return
         }
         mutableState.value = WeftDeepLinkState.Navigating(route)
-        when (mode) {
-            WeftDeepLinkMode.Push -> host.push(route)
-            WeftDeepLinkMode.ReplaceRoot -> host.replaceAll(route)
+        val outcome = when (mode) {
+            WeftDeepLinkMode.Push -> host.push(route, WeftNavOrigin.DeepLink)
+            WeftDeepLinkMode.ReplaceRoot -> host.replaceAll(route, WeftNavOrigin.DeepLink)
         }
-        mutableState.value = WeftDeepLinkState.Handled(link, route)
+        mutableState.value = when (outcome) {
+            WeftDeepLinkNavOutcome.Applied -> WeftDeepLinkState.Handled(link, route)
+            is WeftDeepLinkNavOutcome.Redirected -> WeftDeepLinkState.Handled(link, outcome.route)
+            is WeftDeepLinkNavOutcome.Refused -> WeftDeepLinkState.Dropped(
+                link = link,
+                reason = WeftDeepLinkDropReason.Blocked,
+                detail = "an interceptor refused the route: ${outcome.reason}",
+            )
+            WeftDeepLinkNavOutcome.NotApplied -> WeftDeepLinkState.Pending(
+                link = link,
+                route = route,
+                cause = WeftDeepLinkPendingCause.HostNotReady,
+            )
+        }
     }
 }
 

@@ -92,6 +92,11 @@ under [the repository guide](../AGENTS.md) and is aligned by `:weft-bom` in the 
 - The handler keeps a link that arrives before the navigation host and applies it as soon as the
   controller reports `attached`; it waits on that signal and never polls the stack depth. The floor
   is the `weft-navigation` release that ships `attached` and `awaitAttached`.
+- A link is reported by what the controller did with it, not by the call: every link is applied with
+  `WeftNavOrigin.DeepLink`, an interceptor's redirect is `Handled` on the screen it chose, and its
+  refusal is `Dropped(Blocked)` with the interceptor's reason in the detail. A link whose request
+  never reached the interceptors stays `Pending(HostNotReady)`. The floor for that is the
+  `weft-navigation` release that ships `WeftNavOrigin` and `lastRefusal`.
 
 ## Verification
 
