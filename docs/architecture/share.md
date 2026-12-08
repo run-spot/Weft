@@ -41,7 +41,10 @@ Android cannot observe whether a chosen target actually sent the content, so its
 `HandedOff` and a screen must not claim "sent" from it. iOS reports the real outcome through
 `completionWithItemsHandler`. Desktop has no system share sheet at all; text and links reach the
 clipboard and say so, and a file reports `Unavailable` because the clipboard cannot carry a readable
-grant.
+grant. The merged manifest contributes the share `FileProvider` with the authority
+`${applicationId}.weft.share` inside `<application>`, the only place the manifest merger accepts a
+component; a provider declared directly under `<manifest>` makes a consuming app's resource linking
+fail with "unexpected element `<provider>` found in `<manifest>`".
 
 ## Deep links
 

@@ -25,10 +25,11 @@ class PendingCaptureTest {
         PendingCapture(state).put(file)
 
         // `rememberSaveable` restores the saved path into a fresh state object, not the old one.
-        val rebuilt = PendingCapture(mutableStateOf(state.value))
+        val restored = mutableStateOf(state.value)
+        val rebuilt = PendingCapture(restored)
 
         assertEquals(file, rebuilt.take())
-        assertNull(state.value)
+        assertNull(restored.value)
     }
 
     @Test
