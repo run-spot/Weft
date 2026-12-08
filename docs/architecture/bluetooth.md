@@ -12,7 +12,7 @@ Use the BOM to align the artifact, or install it directly in `Weft`:
 
 ~~~kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.5"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.6"))
     implementation("run.thespot.weft:weft-bluetooth")
 }
 
