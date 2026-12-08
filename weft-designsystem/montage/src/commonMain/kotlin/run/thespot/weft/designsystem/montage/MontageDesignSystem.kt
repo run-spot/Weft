@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,7 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -333,6 +336,34 @@ private class MontageWeftDesignSystem(
     }
 
     @Composable
+    override fun annotatedText(
+        text: AnnotatedString,
+        modifier: Modifier,
+        role: WeftTextRole,
+        color: Color,
+        maxLines: Int,
+        overflow: TextOverflow,
+        textAlign: TextAlign?,
+        inlineContent: Map<String, InlineTextContent>,
+        lineBreak: LineBreak,
+    ) {
+        // BasicText is the one text primitive Montage 0.0.13 does not publish, and it keeps the
+        // spans, the inline content, and the paragraph style this contract passes.
+        BasicText(
+            text = text,
+            modifier = modifier,
+            style = roleStyle(role, DesignSystemTheme.typography).copy(
+                textAlign = textAlign ?: TextAlign.Unspecified,
+                color = if (color == Color.Unspecified) DesignSystemTheme.colors.labelNormal else color,
+                lineBreak = lineBreak,
+            ),
+            maxLines = maxLines,
+            overflow = overflow,
+            inlineContent = inlineContent,
+        )
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,
@@ -505,6 +536,8 @@ private fun roleStyle(role: WeftTextRole, typography: MontageTypography): TextSt
     WeftTextRole.Body -> typography.body1ReadingRegular
     WeftTextRole.Label -> typography.label1Medium
     WeftTextRole.Caption -> typography.caption1Regular
+    // Tabular figures give every digit the same width, so a changing price keeps its columns.
+    WeftTextRole.Amount -> typography.body1ReadingRegular.copy(fontFeatureSettings = "tnum")
 }
 
 @Composable

@@ -34,6 +34,10 @@ or feature module may depend on that library directly.
 
 - Keep every leaf on the same `WeftDesignSystem` contract; a new primitive is added to `:weft-core`
   and all leaves together, never to one leaf alone.
+- `annotatedText` passes the string, its inline content, and its line-break policy through the
+  leaf's own text primitive. None of the three primitives takes `lineBreak` as a parameter, so the
+  policy rides in the role style's paragraph style. `WeftTextRole.Amount` resolves to the body style
+  with `fontFeatureSettings = "tnum"` in every leaf.
 - Install exactly one design system per runtime. All leaves declare `type = WeftDesignSystem::class`,
   so a second installation must fail through the core duplicate-plugin check.
 - Do not expose an underlying library type in a public signature. The only public API of a leaf is

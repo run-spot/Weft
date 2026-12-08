@@ -130,7 +130,10 @@ public interface WeftTheme {
 /**
  * Semantic text roles a screen can ask for, in descending emphasis.
  *
- * A role resolves to the matching [WeftTypography] entry of the installed design system.
+ * A role resolves to the matching [WeftTypography] entry of the installed design system. The one
+ * exception is [WeftTextRole.Amount], which resolves to the body style with tabular figures: a
+ * price, a quantity, and a balance keep their digit widths, so a changing value does not shuffle
+ * the text beside it and a column of numbers stays aligned.
  */
 public enum class WeftTextRole {
     Display,
@@ -139,6 +142,15 @@ public enum class WeftTextRole {
     Body,
     Label,
     Caption,
+
+    /**
+     * Numeric content such as a price, a quantity, or a balance.
+     *
+     * Implementations resolve it to their body style with tabular figures
+     * (`fontFeatureSettings = "tnum"`). The ordinal stays after [Caption] so the six roles that
+     * existed before keep their order.
+     */
+    Amount,
 }
 
 /**

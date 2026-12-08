@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -20,10 +23,10 @@ import androidx.compose.ui.text.style.TextOverflow
  *    `type = WeftDesignSystem::class`, so installing two design systems in one runtime fails with
  *    [run.thespot.weft.core.DuplicateWeftPluginException] and installing none fails when a screen
  *    resolves the capability.
- * 2. It renders the shared components and tokens. Screens use [WeftText], [WeftButton],
- *    [WeftTextField], [WeftSwitch], [WeftCard], [WeftTopBar], [WeftDivider], and [WeftSurface]
- *    from this package instead of a provider's composables, and the installed implementation draws
- *    them with its own library.
+ * 2. It renders the shared components and tokens. Screens use [WeftText], [WeftAnnotatedText],
+ *    [WeftButton], [WeftTextField], [WeftSwitch], [WeftCard], [WeftTopBar], [WeftDivider], and
+ *    [WeftSurface] from this package instead of a provider's composables, and the installed
+ *    implementation draws them with its own library.
  *
  * An implementation lives in `:weft-designsystem:<id>` and is the only module allowed to depend on
  * its underlying UI library. Implementations are not written by apps.
@@ -170,5 +173,30 @@ public interface WeftDesignSystem {
         color: Color,
         shape: Shape?,
         content: @Composable () -> Unit,
+    )
+
+    /**
+     * Draws [text] in [role], preserving its spans, inline content, and paragraph line-break policy.
+     *
+     * A screen builds [text] with `buildAnnotatedString` when it needs a Korean particle chosen by
+     * the rendered final syllable, an emphasized price range, a policy link, or an inline badge.
+     * The line-break policy applies to the paragraph, so Korean prose can wrap between words
+     * instead of inside one.
+     *
+     * @param inlineContent placeholders referenced by `appendInlineContent` in [text].
+     * @param lineBreak paragraph line-breaking policy; [LineBreak.Unspecified] applies the role's
+     *   own value.
+     */
+    @Composable
+    public fun annotatedText(
+        text: AnnotatedString,
+        modifier: Modifier,
+        role: WeftTextRole,
+        color: Color,
+        maxLines: Int,
+        overflow: TextOverflow,
+        textAlign: TextAlign?,
+        inlineContent: Map<String, InlineTextContent>,
+        lineBreak: LineBreak,
     )
 }
