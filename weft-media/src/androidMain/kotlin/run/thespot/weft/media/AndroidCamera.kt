@@ -6,11 +6,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import java.io.File
@@ -42,12 +45,18 @@ internal actual fun rememberWeftPlatformCamera(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latestOnResult by rememberUpdatedState(onResult)
+    // The camera app takes the activity away, and Android may destroy and recreate it while the
+    // user is shooting. The launcher object is rebuilt with the composition, so the path of the
+    // file that is waiting for the photo lives in the saved instance state; a launcher rebuilt
+    // after the capture picks the file back up instead of reporting a cancellation.
+    val pendingCapture = rememberSaveable { mutableStateOf<String?>(null) }
     val launcher = remember(request, session, context) {
         AndroidCameraLauncher(
             context = context,
             request = request,
             session = session,
             scope = scope,
+            pendingCapture = PendingCapture(pendingCapture),
         ) { result -> latestOnResult(result) }
     }
 
@@ -64,6 +73,7 @@ private class AndroidCameraLauncher(
     private val request: WeftCameraRequest,
     private val session: WeftMediaSession,
     private val scope: CoroutineScope,
+    private val pendingCapture: PendingCapture,
     private val onResult: (WeftMediaResult) -> Unit,
 ) : WeftCameraLauncher {
     private val reader = AndroidMediaReader(
@@ -73,7 +83,6 @@ private class AndroidCameraLauncher(
     )
 
     private var contract: ActivityResultLauncher<Uri>? = null
-    private var pendingFile: File? = null
 
     override val state: StateFlow<WeftMediaState> get() = session.state
 
@@ -125,20 +134,18 @@ private class AndroidCameraLauncher(
             )
             return
         }
-        pendingFile = file
+        pendingCapture.put(file)
         try {
             contract.launch(uri)
         } catch (exception: Exception) {
-            pendingFile = null
-            file.delete()
+            pendingCapture.take()?.delete()
             deliver(WeftMediaResult.Failed(exception.asWeftMediaException().toFailure()))
         }
     }
 
     /** Reads the captured file, or reports cancellation when the user left the camera app. */
     fun onCaptured(saved: Boolean) {
-        val file = pendingFile
-        pendingFile = null
+        val file = pendingCapture.take()
         if (!saved || file == null) {
             file?.delete()
             deliver(WeftMediaResult.Cancelled)
@@ -183,6 +190,35 @@ private class AndroidCameraLauncher(
     private fun deliver(result: WeftMediaResult) {
         session.finish(result)
         onResult(result)
+    }
+}
+
+/**
+ * The file one capture writes into before the camera app answers.
+ *
+ * The camera app moves the activity out of the foreground, and Android is free to destroy and
+ * recreate it meanwhile. The launcher is rebuilt with the composition that comes back, so the path
+ * of the pending file cannot live on the launcher: it lives in [savedPath], a Compose state that
+ * `rememberSaveable` keeps in the saved instance state, and a rebuilt launcher takes the file from
+ * there. Without that, the answer looked like a cancellation to a launcher that had never seen a
+ * capture, and the photo stayed behind in the cache as an orphan.
+ *
+ * @param savedPath the state that holds the pending file's path, empty when nothing is pending.
+ */
+internal class PendingCapture(private val savedPath: MutableState<String?>) {
+    /** The file the camera writes into, or `null` when no capture is pending. */
+    val file: File? get() = savedPath.value?.let(::File)
+
+    /** Records [file] as the capture whose result is still to come. */
+    fun put(file: File) {
+        savedPath.value = file.path
+    }
+
+    /** Clears the pending capture and returns its file, which the caller now owns. */
+    fun take(): File? {
+        val taken = file
+        savedPath.value = null
+        return taken
     }
 }
 
