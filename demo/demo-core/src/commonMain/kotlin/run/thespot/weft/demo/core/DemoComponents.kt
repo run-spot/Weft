@@ -30,12 +30,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftCard
 import run.thespot.weft.core.designsystem.WeftDivider
+import run.thespot.weft.core.designsystem.WeftListItem
 import run.thespot.weft.core.designsystem.WeftScaffold
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
@@ -62,6 +64,11 @@ import run.thespot.weft.core.designsystem.WeftTopBar
  * A screen whose surface carries the page - the map's bound, the game scene - passes a larger
  * [viewportShare]; the scene then reads as the page and the controls as the sheet under it, which
  * is the shape those screens have in a Korean app.
+ *
+ * A screen that shows the design system's own edge-to-edge components passes `contentInset = 0.dp`
+ * and draws the rows and bars through [DemoSection], keeping the rest of its controls in a
+ * [DemoInset]: a list row carries its own inset and separator, so a page inset around it would
+ * indent it twice.
  */
 @Composable
 public fun DemoPage(
@@ -72,6 +79,7 @@ public fun DemoPage(
     viewport: (@Composable BoxScope.() -> Unit)? = null,
     viewportShare: Float = DefaultViewportShare,
     bottomBar: (@Composable () -> Unit)? = null,
+    contentInset: Dp = DemoPageInset,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     require(viewportShare > 0f && viewportShare < 1f - ActionBarShare) {
@@ -108,26 +116,29 @@ public fun DemoPage(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(
-                        start = 16.dp,
                         // The subtitle belongs to the bar, not to the body: it starts one line under
                         // the top bar instead of a card's gap below it, so it reads as the title's
                         // second line rather than as the first paragraph.
                         top = if (subtitle != null || viewport != null) 4.dp else 12.dp,
-                        end = 16.dp,
                         bottom = 12.dp,
                     ),
             ) {
                 if (subtitle != null) {
+                    // The subtitle keeps the page inset whatever the content does, because it belongs
+                    // to the top bar rather than to a block of controls.
                     WeftText(
                         text = subtitle,
                         role = WeftTextRole.Caption,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = DemoPageInset),
                     )
                     Spacer(Modifier.height(12.dp))
                 }
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = contentInset),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     content()
@@ -136,6 +147,9 @@ public fun DemoPage(
         }
     }
 }
+
+/** The page's side inset: the margin a card, the subtitle and a section header keep from the edge. */
+public val DemoPageInset: Dp = 16.dp
 
 /** Share of the page height the fixed viewport takes by default when a screen passes one. */
 private const val DefaultViewportShare = 0.42f
@@ -148,6 +162,69 @@ private const val ActionBarShare = 0.08f
 
 /** Side of the top bar's back action; the platform's minimum touch target. */
 private val BackActionSize = 48.dp
+
+/**
+ * The page inset for a screen that also draws edge-to-edge blocks through [DemoSection].
+ *
+ * Children keep [DemoPageInset] from the screen edge and the 12 dp gap [DemoPage] puts between its
+ * own blocks, so a card, a field and a section header line up on the same left edge while a row
+ * under them keeps the design system's own inset.
+ */
+@Composable
+public fun DemoInset(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = DemoPageInset),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        content()
+    }
+}
+
+/**
+ * A caption and the block of components under it, drawn the way the installed design system draws
+ * them.
+ *
+ * A list row, a chip and a bar are edge to edge: the design system gives a row its own content
+ * inset, its separator, and its chevron, so a row placed inside a [DemoCard] - or inside
+ * [DemoPage]'s own inset - is indented twice and the density the row exists for is lost. A screen
+ * that shows components (the design-system tour) draws them through a section instead: the header
+ * keeps [DemoPageInset] and the content under it meets the screen edge.
+ *
+ * Use it on a [DemoPage] built with `contentInset = 0.dp`, and keep that page's cards, fields, and
+ * buttons in a [DemoInset].
+ */
+@Composable
+public fun DemoSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    caption: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val theme = LocalWeftTheme.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        WeftText(
+            text = title,
+            role = WeftTextRole.Label,
+            color = theme.colors.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = DemoPageInset),
+        )
+        if (caption != null) {
+            Spacer(Modifier.height(3.dp))
+            WeftText(
+                text = caption,
+                role = WeftTextRole.Caption,
+                modifier = Modifier.padding(horizontal = DemoPageInset),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        content()
+    }
+}
 
 /**
  * The top bar's back action: the `‹` glyph in a square that does not take the title's width.
@@ -246,12 +323,17 @@ private fun DemoDetailsToggle(
  *
  * A value wraps to at most three lines before it ellipsizes: two lines cut an identifier in half,
  * and a reader cannot copy what is not shown.
+ *
+ * [amount] draws the value in [WeftTextRole.Amount] instead of the label style: a price or a count
+ * then keeps tabular figures, so a column of them lines up on one edge and a value that ticks does
+ * not shuffle the text beside it. The label stays in the label style either way.
  */
 @Composable
 public fun DemoValueRow(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    amount: Boolean = false,
 ) {
     val theme = LocalWeftTheme.current
     Row(
@@ -263,7 +345,7 @@ public fun DemoValueRow(
         Spacer(Modifier.width(12.dp))
         WeftText(
             text = value,
-            role = WeftTextRole.Label,
+            role = if (amount) WeftTextRole.Amount else WeftTextRole.Label,
             modifier = Modifier.weight(1f, fill = false),
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
@@ -323,6 +405,41 @@ public fun DemoStatusRow(
         WeftText(label, role = WeftTextRole.Label, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         DemoPill(status, tone)
+    }
+}
+
+@Preview
+@Composable
+private fun DemoSectionPreview() {
+    DemoPreview {
+        DemoPage(
+            title = "Sections",
+            subtitle = "A section's rows meet the screen edge; the cards stay inset.",
+            onBack = {},
+            contentInset = 0.dp,
+        ) {
+            DemoInset {
+                DemoCard(title = "A card keeps the page inset") {
+                    WeftText("Fields, buttons and explanations stay at the page's margin.")
+                }
+            }
+            DemoSection(
+                title = "Rows",
+                caption = "The row carries its own inset and separator, so the page gives it the edge.",
+            ) {
+                WeftListItem(
+                    headline = "Delivery address",
+                    supporting = "110 Sejong-daero, Jung-gu, Seoul",
+                    showsChevron = true,
+                    divider = true,
+                    onClick = {},
+                )
+                WeftListItem(
+                    headline = "Version",
+                    trailing = { WeftText("0.5.0", role = WeftTextRole.Amount) },
+                )
+            }
+        }
     }
 }
 
