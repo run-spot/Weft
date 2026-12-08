@@ -95,6 +95,12 @@ product is missing or a purchase is in flight, and reports the result. It draws 
 primitives only, so it works before a design system is installed; an app that has one wraps it or
 reuses `WeftPurchaseButtonContent` inside its own button.
 
+The button also draws its own text: the title is the verb followed by the localized price
+(`Buy · ₩1,100`), and the subtitle is the store product title. A screen that already lays the
+product name or the price out in its own rows turns the matching line off with
+`showPriceInTitle = false` or `showProductTitle = false` and draws it once. Both flags default to
+`true`, so a call that passes neither keeps the previous two-line button.
+
 ## Validation and limits
 
 - Shared tests cover the mock store, the manager state machine, the hosted-checkout session
