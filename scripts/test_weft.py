@@ -900,5 +900,53 @@ class TargetSelectionTests(unittest.TestCase):
             self.assertFalse(any("ktor-client-cio" in e for e in errors), errors)
 
 
+class RepositoryLanguageTests(unittest.TestCase):
+    repo_root = Path("/workspace/build/project")
+    korean = "\uac12\uc740"  # a token plus its particle, written as escapes to keep this file ASCII
+
+    def test_marker_inside_the_korean_ui_skill_is_allowed(self) -> None:
+        path = self.repo_root / "skills" / "weft-korean-ui" / "references" / "particles.md"
+        text = f"<!-- WEFT_ALLOW_KOREAN: particle examples are the subject -->\n{self.korean}\n"
+
+        with patch.object(weft, "ROOT", self.repo_root):
+            self.assertTrue(weft.allows_korean_example(path, text))
+
+    def test_korean_without_a_marker_is_reported(self) -> None:
+        path = self.repo_root / "skills" / "weft-korean-ui" / "SKILL.md"
+        text = f"# Skill\n{self.korean}\n"
+
+        with patch.object(weft, "ROOT", self.repo_root):
+            self.assertFalse(weft.allows_korean_example(path, text))
+
+    def test_marker_outside_the_korean_ui_skill_is_reported(self) -> None:
+        path = self.repo_root / "skills" / "weft-ui" / "SKILL.md"
+        text = f"<!-- WEFT_ALLOW_KOREAN: borrowed marker -->\n{self.korean}\n"
+
+        with patch.object(weft, "ROOT", self.repo_root):
+            self.assertFalse(weft.allows_korean_example(path, text))
+
+    def test_marker_needs_a_reason(self) -> None:
+        path = self.repo_root / "skills" / "weft-korean-ui" / "references" / "particles.md"
+        text = f"<!-- WEFT_ALLOW_KOREAN: -->\n{self.korean}\n"
+
+        with patch.object(weft, "ROOT", self.repo_root):
+            self.assertFalse(weft.allows_korean_example(path, text))
+
+    def test_verify_reports_korean_outside_the_exception(self) -> None:
+        with TemporaryDirectory() as directory:
+            repo_root = Path(directory)
+            allowed = repo_root / "skills" / "weft-korean-ui" / "references" / "particles.md"
+            allowed.parent.mkdir(parents=True)
+            allowed.write_text(f"<!-- WEFT_ALLOW_KOREAN: particle examples -->\n{self.korean}\n", encoding="utf-8")
+            plain = repo_root / "docs" / "notes.md"
+            plain.parent.mkdir(parents=True)
+            plain.write_text(f"{self.korean}\n", encoding="utf-8")
+
+            with patch.object(weft, "ROOT", repo_root):
+                errors = weft.verify_repository_language()
+
+        self.assertEqual(errors, [f"repository text must be English: docs/notes.md"])
+
+
 if __name__ == "__main__":
     unittest.main()

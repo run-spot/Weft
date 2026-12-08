@@ -65,6 +65,7 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-scaffold/SKILL.md`](skills/weft-scaffold/SKILL.md) | Generating or extending a project: profiles, `--targets`, `--design-system`, module tree, WEFT.md |
 | [`skills/weft-architect/SKILL.md`](skills/weft-architect/SKILL.md) | Choosing a project shape, backend path, UI-sharing boundary, design system, or DI wiring |
 | [`skills/weft-ui/SKILL.md`](skills/weft-ui/SKILL.md) | Writing a screen: `WeftTheme` tokens, `Weft*` components, edge-to-edge insets, `@Preview` coverage |
+| [`skills/weft-korean-ui/SKILL.md`](skills/weft-korean-ui/SKILL.md) | Structuring a Korean-market app before writing screens: home archetype, CTA and overlay choice, form and list/state conventions, and Korean text and number rendering (particles, `tnum` amounts, links); it links the house rules in `weft-ui` and `weft-design-spec` rather than repeating them |
 | [`skills/weft-design-spec/SKILL.md`](skills/weft-design-spec/SKILL.md) | Authoring the app's `DESIGN.md` before screens: Google's DESIGN.md format mapped to `WeftTheme` tokens and `Weft*` components |
 | [`skills/weft-review/SKILL.md`](skills/weft-review/SKILL.md) | Auditing a project against its profile: module boundaries, DI graph, navigation, Swift usage, dependencies |
 | [`skills/weft-apple-bridge/SKILL.md`](skills/weft-apple-bridge/SKILL.md) | Designing a Kotlin ↔ Apple SDK boundary: SwiftPM import, Objective-C façade, XCFramework distribution |
@@ -74,7 +75,7 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/assetkit/SKILL.md`](skills/assetkit/SKILL.md) | Getting real CC0 3D, 2D, FX, and audio assets with the zero-AI `assetkit` CLI, inspecting a model before binding, and placing the files in the app shells |
 | [`skills/weft-r8/SKILL.md`](skills/weft-r8/SKILL.md) | Shipping a release build: R8 obfuscation, DEX and resource shrinking, app keeps versus library consumer keeps, `keep.xml`, `mapping.txt`, and the device pass that proves it |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The eleven focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The twelve focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
 ### Ready-to-use prompts
 
@@ -107,6 +108,18 @@ and fill in Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Com
 Do's and Don'ts against the design system recorded in WEFT.md. Lint it with
 npx --yes @google/design.md lint DESIGN.md, fix any errors and explain any remaining warnings,
 and make every screen follow it through LocalWeftTheme tokens rather than literals.
+```
+
+**Structure a Korean-market screen before writing it:**
+
+```text
+Use skills/weft-korean-ui, then skills/weft-ui. For this app idea, give me the ten-section
+prescription: the entry decision, one home archetype (A-F) with its reason, the navigation frame,
+the screen inventory with each screen's top bar, primary action and three states, and the Weft
+component stack. For the first run, give me each step with its required_conds, skip_conds, and (where
+it asks for a permission) its JIT_perm_coachmark_timing. Then list which Weft gaps the screens hit
+and whether we compose them or propose a :weft-core addition. Keep one design system, no provider
+imports, and a @Preview per screen.
 ```
 
 **Add a screen that follows the design system:**
@@ -321,7 +334,7 @@ See the [harness documentation](docs/harness.md#app-builder-plugin) for packagin
 ```text
 AGENTS.md              workflow, invariants, module map — read first
 docs/                  architecture decisions; the source of truth
-skills/                eleven agent skills (scaffold, architect, ui, design-spec, review, apple-bridge, game, game-bevy, icon, assetkit, r8)
+skills/                twelve agent skills (scaffold, architect, ui, korean-ui, design-spec, review, apple-bridge, game, game-bevy, icon, assetkit, r8)
 plugins/               shared App Builder package for Codex, Claude Code, and Gemini CLI
 harness/               profiles, dependency-policy.json, fixtures
 scripts/weft.py        profiles / plan / scaffold / verify CLI
