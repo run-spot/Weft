@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import WeftLiveKit
 
@@ -130,15 +131,22 @@ final class WeftLiveActivityBridgeTests: XCTestCase {
         let bridge = WeftLiveActivityBridge(driver: driver)
 
         let firstTask = Task { await startResult(bridge, title: "First") }
-        for _ in 0..<100 where !driver.firstRequestStarted {
-            await Task.yield()
+        // Counting `Task.yield()`s budgets turns, not time: a hundred of them elapse in 1-5 ms,
+        // which is less than the latency of the hop the bridge makes to the main actor, so the old
+        // loop regularly finished before the first request could start and then failed a bridge
+        // that serializes correctly. Wait on the signal itself, with a deadline.
+        guard await waitUntil("the first request reaches the driver", timeout: 10, { driver.firstRequestStarted }) else {
+            // A bridge that never dispatches the operation is a failure the deadline just reported;
+            // returning here keeps it from turning into a wait on a hold that will never be released.
+            driver.releaseFirstRequest()
+            return
         }
-        XCTAssertTrue(driver.firstRequestStarted)
 
         let secondTask = Task { await startResult(bridge, title: "Second") }
-        for _ in 0..<20 {
-            await Task.yield()
-        }
+        // The queued operation needs the driver to be entered to overtake, and a live main actor
+        // dispatches it within a few milliseconds, so a tenth of a second without a second driver
+        // call is the queue holding it back rather than the runner being slow.
+        try? await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertEqual(driver.requestCount, 1)
 
         driver.releaseFirstRequest()
@@ -212,6 +220,25 @@ final class WeftLiveActivityBridgeTests: XCTestCase {
         }
     }
 
+    /// Polls `condition` until it holds or `timeout` elapses. Polling on a timer keeps the wait
+    /// proportional to wall-clock time, so a loaded runner slows the wait down with the work rather
+    /// than spending a fixed number of scheduling turns before the work has had a chance to run.
+    private func waitUntil(
+        _ description: String,
+        timeout: TimeInterval = 10,
+        _ condition: () -> Bool,
+    ) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else {
+                XCTFail("timed out after \(timeout)s waiting for \(description)")
+                return false
+            }
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+        return true
+    }
+
     private func makeSnapshot(subtitle: String?) -> WeftLiveActivitySnapshot {
         WeftLiveActivitySnapshot(
             title: "Preparing",
@@ -226,40 +253,59 @@ final class WeftLiveActivityBridgeTests: XCTestCase {
     }
 }
 
+/// Records what the bridge asked the platform to do. The bridge reaches it from the main actor
+/// while the test reads from its own executor, so every field the two sides share is behind a lock;
+/// the flags the test sets before a call starts stay plain.
 private final class FakeDriver: WeftLiveActivityDriver {
     var availabilityCode = "available"
     var records: [WeftLiveActivityRecord] = []
     var failure: Error?
-    var requestCount = 0
-    var updateCount = 0
-    var endCount = 0
-    var lastEndWasCancelled = false
     var holdFirstRequest = false
-    var firstRequestStarted = false
+
+    private let lock = NSLock()
+    private var requestCalls = 0
+    private var updateCalls = 0
+    private var endCalls = 0
+    private var endWasCancelled = false
+    private var firstRequestHasStarted = false
     private var firstRequestContinuation: CheckedContinuation<Void, Never>?
+
+    var requestCount: Int { withLock { requestCalls } }
+    var updateCount: Int { withLock { updateCalls } }
+    var endCount: Int { withLock { endCalls } }
+    var lastEndWasCancelled: Bool { withLock { endWasCancelled } }
+    var firstRequestStarted: Bool { withLock { firstRequestHasStarted } }
 
     func activities() -> [WeftLiveActivityRecord] { records }
 
     func request(id: String, state: WeftLiveActivitySnapshot) async throws {
         try throwFailureIfNeeded()
-        requestCount += 1
-        if holdFirstRequest && requestCount == 1 {
-            firstRequestStarted = true
-            await withCheckedContinuation { continuation in
+        let holdsFirstRequest = withLock { () -> Bool in
+            requestCalls += 1
+            return holdFirstRequest && requestCalls == 1
+        }
+        guard holdsFirstRequest else { return }
+        await withCheckedContinuation { continuation in
+            withLock {
+                // Publish the continuation before the flag: a reader that sees the start can then
+                // always find the hold and release it, which the old order did not guarantee.
                 firstRequestContinuation = continuation
+                firstRequestHasStarted = true
             }
         }
     }
 
     func update(id: String, state: WeftLiveActivitySnapshot) async throws {
         try throwFailureIfNeeded()
-        updateCount += 1
+        withLock { updateCalls += 1 }
     }
 
     func end(id: String, state: WeftLiveActivitySnapshot, cancelled: Bool) async throws {
         try throwFailureIfNeeded()
-        endCount += 1
-        lastEndWasCancelled = cancelled
+        withLock {
+            endCalls += 1
+            endWasCancelled = cancelled
+        }
     }
 
     private func throwFailureIfNeeded() throws {
@@ -267,8 +313,17 @@ private final class FakeDriver: WeftLiveActivityDriver {
     }
 
     func releaseFirstRequest() {
-        firstRequestContinuation?.resume()
-        firstRequestContinuation = nil
+        let continuation = withLock { () -> CheckedContinuation<Void, Never>? in
+            defer { firstRequestContinuation = nil }
+            return firstRequestContinuation
+        }
+        continuation?.resume()
+    }
+
+    private func withLock<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
     }
 }
 
