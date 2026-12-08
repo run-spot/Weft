@@ -37,13 +37,12 @@ import run.thespot.weft.core.game.WeftGameEngine
 import run.thespot.weft.core.game.WeftGameState
 import run.thespot.weft.core.game.WeftGameView
 import run.thespot.weft.core.game.rememberWeftGameController
-import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoChipRow
 import run.thespot.weft.demo.core.DemoGameEngine
-import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
+import run.thespot.weft.demo.core.DemoSurfacePage
 import run.thespot.weft.demo.core.DemoSwatchRow
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
@@ -52,6 +51,12 @@ import run.thespot.weft.game.bevy.BevyRuntime
 
 private val SpeedOptions = listOf(0f, 0.5f, 1f, 3f, 6f)
 private val ColorOptions = listOf("#ff7a1a", "#40d0a0", "#4a8cff", "#ff4d7a", "#f2e14c")
+
+/**
+ * The collapsed band of the scene sheet: the engine line plus the navigation-bar inset the sheet
+ * draws inside its own height.
+ */
+private val BevyPeekHeight = 112.dp
 
 /** The controls the HUD sends to the scene, held outside the page so a slider does not repaint it. */
 private class BevySceneState {
@@ -66,9 +71,10 @@ private class BevySceneState {
  *
  * The demo installs exactly one game engine, so the page first lets the visitor pick which leaf the
  * app runtime holds - the same runtime rebuild the design-system page performs - and then runs the
- * real `WeftGameView` against it. With Bevy installed, the native scene takes the page's fixed
- * viewport, its fps and state badge sit in the corner of that viewport, and the SPEED, COLOR and
- * PING controls live in the panel beside it.
+ * real `WeftGameView` against it. The scene is the page: it fills the screen and the SPEED, COLOR and
+ * PING controls sit in a persistent sheet over it, the way a game's HUD and its settings do in a
+ * Korean app. The engine switch stays in that sheet too, so a visitor who has not installed Bevy can
+ * still install it without leaving the screen.
  *
  * The switch never resets the navigation stack: the theme does not change, so the host survives the
  * rebuild and the top bar's Back still returns to the catalog.
@@ -84,6 +90,7 @@ internal fun GameBevyDemoScreen(
     // app holds; without it the page still explains the switch.
     val controller = if (bevyInstalled) rememberWeftGameController() else null
     val scene = remember { BevySceneState() }
+    var sheetExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(controller) {
         val active = controller ?: return@LaunchedEffect
@@ -93,69 +100,136 @@ internal fun GameBevyDemoScreen(
         }
     }
 
-    DemoPage(
+    DemoSurfacePage(
         title = "Bevy game engine",
-        subtitle = "A Bevy app on its own thread, presenting into an Android SurfaceView window.",
         onBack = onBack,
-        viewport = if (bevyInstalled && controller != null) {
-            {
+        sheetExpanded = sheetExpanded,
+        onSheetExpandedChange = { sheetExpanded = it },
+        peekHeight = BevyPeekHeight,
+        surface = {
+            if (bevyInstalled && controller != null) {
                 BevyViewport(controller = controller)
+            } else {
+                ScenePlaceholder(engine = engine)
             }
-        } else {
-            null
         },
     ) {
-        DemoCard(title = "Installed engine") {
-            DemoValueRow("engine", engine?.let { "${it.displayName} · ${it.id}" } ?: "none installed")
-            Spacer(Modifier.height(6.dp))
-            BevyRuntimeRow()
-        }
-
-        DemoCard(
-            title = "Engine switch",
-            caption = "One Weft runtime installs one game engine.",
-            details = "Switching rebuilds the runtime with the new engine and keeps this page on the back " +
-                "stack.",
-        ) {
-            DemoGameEngine.entries.forEach { option ->
-                val active = session.gameEngine == option
-                WeftCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        session.selectGameEngine(option)
-                        session.snackbar.show("${option.label} installed")
-                    },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            WeftText(option.label, role = WeftTextRole.Label)
-                            Spacer(Modifier.height(3.dp))
-                            WeftText(option.note, role = WeftTextRole.Caption)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        DemoPill(
-                            label = if (active) "Installed" else "Install",
-                            tone = if (active) DemoTone.Success else DemoTone.Neutral,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-
         if (bevyInstalled && controller != null) {
-            BevyControls(controller = controller, scene = scene)
-        } else {
-            DemoCard(
-                title = "Bevy is not installed",
-                caption = "Install the Bevy engine above to run the scene; the app rebuilds its runtime and comes back to this page.",
-            ) {
-                WeftText(
-                    text = "The demo installs one engine at a time. With ${engine?.displayName ?: "no engine"} " +
-                        "installed, this page cannot render a Bevy scene.",
-                    role = WeftTextRole.Body,
+            BevySheetControls(controller = controller, scene = scene)
+        }
+        EngineSwitch(session = session)
+        EngineSummaryRow(
+            session = session,
+            engine = engine,
+            controller = controller,
+        )
+    }
+}
+
+/**
+ * The engine choices, in the sheet.
+ *
+ * One Weft runtime installs one engine, so the rows are cards the visitor taps to rebuild the
+ * runtime; the pill says which one the runtime holds now.
+ */
+@Composable
+private fun EngineSwitch(session: DemoSession) {
+    DemoGameEngine.entries.forEach { option ->
+        val active = session.gameEngine == option
+        WeftCard(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                session.selectGameEngine(option)
+                session.snackbar.show("${option.label} installed")
+            },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    WeftText(option.label, role = WeftTextRole.Label)
+                    Spacer(Modifier.height(3.dp))
+                    WeftText(option.note, role = WeftTextRole.Caption)
+                }
+                Spacer(Modifier.width(10.dp))
+                DemoPill(
+                    label = if (active) "Installed" else "Install",
+                    tone = if (active) DemoTone.Success else DemoTone.Neutral,
                 )
             }
+        }
+    }
+}
+
+/**
+ * The line the collapsed sheet shows: which engine the runtime holds and what the scene is doing.
+ *
+ * It is the sheet's last block on purpose - a collapsed v1 sheet shows the bottom of its content, so
+ * the line a reader gets before dragging is the one written last.
+ */
+@Composable
+private fun EngineSummaryRow(
+    session: DemoSession,
+    engine: WeftGameEngine?,
+    controller: WeftGameController?,
+) {
+    val state = controller?.state?.collectAsState()?.value
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            WeftText(
+                text = engine?.displayName ?: session.gameEngine.label,
+                role = WeftTextRole.Label,
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(3.dp))
+            WeftText(
+                text = when {
+                    state == null -> "no scene running · install Bevy to run it"
+                    else -> "scene ${state.label()} · drag up for the controls"
+                },
+                role = WeftTextRole.Caption,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        DemoPill(
+            label = state?.label() ?: "off",
+            tone = when (state) {
+                null -> DemoTone.Neutral
+                WeftGameState.Running -> DemoTone.Success
+                is WeftGameState.Error -> DemoTone.Error
+                else -> DemoTone.Notice
+            },
+        )
+    }
+}
+
+/**
+ * What the surface shows before Bevy is installed.
+ *
+ * It fills the page like the scene it stands in for, so installing the engine replaces a surface with
+ * a surface instead of reflowing the screen.
+ */
+@Composable
+private fun ScenePlaceholder(engine: WeftGameEngine?) {
+    WeftSurface(
+        modifier = Modifier.fillMaxSize(),
+        shape = LocalWeftTheme.current.shapes.large,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WeftText("The scene fills this screen", role = WeftTextRole.Label)
+            Spacer(Modifier.height(4.dp))
+            WeftText(
+                text = "With ${engine?.displayName ?: "no engine"} installed this surface runs the " +
+                    "Bevy scene. Install Bevy from the sheet below to run it.",
+                role = WeftTextRole.Caption,
+            )
         }
     }
 }
@@ -227,98 +301,93 @@ private fun BevyRuntimeRow() {
     DemoValueRow("bevy runtime", engineVersion ?: loadError ?: "not loaded")
 }
 
-/** SPEED, COLOR and PING plus the scene's state and message log, in the page's panel. */
+/** SPEED, COLOR and PING plus the scene's state and message log, in the sheet. */
 @Composable
-private fun BevyControls(
+private fun BevySheetControls(
     controller: WeftGameController,
     scene: BevySceneState,
 ) {
     val state by controller.state.collectAsState()
     val theme = LocalWeftTheme.current
 
-    DemoCard(
-        title = "Scene controls",
-        caption = "The cube is drawn by Bevy through wgpu; these controls send the three messages the scene answers.",
+    WeftText(
+        text = "The cube is drawn by Bevy through wgpu; these controls send the three messages the " +
+            "scene answers.",
+        role = WeftTextRole.Caption,
+    )
+    BevyRuntimeRow()
+    DemoChipRow(
+        label = "SPEED",
+        options = SpeedOptions,
+        selected = scene.speed,
+        optionLabel = { speedLabel(it) },
+        onSelect = { option ->
+            scene.speed = option
+            controller.sendMessage("scene", "setSpeed", option.toString())
+        },
+    )
+
+    Spacer(Modifier.height(2.dp))
+    DemoSwatchRow(
+        label = "COLOR",
+        options = ColorOptions,
+        selected = scene.color,
+        swatchColor = { hex -> Color(0xFF000000L or hex.removePrefix("#").toLong(16)) },
+        onSelect = { hex ->
+            scene.color = hex
+            controller.sendMessage("scene", "setColor", hex)
+        },
+        swatchLabel = { hex -> "colour $hex" },
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        DemoChipRow(
-            label = "SPEED",
-            options = SpeedOptions,
-            selected = scene.speed,
-            optionLabel = { speedLabel(it) },
-            onSelect = { option ->
-                scene.speed = option
-                controller.sendMessage("scene", "setSpeed", option.toString())
-            },
+        WeftText(
+            text = scene.messages.firstOrNull() ?: "no message yet",
+            role = WeftTextRole.Caption,
+            modifier = Modifier.weight(1f),
         )
-
-        Spacer(Modifier.height(12.dp))
-        DemoSwatchRow(
-            label = "COLOR",
-            options = ColorOptions,
-            selected = scene.color,
-            swatchColor = { hex -> Color(0xFF000000L or hex.removePrefix("#").toLong(16)) },
-            onSelect = { hex ->
-                scene.color = hex
-                controller.sendMessage("scene", "setColor", hex)
+        WeftButton(
+            text = "PING",
+            onClick = {
+                scene.pings += 1
+                controller.sendMessage("scene", "ping", scene.pings.toString())
             },
-            swatchLabel = { hex -> "colour $hex" },
+            variant = WeftButtonVariant.Secondary,
         )
+    }
 
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            WeftText(
-                text = scene.messages.firstOrNull() ?: "no message yet",
-                role = WeftTextRole.Caption,
-                modifier = Modifier.weight(1f),
-            )
-            WeftButton(
-                text = "PING",
-                onClick = {
-                    scene.pings += 1
-                    controller.sendMessage("scene", "ping", scene.pings.toString())
-                },
-                variant = WeftButtonVariant.Secondary,
-            )
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WeftButton(
+            text = "Pause",
+            onClick = { controller.pause() },
+            modifier = Modifier.weight(1f),
+            variant = WeftButtonVariant.Secondary,
+        )
+        WeftButton(
+            text = "Resume",
+            onClick = { controller.resume() },
+            modifier = Modifier.weight(1f),
+            variant = WeftButtonVariant.Secondary,
+        )
+    }
+    DemoValueRow("state", state.label())
+    DemoValueRow("last message", scene.messages.firstOrNull() ?: "—")
 
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WeftButton(
-                text = "Pause",
-                onClick = { controller.pause() },
-                modifier = Modifier.weight(1f),
-                variant = WeftButtonVariant.Secondary,
-            )
-            WeftButton(
-                text = "Resume",
-                onClick = { controller.resume() },
-                modifier = Modifier.weight(1f),
-                variant = WeftButtonVariant.Secondary,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        DemoValueRow("state", state.label())
-        Spacer(Modifier.height(6.dp))
-        DemoValueRow("last message", scene.messages.firstOrNull() ?: "—")
-
-        if (scene.messages.size > 1) {
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                scene.messages.drop(1).forEach { message ->
-                    WeftText(message, role = WeftTextRole.Caption)
-                }
+    if (scene.messages.size > 1) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            scene.messages.drop(1).forEach { message ->
+                WeftText(message, role = WeftTextRole.Caption)
             }
         }
+    }
 
-        val error = (state as? WeftGameState.Error)?.message
-        if (error != null) {
-            Spacer(Modifier.height(8.dp))
-            WeftText(error, role = WeftTextRole.Caption, color = theme.colors.error)
-        }
+    val error = (state as? WeftGameState.Error)?.message
+    if (error != null) {
+        WeftText(error, role = WeftTextRole.Caption, color = theme.colors.error)
     }
 }
 
