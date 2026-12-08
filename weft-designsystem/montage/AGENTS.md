@@ -24,9 +24,12 @@ keeps the Compose bar.
   view (`WantedFallbackView`), the bottom navigation (a 56 dp strip over
   `WantedBottomAppBarDefaults.windowInsets`, icons drawn with `rememberVectorPainter`, or the iOS
   glass bar), the scaffold, the bottom sheet, the dialog, and the snackbar.
-- The scaffold keeps the window safe area on its own container and hands the content the bottom
-  bar's measured height as bottom padding, so a bar sits on the window's bottom edge and content can
-  run behind it. A scaffold without a bottom bar hands the whole inset to its container instead.
+- The scaffold keeps the window safe area on its own container and hands the content each filled
+  bar's measured height as padding on that side, so a top bar sits on the window's top edge over the
+  status bar and a bottom bar on its bottom edge over the gesture bar, and content can run behind
+  either. A side whose bar slot is empty keeps that side's inset on the container instead.
+- The top bar spans the window's top edge and carries the status-bar inset inside its own material
+  (`WantedTopAppBarDefaults.windowInsets`), the way the bottom bar carries the gesture-bar inset.
 - `WeftGlassBar.kt` (`commonMain`) declares the `WeftGlassBottomBar` hook, which answers `true` when
   the platform drew the bar and `false` when the Compose bar must draw it. `WeftGlassBar.android.kt`,
   `.jvm.kt`, and `.wasmJs.kt` answer `false`; `WeftGlassBar.ios.kt` asks the `WeftGlassKit` façade.

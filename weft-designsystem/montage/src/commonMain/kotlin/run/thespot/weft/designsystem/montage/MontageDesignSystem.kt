@@ -70,6 +70,7 @@ import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackButtonVa
 import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackView
 import com.wanted.android.wanted.design.input.textinput.textfield.WantedTextField
 import com.wanted.android.wanted.design.loading.skeleton.WantedSkeletonRectangle
+import com.wanted.android.wanted.design.navigations.topbar.WantedTopAppBarDefaults
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import com.wanted.android.wanted.design.theme.WantedTypography as MontageTypography
 import run.thespot.weft.core.Weft
@@ -185,19 +186,31 @@ private class MontageWeftDesignSystem(
         content: @Composable (PaddingValues) -> Unit,
     ) {
         // Montage publishes no scaffold, so the frame applies the insets on its own container.
-        // A bottom bar sits on the window's bottom edge so its own material can reach the gesture
-        // bar, and the content runs to that same edge behind it: the bar's measured height comes
-        // back through the content slot as bottom padding, so a screen that passes the padding to
-        // a list's content scrolls behind the bar while a screen that applies it to its root still
-        // ends above the bar. A scaffold without a bottom bar keeps the whole inset, so a last row
-        // never slides under the gesture bar.
-        val frameInsets = if (bottomBar == null) {
-            contentWindowInsets
-        } else {
-            contentWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        // A bar sits on the window edge it covers so its own material can reach that edge — the
+        // status bar above a top bar, the gesture bar below a bottom bar — and the content runs to
+        // the same edge behind it: the bar's measured height comes back through the content slot as
+        // padding on that side, so a screen that passes the padding to a list's content scrolls
+        // behind the bar while a screen that applies it to its root still ends clear of it. An edge
+        // whose bar slot is empty keeps that side's inset on the container, so a first or last row
+        // never slides under the status bar or the gesture bar.
+        var frameSides = WindowInsetsSides.Horizontal
+        if (topBar == null) {
+            frameSides += WindowInsetsSides.Top
         }
+        if (bottomBar == null) {
+            frameSides += WindowInsetsSides.Bottom
+        }
+        val frameInsets = contentWindowInsets.only(frameSides)
+        val barSides = when {
+            topBar != null && bottomBar != null -> WindowInsetsSides.Top + WindowInsetsSides.Bottom
+            topBar != null -> WindowInsetsSides.Top
+            bottomBar != null -> WindowInsetsSides.Bottom
+            else -> null
+        }
+        var topBarHeightPx by remember { mutableIntStateOf(0) }
         var bottomBarHeightPx by remember { mutableIntStateOf(0) }
         val density = LocalDensity.current
+        val topBarHeight = with(density) { topBarHeightPx.toDp() }
         val bottomBarHeight = with(density) { bottomBarHeightPx.toDp() }
         Box(
             modifier = modifier
@@ -208,24 +221,34 @@ private class MontageWeftDesignSystem(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(frameInsets)
-                    // The bar owns the bottom inset, so the content subtree sees it as consumed:
-                    // a bottom bar a screen draws inside its own content keeps the zero gap it
-                    // had before this frame became edge to edge.
+                    // The bars own the insets of the edges they cover, so the content subtree sees
+                    // them as consumed: a bar a screen draws inside its own content keeps the zero
+                    // gap it had before this frame became edge to edge.
                     .then(
-                        if (bottomBar == null) {
+                        if (barSides == null) {
                             Modifier
                         } else {
-                            Modifier.consumeWindowInsets(
-                                contentWindowInsets.only(WindowInsetsSides.Bottom),
-                            )
+                            Modifier.consumeWindowInsets(contentWindowInsets.only(barSides))
                         },
                     ),
             ) {
-                topBar?.invoke()
                 Box(modifier = Modifier.weight(1f)) {
                     content(
-                        PaddingValues(bottom = if (bottomBar == null) 0.dp else bottomBarHeight),
+                        PaddingValues(
+                            top = if (topBar == null) 0.dp else topBarHeight,
+                            bottom = if (bottomBar == null) 0.dp else bottomBarHeight,
+                        ),
                     )
+                }
+            }
+            topBar?.let { bar ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { size -> topBarHeightPx = size.height },
+                ) {
+                    bar()
                 }
             }
             bottomBar?.let { bar ->
@@ -636,6 +659,11 @@ private class MontageWeftDesignSystem(
             modifier = modifier
                 .fillMaxWidth()
                 .background(colors.backgroundElevatedNormal)
+                // The bar sits on the window's top edge and carries the status-bar inset inside its
+                // own material, the way the bottom bar carries the gesture-bar inset, so the frame
+                // can hand the content the measured height as top padding and a list can scroll
+                // behind the bar.
+                .windowInsetsPadding(WantedTopAppBarDefaults.windowInsets)
                 // A fixed height instead of heightIn(min = …): the slots are measured against a
                 // bounded bar, so a child that wants to fill its slot cannot grow the bar.
                 .height(56.dp)

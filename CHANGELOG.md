@@ -10,7 +10,14 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- **`weft-designsystem-montage`** — the Montage scaffold is edge to edge at the top as well as the
+  bottom: `WeftTopBar` spans the window's top edge with the status-bar inset inside its material, and
+  `WeftScaffold` hands the content the measured bar height as top padding while the content subtree
+  sees the top inset as consumed. A screen that applies `innerPadding` to its root still starts below
+  the bar; a list that takes it as content padding scrolls behind it; a scaffold without a top bar
+  keeps the whole inset. No contract change.
 
 ## [0.5.1] - 2026-12-09 · `weft-bom:2026.12.6`
 
