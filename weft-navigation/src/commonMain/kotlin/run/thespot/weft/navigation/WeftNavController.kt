@@ -20,15 +20,44 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Two read-only streams describe the attached host: [backStack] publishes the stack shape and
  * [attached] publishes whether any host is attached. [currentRoute] stays Compose state so screen
  * scoped analytics can follow it with `snapshotFlow`.
+ *
+ * An app may pass [WeftNavInterceptor]s to the constructor. Every request then runs the interceptor
+ * chain before the stack changes, so a route that needs a condition the app owns (a signed-in
+ * session, an unlocked vault) can be refused or replaced. [lastRefusal] reports what happened to the
+ * last request.
  */
 public open class WeftNavController {
     private var attachedBackStack: MutableList<NavKey>? = null
 
     private val mutableBackStack: MutableStateFlow<List<NavKey>> = MutableStateFlow(emptyList())
     private val mutableAttached: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    private val interceptors: List<WeftNavInterceptor>
+
+    /** No interceptors: every request enters the back stack as it was asked. */
+    public constructor() {
+        interceptors = emptyList()
+    }
+
+    /**
+     * @param interceptors checks that run in order before a request enters the back stack; the first
+     *   answer that is not [WeftNavInterception.Allow] decides. The list is copied.
+     */
+    public constructor(interceptors: List<WeftNavInterceptor>) {
+        this.interceptors = interceptors.toList()
+    }
 
     /** The route at the top of the currently attached back stack, or `null` when detached. */
     public var currentRoute: NavKey? by mutableStateOf(null)
+        private set
+
+    /**
+     * The last request an interceptor refused or redirected, or `null` when the last request passed.
+     *
+     * Every request rewrites it, so a screen that shows a banner reads the outcome of the request it
+     * just made. It is cleared when the attached host detaches, because the record is about a stack
+     * that no longer exists. `pop()` is not a request and does not touch it.
+     */
+    public var lastRefusal: WeftNavRefusal? by mutableStateOf(null)
         private set
 
     /**
@@ -42,15 +71,27 @@ public open class WeftNavController {
     /** `true` while a host's back stack is attached. Emits on attach and detach. */
     public val attached: StateFlow<Boolean> = mutableAttached.asStateFlow()
 
-    /** Pushes [route] onto the attached back stack when a host is attached. */
-    public fun push(route: NavKey): Unit {
+    /** Pushes [route] as a feature's own navigation. */
+    public fun push(route: NavKey): Unit = push(route, WeftNavOrigin.Feature)
+
+    /**
+     * Pushes [route] onto the attached back stack when a host is attached and the interceptor chain
+     * allows it.
+     *
+     * @param origin where the request came from, handed to every interceptor.
+     */
+    public fun push(route: NavKey, origin: WeftNavOrigin): Unit {
         val backStack = attachedBackStack ?: return
-        backStack.add(route)
+        val allowed = resolveRequest(route, origin) ?: return
+        backStack.add(allowed)
         synchronizeCurrentRoute(backStack)
     }
 
     /**
      * Removes the top route when the attached back stack has more than its root route.
+     *
+     * A back action is not a request: interceptors do not run, and the app that needs a confirmation
+     * dialog puts it in `WeftNavHost`'s `onBack`.
      *
      * @return `true` if a route was removed, or `false` when detached or already at the root.
      */
@@ -62,19 +103,27 @@ public open class WeftNavController {
         return true
     }
 
-    /** Clears the attached back stack and makes [route] its only entry. */
-    public fun replaceAll(route: NavKey): Unit {
+    /** Clears the attached back stack and makes [route] its only entry, when the chain allows it. */
+    public fun replaceAll(route: NavKey): Unit = replaceAll(route, WeftNavOrigin.Feature)
+
+    /** Clears the attached back stack and makes [route] its only entry, when the chain allows it. */
+    public fun replaceAll(route: NavKey, origin: WeftNavOrigin): Unit {
         val backStack = attachedBackStack ?: return
+        val allowed = resolveRequest(route, origin) ?: return
         backStack.clear()
-        backStack.add(route)
+        backStack.add(allowed)
         synchronizeCurrentRoute(backStack)
     }
 
     /** Replaces the top route, or adds [route] if the attached back stack is empty. */
-    public fun replaceCurrent(route: NavKey): Unit {
+    public fun replaceCurrent(route: NavKey): Unit = replaceCurrent(route, WeftNavOrigin.Feature)
+
+    /** Replaces the top route, or adds [route] if the attached back stack is empty. */
+    public fun replaceCurrent(route: NavKey, origin: WeftNavOrigin): Unit {
         val backStack = attachedBackStack ?: return
+        val allowed = resolveRequest(route, origin) ?: return
         if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex)
-        backStack.add(route)
+        backStack.add(allowed)
         synchronizeCurrentRoute(backStack)
     }
 
@@ -121,6 +170,7 @@ public open class WeftNavController {
         attachedBackStack = null
         mutableAttached.value = false
         publishBackStack(emptyList())
+        lastRefusal = null
     }
 
     internal fun synchronizeCurrentRoute(backStack: MutableList<NavKey>): Unit {
@@ -128,4 +178,62 @@ public open class WeftNavController {
             publishBackStack(backStack.toList())
         }
     }
+
+    /**
+     * Runs the interceptor chain for one request and records the outcome.
+     *
+     * The chain runs in list order and the first answer that is not [WeftNavInterception.Allow]
+     * decides. A redirect's target runs through the same chain, so an interceptor that guards the
+     * replacement too still applies; at most [WEFT_NAV_MAX_REDIRECTS] redirects are followed.
+     *
+     * @return the route to apply — the request itself, or the last redirect target — or `null` when an
+     *   interceptor refused it.
+     */
+    private fun resolveRequest(route: NavKey, origin: WeftNavOrigin): NavKey? {
+        var candidate = route
+        var candidateOrigin = origin
+        var redirects = 0
+        while (true) {
+            var decision: WeftNavInterception = WeftNavInterception.Allow
+            for (interceptor in interceptors) {
+                val answer = interceptor.intercept(candidate, candidateOrigin)
+                if (answer !is WeftNavInterception.Allow) {
+                    decision = answer
+                    break
+                }
+            }
+            when (decision) {
+                is WeftNavInterception.Allow -> {
+                    lastRefusal = if (redirects == 0) {
+                        null
+                    } else {
+                        WeftNavRefusal.Redirected(route, candidate, origin)
+                    }
+                    return candidate
+                }
+                is WeftNavInterception.Refuse -> {
+                    lastRefusal = WeftNavRefusal.Refused(candidate, decision.reason, candidateOrigin)
+                    return null
+                }
+                is WeftNavInterception.Redirect -> {
+                    redirects += 1
+                    if (redirects > WEFT_NAV_MAX_REDIRECTS) {
+                        lastRefusal = WeftNavRefusal.Refused(
+                            candidate,
+                            WEFT_NAV_REDIRECT_LOOP,
+                            candidateOrigin,
+                        )
+                        return null
+                    }
+                    candidate = decision.route
+                    candidateOrigin = decision.origin
+                }
+            }
+        }
+    }
 }
+
+private const val WEFT_NAV_MAX_REDIRECTS: Int = 8
+
+/** The reason `lastRefusal` carries when redirects exceed [WEFT_NAV_MAX_REDIRECTS]. */
+private const val WEFT_NAV_REDIRECT_LOOP: String = "interceptor_loop"
