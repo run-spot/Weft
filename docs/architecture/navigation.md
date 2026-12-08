@@ -110,6 +110,20 @@ Predictive back is platform-specific through `weftPlatformPredictivePopTransitio
 
 `WeftNavHost` uses these defaults. An app overrides `transitionSpec`, `popTransitionSpec`, or `predictivePopTransitionSpec` only with a recorded design decision.
 
+## Observing the host: back stack and attach state
+
+Apps that need the stack shape instead of only its top route read `WeftNavController`'s two streams:
+
+- `backStack: StateFlow<List<NavKey>>` — the attached stack, bottom first, or an empty list when no host is attached. It emits on attach, detach, and every mutation, including the host's own back handling.
+- `attached: StateFlow<Boolean>` — whether a host's stack is currently attached.
+- `awaitAttached(timeoutMillis = 5_000L)` — suspends until a host attaches and returns `true`, or returns `false` when the wait runs out. The default stays above the 4,000 ms a deep-link handler waits before it holds a link, so the handler's own timeout still wins.
+
+`backStack` publishes an immutable copy at each change, so reading or holding the value cannot mutate the host. A custom host that edits its stack without going through the controller calls `public fun publishBackStack(routes: List<NavKey>)` with its actual stack, bottom first. That call also writes `currentRoute`: `currentRoute` is what an app reports as the visible screen (for example `weft-analytics`' `WeftNavScreenTracker`, which observes it with `snapshotFlow`), so publishing a list that is not on screen reports a screen that is not there.
+
+`currentRoute` therefore stays Compose state (`mutableStateOf`), not a `StateFlow` derived from `backStack`. `snapshotFlow` observes snapshot state only; a `StateFlow` delegate would compile but silently stop screen tracking. `WeftNavHost` publishes through `snapshotFlow { backStack.toList() }` and keeps its `SideEffect` synchronization as a fallback, so system back reaches `currentRoute` and `backStack` in the same frame.
+
+Before this API, callers waited for host readiness by polling `backStackSize()` (`weft-share` polls every 25 ms). `attached` and `awaitAttached` replace that polling; the two are not the same event as a non-empty stack, because a custom host may attach an empty stack.
+
 ## Adding a feature, checklist
 
 1. Create `feature/<capability>` and declare `@Serializable ... : NavKey` routes.

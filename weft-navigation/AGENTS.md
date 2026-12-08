@@ -8,7 +8,7 @@
 
 - `WeftNavEntry.kt` defines the feature contribution contract; `WeftNavRoute.kt` pairs a route class with its serializer through `weftNavRoute<T>()`.
 - `WeftNavHost.kt` aggregates entries and renders `NavDisplay`; app composition roots collect entries with `koin.getAll<WeftNavEntry>()`.
-- `WeftNavController.kt` provides injected push, pop, and replacement operations.
+- `WeftNavController.kt` provides injected push, pop, and replacement operations, plus read-only `backStack` and `attached` streams, `publishBackStack`, and `awaitAttached` for callers that need the host's stack shape or readiness.
 - `WeftNavTransitions.kt` defines the default transitions and platform predictive-pop contract.
 
 ## Dependencies
@@ -25,10 +25,12 @@
 - Keep the polymorphic `NavKey` serializer module derived from the collected entry contributions.
 - Preserve the RunTheSpot-style 5% push/pop transitions and the platform-specific predictive-pop behavior.
 - Keep Koin and app-specific dependencies out of this artifact.
+- Treat `backStack` as a snapshot: publish a copy on attach, detach, and every mutation, and let a custom host call `publishBackStack` with its actual stack. `currentRoute` stays Compose state (`mutableStateOf`), because screen tracking reads it with `snapshotFlow`; do not replace it with a `StateFlow` delegate.
 
 ## Verification
 
 - `./gradlew :weft-navigation:check`
+- `./gradlew :weft-navigation:jvmTest`
 - `./gradlew :weft-navigation:compileKotlinIosArm64`
 - `./gradlew :weft-navigation:compileKotlinJvm`
 - `./gradlew :weft-navigation:compileKotlinWasmJs`

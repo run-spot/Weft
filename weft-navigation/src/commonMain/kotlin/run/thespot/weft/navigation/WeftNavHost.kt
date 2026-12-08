@@ -4,8 +4,10 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -59,6 +61,14 @@ public fun WeftNavHost(
         controller?.attach(backStack)
         onDispose {
             controller?.detach(backStack)
+        }
+    }
+    LaunchedEffect(controller, backStack) {
+        val navController = controller ?: return@LaunchedEffect
+        // The host's own back handling edits the stack without going through the controller, so
+        // publish the stack the composition reads. `SideEffect` below stays as a fallback.
+        snapshotFlow { backStack.toList() }.collect { routes ->
+            navController.publishBackStack(routes)
         }
     }
     SideEffect {
