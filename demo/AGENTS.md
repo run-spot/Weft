@@ -7,8 +7,8 @@ Read the repository map in [../AGENTS.md](../AGENTS.md) first; this file is the 
 
 `demo` is a local Gradle composite consumer of the published-shaped Weft modules. It is not part of
 the root build and publishes nothing. Its purpose is to prove, per capability, that the library
-works from a Kotlin-only app: one Android app, one iOS app, and a shell that discovers the demo
-screens at runtime instead of naming them. Demo UI lives only here, which is why the library
+works from a Kotlin-only app: one Android app, one iOS app, one browser (Wasm) build, and a shell
+that discovers the demo screens at runtime instead of naming them. Demo UI lives only here, which is why the library
 artifacts under `weft-*` stay free of demo code.
 
 ## Structure

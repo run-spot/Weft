@@ -130,6 +130,21 @@ The bundle is written to `demo/iosApp/build/app/iosSimulatorArm64/WeftDemo.app`;
 `xcrun simctl install <device-udid> <app-path>` and launch it with `xcrun simctl launch <device-udid>
 run.thespot.weft.demo.ios`.
 
+The browser build renders the same shell through `ComposeViewport`:
+
+```sh
+./gradlew -p demo :composeApp:wasmJsBrowserDistribution
+```
+
+The site is written to `demo/composeApp/build/dist/wasmJs/productionExecutable`; serve it over HTTP
+(not `file://`) to try it, for example
+`python3 -m http.server -d demo/composeApp/build/dist/wasmJs/productionExecutable`.
+`.github/workflows/deploy-demo-pages.yml`
+publishes that folder to GitHub Pages on every push to `main`. Because the browser environment is
+what creates the distribution task, `demo/settings.gradle.kts` declares the Node.js, Yarn, and
+Binaryen downloads the Kotlin/Wasm toolchain needs instead of the stricter
+`FAIL_ON_PROJECT_REPOS` mode the library build uses.
+
 ## Current limits
 
 This demo validates a local composite consumer, not a remotely published Maven consumer. Kotlin's

@@ -5,7 +5,7 @@ Read the build map in [../AGENTS.md](../AGENTS.md) first; this file is the landm
 
 ## Role
 
-`composeApp` is the demo app shared by both platform entry points. It owns the Koin module list, the
+`composeApp` is the demo app shared by all three entry points. It owns the Koin module list, the
 Weft runtime, the app scaffold with its snackbar host, and the only navigation host. Its catalog
 lists every `WeftDemoEntry` that Koin collected, sorted by `order`, and tapping a card pushes
 `DemoDetailRoute(id)`; `DemoHostNavEntry` resolves that id from the injected list and calls the
@@ -23,6 +23,15 @@ changes.
 - `DemoCatalogScreen`, `MissingDemoScreen` - the list (with the installed design system, engine and
   map provider) and its not-registered fallback.
 - `WeftDemoApp` is also the exported iOS framework entry (`WeftDemo`).
+- `src/wasmJsMain/kotlin/.../main.kt` - the browser entry: `ComposeViewport` attaches `WeftDemoApp`
+  to `compose-root` in `src/wasmJsMain/resources/index.html`.
+
+## Targets
+
+Android, iOS (`iosArm64`, `iosSimulatorArm64`), and Web (`wasmJs`). The Web target declares a browser
+environment because `:composeApp:wasmJsBrowserDistribution` is the folder
+`.github/workflows/deploy-demo-pages.yml` publishes to GitHub Pages; its Node.js, Yarn, and Binaryen
+downloads come from `demo/settings.gradle.kts`.
 
 ## Dependencies
 
@@ -48,4 +57,5 @@ of the demo.
 ```sh
 ./gradlew -p demo :composeApp:check
 ./gradlew -p demo :androidApp:assembleDebug
+./gradlew -p demo :composeApp:wasmJsBrowserDistribution
 ```
