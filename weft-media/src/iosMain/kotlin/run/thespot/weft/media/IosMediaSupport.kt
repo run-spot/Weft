@@ -23,7 +23,10 @@ import platform.posix.memcpy
  * UIKit app, including Compose's `UIViewController` host) can leave that property `nil`, and the
  * module then reported [WeftMediaFailureReason.NotConfigured] although it had a window to present
  * from. The key window is preferred and the first window of a scene is the fallback for the moment
- * a presentation is already taking the key away.
+ * a presentation is already taking the key away. An app that has not adopted scenes at all (a plain
+ * `AppDelegate` that owns a `UIWindow`, which a Kotlin app template still produces) has no scene
+ * window to find, so the deprecated app-level key window answers last; a scene host never reaches
+ * that branch.
  *
  * The key window's root controller is not enough once a screen already presented a sheet, so the
  * search unwinds the presented chain and returns the topmost controller. An app with no window yet
@@ -36,12 +39,17 @@ internal fun currentWeftMediaPresenter(): UIViewController? {
     }
 }
 
-/** The window a module sheet presents from, found through the app's scenes. */
+/**
+ * The window a module sheet presents from, found through the app's scenes and, for a host that has
+ * none, through the app-level key window the scene API replaced.
+ */
 private fun weftMediaKeyWindow(): UIWindow? {
     val windows = UIApplication.sharedApplication.connectedScenes
         .filterIsInstance<UIWindowScene>()
         .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }
-    return windows.firstOrNull { window -> window.isKeyWindow() } ?: windows.firstOrNull()
+    return windows.firstOrNull { window -> window.isKeyWindow() }
+        ?: windows.firstOrNull()
+        ?: @Suppress("DEPRECATION") UIApplication.sharedApplication.keyWindow
 }
 
 /** Copies [this] into an [NSData] the platform APIs accept. */

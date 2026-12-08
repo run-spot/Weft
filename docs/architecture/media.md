@@ -50,7 +50,7 @@ the rest of the app's life.
 | Platform | Photo picker | Camera | Resize and encode |
 | --- | --- | --- | --- |
 | Android | `ActivityResultContracts.PickVisualMedia` / `PickMultipleVisualMedia` | `ActivityResultContracts.TakePicture` through the module's `FileProvider` | `BitmapFactory` with a sampled decode, EXIF rotation, `Bitmap.compress` |
-| iOS | `PHPickerViewController` from the scene's key window | `UIImagePickerController` | `UIGraphicsImageRenderer` at scale 1, `UIImageJPEGRepresentation` / `UIImagePNGRepresentation` |
+| iOS | `PHPickerViewController` from the scene's key window (the app key window when the host has no scene) | `UIImagePickerController` | `UIGraphicsImageRenderer` at scale 1, `UIImageJPEGRepresentation` / `UIImagePNGRepresentation` |
 | Desktop (JVM) | `Unsupported` | `Unsupported` | ImageIO scale and JPEG/PNG write |
 | Web (`wasmJs`) | `Unsupported` | `Unsupported` | `Unsupported` |
 
