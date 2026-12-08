@@ -1,3 +1,5 @@
+@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -25,13 +27,20 @@ kotlin {
         }
     }
 
+    // The Web shell renders the same screens in the browser; the demo's Pages deployment builds it.
+    // Every Web module declares the browser environment because the npm install that bundles the
+    // page collects one package.json per module; only :composeApp links an executable.
+    wasmJs {
+        browser()
+    }
+
     sourceSets {
         commonMain.dependencies {
             // The demo contract, Weft components, navigation routes, and Koin annotations all come
             // from :demo-core, so a feature module names only the capabilities it demonstrates.
             api(project(":demo-core"))
-            implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-gps:0.5.1")
+            implementation("run.thespot.weft:weft-bluetooth:0.5.1")
         }
         androidMain.dependencies {
             // The demo asks for the runtime permissions itself; the leaves only check the grant.

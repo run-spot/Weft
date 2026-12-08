@@ -1,3 +1,5 @@
+@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -6,6 +8,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.koin.compiler)
+    // The browser distribution needs this plugin to copy the Skiko runtime (skiko.mjs, skiko.wasm)
+    // into the page folder; without it webpack fails to resolve './skiko.mjs'.
+    alias(libs.plugins.compose.multiplatform)
 }
 
 kotlin {
@@ -36,6 +41,26 @@ kotlin {
         }
     }
 
+    // The browser shell the Pages deployment serves. `:composeApp:wasmJsBrowserDistribution` writes
+    // the site to build/dist/wasmJs/productionExecutable, which is what the deploy workflow uploads.
+    // The browser environment is what creates that task; the Node.js, Yarn, and Binaryen downloads
+    // it enables are declared at the settings level, because this build fails on project-scoped
+    // repositories (see demo/settings.gradle.kts).
+    wasmJs {
+        outputModuleName.set("weft-demo")
+        browser {
+            commonWebpackConfig {
+                outputFileName = "weft-demo.js"
+            }
+            // The shared graph test runs on the JVM host; a browser test run would need a headless
+            // browser on every machine that runs `check`, so the Web target only builds here.
+            testTask {
+                enabled = false
+            }
+        }
+        binaries.executable()
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.compose.foundation)
@@ -58,14 +83,14 @@ kotlin {
             implementation(project(":feature-media"))
             implementation(project(":feature-biometrics"))
 
-            implementation("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-push:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-game-unity:0.1.0-SNAPSHOT")
-            implementation("run.thespot.weft:weft-game-bevy:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-kakaomap:0.5.1")
+            implementation("run.thespot.weft:weft-gps:0.5.1")
+            implementation("run.thespot.weft:weft-bluetooth:0.5.1")
+            implementation("run.thespot.weft:weft-push:0.5.1")
+            implementation("run.thespot.weft:weft-game-unity:0.5.1")
+            implementation("run.thespot.weft:weft-game-bevy:0.5.1")
             // The shell installs the biometric prompt, so it names the plugin itself.
-            implementation("run.thespot.weft:weft-biometrics:0.1.0-SNAPSHOT")
+            implementation("run.thespot.weft:weft-biometrics:0.5.1")
 
             implementation(libs.koin.core)
             implementation(libs.koin.annotations)

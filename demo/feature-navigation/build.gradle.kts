@@ -1,3 +1,5 @@
+@file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -23,6 +25,13 @@ kotlin {
         target.binaries.configureEach {
             freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=16.1"
         }
+    }
+
+    // The Web shell renders the same screens in the browser; the demo's Pages deployment builds it.
+    // Every Web module declares the browser environment because the npm install that bundles the
+    // page collects one package.json per module; only :composeApp links an executable.
+    wasmJs {
+        browser()
     }
 
     sourceSets {

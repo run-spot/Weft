@@ -7,7 +7,11 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    // PREFER_SETTINGS rather than FAIL_ON_PROJECT_REPOS: the Kotlin/Wasm browser toolchain adds its
+    // own Node.js, Yarn, and Binaryen download repositories to the project, which the strict mode
+    // rejects ("repository ... was added by unknown code"). Declaring those three distributions here
+    // keeps every module dependency coming from this block while letting the toolchain resolve.
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
 
     repositories {
         google()
@@ -15,6 +19,40 @@ dependencyResolutionManagement {
         maven("https://devrepo.kakao.com/nexus/repository/kakaomap-releases/")
         // The NAVER Map SDK is not on Maven Central; the demo resolves weft-navermap from source.
         maven("https://repository.map.naver.com/archive/maven")
+
+        // Browser toolchain downloads for the Web target. The layouts mirror the ones the Kotlin
+        // plugin registers itself (node-v<v>-<classifier>.tar.gz, yarn-v<v>.tar.gz, and
+        // binaryen-version_<v>-<classifier>.tar.gz).
+        exclusiveContent {
+            forRepository {
+                ivy("https://nodejs.org/dist") {
+                    name = "Node.js distributions"
+                    patternLayout { artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("org.nodejs") }
+        }
+        exclusiveContent {
+            forRepository {
+                ivy("https://github.com/yarnpkg/yarn/releases/download") {
+                    name = "Yarn distributions"
+                    patternLayout { artifact("v[revision]/[artifact]-v[revision].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("com.yarnpkg") }
+        }
+        exclusiveContent {
+            forRepository {
+                ivy("https://github.com/WebAssembly/binaryen/releases/download") {
+                    name = "Binaryen distributions"
+                    patternLayout { artifact("version_[revision]/[artifact]-version_[revision]-[classifier].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("com.github.webassembly") }
+        }
     }
 
     versionCatalogs {
@@ -46,26 +84,6 @@ include(
 )
 include(":composeApp", ":androidApp", ":iosApp")
 
-includeBuild("..") {
-    dependencySubstitution {
-        substitute(module("run.thespot.weft:weft-core")).using(project(":weft-core"))
-        substitute(module("run.thespot.weft:weft-designsystem-montage")).using(project(":weft-designsystem:montage"))
-        substitute(module("run.thespot.weft:weft-designsystem-material3")).using(project(":weft-designsystem:material3"))
-        substitute(module("run.thespot.weft:weft-designsystem-miuix")).using(project(":weft-designsystem:miuix"))
-        substitute(module("run.thespot.weft:weft-kakaomap")).using(project(":weft-map:kakaomap"))
-        substitute(module("run.thespot.weft:weft-navermap")).using(project(":weft-map:navermap"))
-        substitute(module("run.thespot.weft:weft-login")).using(project(":weft-login"))
-        substitute(module("run.thespot.weft:weft-push")).using(project(":weft-push"))
-        substitute(module("run.thespot.weft:weft-navigation")).using(project(":weft-navigation"))
-        substitute(module("run.thespot.weft:weft-webview")).using(project(":weft-webview"))
-        substitute(module("run.thespot.weft:weft-gps")).using(project(":weft-sensor:gps"))
-        substitute(module("run.thespot.weft:weft-bluetooth")).using(project(":weft-bluetooth"))
-        substitute(module("run.thespot.weft:weft-live")).using(project(":weft-live"))
-        substitute(module("run.thespot.weft:weft-game-unity")).using(project(":weft-game:unity"))
-        substitute(module("run.thespot.weft:weft-game-bevy")).using(project(":weft-game:bevy"))
-        substitute(module("run.thespot.weft:weft-ads")).using(project(":weft-ads"))
-        substitute(module("run.thespot.weft:weft-billing")).using(project(":weft-billing"))
-        substitute(module("run.thespot.weft:weft-media")).using(project(":weft-media"))
-        substitute(module("run.thespot.weft:weft-biometrics")).using(project(":weft-biometrics"))
-    }
-}
+// Option B (measured 2026-12-09): this build consumes the released Weft libraries from Maven Central
+// instead of substituting the checkout next door, so the Web deployment build uses the same artifacts
+// a real consumer resolves. The version comes from weft-bom:2026.12.6 (see :demo-core).
