@@ -15,11 +15,15 @@ Do not use these labels interchangeably. The ranges below were checked on 2026-1
 
 For AGP 9+, keep the Android application shell and KMP Android library target in separate modules. Use Google's com.android.kotlin.multiplatform.library plugin for the KMP Android target and keep the Android app module on com.android.application. Do not copy the old com.android.library plus KMP setup into a new profile.
 
-The Kotlin compatibility guide lists Kotlin 2.4.20–2.4.21 with Gradle 7.6.3–9.7.0, AGP 8.5.2–9.3.1, and Xcode 26.4. Select an exact tuple within the published range, then require Weft Android and iOS CI before marking it officially-supported.
+The Kotlin compatibility guide lists Kotlin 2.5.0 with Gradle 8.14–9.8.1, AGP 8.8.2–9.4.1, and Xcode 27.0 (checked 2026-12-08), and lists Kotlin 2.4.20–2.4.21 with Gradle 7.6.3–9.7.0, AGP 8.5.2–9.3.1, and Xcode 26.4. Select an exact tuple within the published range, then require Weft Android and iOS CI before marking it officially-supported.
+
+Weft pins Kotlin 2.5.0 with Gradle 9.7.0 and AGP 9.3.1, both inside the 2.5.0 ranges. The Apple build hosts run Xcode 26.3, below the 27.0 the guide names for 2.5.0, so the iOS result is a measured Weft result, not an officially listed tuple. Kotlin 2.5.0 also reports an unconditional deprecation warning for `androidTarget`; Weft declares its Android KMP targets with `com.android.kotlin.multiplatform.library` and its `android { }` block, so the warning does not apply.
+
+Kotlin/Native 2.5.0 accepts only Linux x86_64, Windows x86_64, and macOS arm64 as host platforms, and a macOS x86_64 host disables every Kotlin/Native target. The Intel build Mac (macOS 15.7, x86_64) therefore cannot compile or link the Apple targets on 2.5.0: the Gradle run finishes with every `compileKotlinIos*` and `linkDebugFrameworkIos*` task `SKIPPED` and the "host platform is not supported by Kotlin/Native" warning. Until a macOS arm64 host is available, the iOS gate belongs to an Apple Silicon runner such as GitHub's `macos-26`.
 
 ## Weft bridge-library baseline
 
-The initial bridge-library build pins Kotlin 2.4.21, Gradle 9.7.0, and AGP 9.3.1, with Android compile SDK 37, min SDK 24, and JVM target 17. Compose 1.12 requires compileSdk 37, and AGP 9.3 supports API 37. Keep the tuple **candidate** until repository CI builds the Android and Apple targets and separate consumers validate the publications. The Kakao leaf is the first implemented provider; local checks are not a full platform compatibility claim.
+The bridge-library build pins Kotlin 2.5.0, Gradle 9.7.0, and AGP 9.3.1, with Android compile SDK 37, min SDK 24, and JVM target 17. Compose 1.12 requires compileSdk 37, and AGP 9.3 supports API 37. Keep the tuple **candidate** until repository CI builds the Android and Apple targets and separate consumers validate the publications; the Kotlin 2.5.0 tuple waits on the pull request's CI run for that first gate. The Kakao leaf is the first implemented provider; local checks are not a full platform compatibility claim.
 
 ## Design-system compatibility observation (2026-12-03)
 
@@ -29,7 +33,7 @@ Unverified: iOS target consumption and the Kotlin 2.2.20 / Compose Multiplatform
 
 ## SwiftPM import compatibility gate
 
-Kotlin's SwiftPM import guide labels the feature Alpha and currently documents KGP 2.5.0-RC. Weft's Kakao pilot nevertheless demonstrated a local import on the baseline tuple (KGP 2.4.21, Gradle 9.7.0, AGP 9.3.1, Xcode 26.3, KakaoMapsSDK-SPM 2.12.19): device and simulator framework compilation/linking and an Xcode simulator consumer build passed, and the built frameworks/consumer target report iOS 13.0. The Xcode fixture also verified the SDK resource bundle. This is **observed**, not officially-supported: the implementation overrides Kotlin 2.4's default iOS 15 minimum for this leaf, test sources compile but simulator runtime tests are unavailable on the Intel build host, and remote Maven-consumer plus Apple Silicon CI validation remain release gates. Keep SwiftPM-backed libraries as candidates until those gates pass.
+Kotlin's SwiftPM import guide labels the feature Alpha and currently names KGP 2.5.0. Weft's Kakao pilot demonstrated a local import on the earlier tuple (KGP 2.4.21, Gradle 9.7.0, AGP 9.3.1, Xcode 26.3, KakaoMapsSDK-SPM 2.12.19) and has not been re-run on 2.5.0: device and simulator framework compilation/linking and an Xcode simulator consumer build passed, and the built frameworks/consumer target report iOS 13.0. The Xcode fixture also verified the SDK resource bundle. This is **observed**, not officially-supported: the implementation overrides Kotlin 2.4's default iOS 15 minimum for this leaf, test sources compile but simulator runtime tests are unavailable on the Intel build host, and remote Maven-consumer plus Apple Silicon CI validation remain release gates. Keep SwiftPM-backed libraries as candidates until those gates pass.
 
 ## Version update procedure
 

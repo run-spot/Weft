@@ -17,6 +17,6 @@ From the repository root, publish the provider and BOM to the local Maven reposi
 
 The fixture resolves from `mavenLocal()` first and also declares Naver's official Maven repository
 (`https://repository.map.naver.com/archive/maven`) for transitive metadata resolution. It uses AGP 9's
-built-in Kotlin support and applies `org.jetbrains.kotlin.plugin.compose` at 2.4.21 to align the
+built-in Kotlin support and applies `org.jetbrains.kotlin.plugin.compose` at 2.5.0 to align the
 built-in compiler with the provider's Kotlin metadata; it intentionally does not apply the legacy
 `org.jetbrains.kotlin.android` plugin.

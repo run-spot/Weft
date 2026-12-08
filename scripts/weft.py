@@ -1553,11 +1553,11 @@ kotlin {
 
 def write_version_catalog(target: Path, design_system: str) -> None:
     catalog = f"""[versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 agp = "9.3.1"
 compose = "1.12.1"
 koin = "4.2.2"
-koin-compiler = "1.2.1"
+koin-compiler = "1.3.0-Beta1"
 ktor = "3.6.2"
 kotlinx-coroutines = "1.10.2"
 kotlinx-serialization = "1.11.0"
