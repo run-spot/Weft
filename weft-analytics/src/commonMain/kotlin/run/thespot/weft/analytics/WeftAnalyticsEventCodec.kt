@@ -1,6 +1,7 @@
 package run.thespot.weft.analytics
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -25,14 +26,18 @@ public object WeftAnalyticsEventCodec {
     /** Encodes [event]. */
     public fun encode(event: WeftAnalyticsEvent): String = buildJsonObject {
         put("name", event.name)
-        put("parameters", encodeParameters(event.parameters))
+        put("parameters", parametersObject(event.parameters))
     }.toString()
 
     /** Encodes only [parameters], as the parameter object of an event. */
     public fun encodeParameters(parameters: Map<String, WeftAnalyticsValue>): String =
-        buildJsonObject {
-            parameters.forEach { (key, value) -> put(key, value.toJson()) }
-        }.toString()
+        parametersObject(parameters).toString()
+
+    private fun parametersObject(
+        parameters: Map<String, WeftAnalyticsValue>,
+    ): JsonObject = buildJsonObject {
+        parameters.forEach { (key, value) -> put(key, value.toJson()) }
+    }
 
     /**
      * Decodes an event produced by [encode].
