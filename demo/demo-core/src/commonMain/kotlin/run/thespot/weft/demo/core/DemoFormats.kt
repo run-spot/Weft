@@ -7,9 +7,10 @@ import kotlin.math.roundToLong
  *
  * A readout is a number a reviewer scans rather than reads, so the demo prints it the way a Korean
  * app does: grouped digits, the unit next to the number, and pixels joined by `×` instead of a bare
- * `x` that reads as a variable. The library has no amount role or formatting helper yet - a
- * `WeftTextRole.Amount` with tabular figures is a design-system decision - so the demo owns this one
- * file instead of each screen inventing its own `toString()`.
+ * `x` that reads as a variable. The design system has no formatting helper, so the demo owns this
+ * one file instead of each screen inventing its own `toString()`. `WeftTextRole.Amount` gives a
+ * number the design system draws itself - a price, a balance - tabular figures; a value row keeps
+ * `Label`, because a readout sits under its label instead of standing as the card's amount.
  */
 
 /** `1,048,576 B (1.0 MB)`, or `512 B` under a kilobyte. */
