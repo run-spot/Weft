@@ -58,6 +58,10 @@ internal class IosWeftImageProcessor : WeftImageProcessor {
         }
         val target = transform.scaledSizeOf(sourceSize.width, sourceSize.height)
         val rendered = if (target == sourceSize) image else image.redrawn(target)
+        // Measure what the redraw produced instead of assuming it matched the request: the pixel
+        // size reported to the app has to be the pixel size of the bytes it receives, so a renderer
+        // that ever wrote at another scale cannot leave the two disagreeing.
+        val encodedSize = if (target == sourceSize) sourceSize else rendered.pixelSize()
 
         val encoded = when (transform.format) {
             WeftImageFormat.Jpeg ->
@@ -72,7 +76,7 @@ internal class IosWeftImageProcessor : WeftImageProcessor {
         WeftProcessedImage(
             bytes = encoded.toWeftByteArray(),
             mimeType = transform.format.mimeType,
-            size = target,
+            size = encodedSize,
             sourceSize = sourceSize,
         )
     }

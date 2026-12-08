@@ -58,8 +58,9 @@ the JDK's `java.desktop`; Web adds nothing. No other Weft leaf depends on this m
   through `Bitmap.compress`.
 - `iosMain` — `PHPickerViewController` and `UIImagePickerController` are presented from the topmost
   view controller of the key window; both hold their delegate weakly, so the launcher keeps the only
-  strong reference. The processor redraws through `UIGraphicsImageRenderer` at scale 1 and encodes
-  with `UIImageJPEGRepresentation`/`UIImagePNGRepresentation`.
+  strong reference. The processor redraws through `UIGraphicsImageRenderer` with `scale = 1.0` and
+  encodes with `UIImageJPEGRepresentation`/`UIImagePNGRepresentation`; it reports the pixel size the
+  redraw produced, not the size it asked for.
 - `jvmMain` — no system picker or camera exists in a Desktop window, so those launchers report
   `Unsupported`; the processor is fully implemented through ImageIO and refuses WebP, which a stock
   JDK cannot encode.
@@ -95,5 +96,9 @@ the JDK's `java.desktop`; Web adds nothing. No other Weft leaf depends on this m
 `check` runs the shared tests, the Desktop ImageIO tests, the iOS compilation, and the publication
 metadata checks. The shared tests cover the transform math, the request and result validation, the
 session machine, and the file-name rule; `jvmTest` re-encodes a generated image and asserts the
-resulting size and MIME type. A live pick and a live capture need a device or a camera app, so no CI
+resulting size and MIME type. `iosTest` measures the pixels it gets back for the resize paths and
+names the device scale in one case, so a renderer left at the screen scale cannot inflate the file
+behind the reported size; it needs an Apple Silicon host
+(`./gradlew :weft-media:iosSimulatorArm64Test`) — an Intel Mac links the test binary but skips the
+run. A live pick and a live capture need a device or a camera app, so no CI
 job claims one.
