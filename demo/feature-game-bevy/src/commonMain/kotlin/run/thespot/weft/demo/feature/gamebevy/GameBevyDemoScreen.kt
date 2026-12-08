@@ -38,8 +38,8 @@ import run.thespot.weft.core.game.WeftGameState
 import run.thespot.weft.core.game.WeftGameView
 import run.thespot.weft.core.game.rememberWeftGameController
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoChipRow
 import run.thespot.weft.demo.core.DemoGameEngine
-import run.thespot.weft.demo.core.DemoOptionRow
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
@@ -240,7 +240,7 @@ private fun BevyControls(
         title = "Scene controls",
         caption = "The cube is drawn by Bevy through wgpu; these controls send the three messages the scene answers.",
     ) {
-        DemoOptionRow(
+        DemoChipRow(
             label = "SPEED",
             options = SpeedOptions,
             selected = scene.speed,

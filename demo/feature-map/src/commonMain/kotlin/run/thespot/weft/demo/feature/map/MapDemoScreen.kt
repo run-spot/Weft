@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +23,6 @@ import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
-import run.thespot.weft.core.designsystem.WeftCard
 import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
@@ -39,13 +37,12 @@ import run.thespot.weft.core.map.WeftMap
 import run.thespot.weft.core.map.WeftMapState
 import run.thespot.weft.core.map.rememberWeftMapState
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoChipRow
 import run.thespot.weft.demo.core.DemoMapProvider
 import run.thespot.weft.demo.core.DemoPage
-import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
 import run.thespot.weft.demo.core.DemoTextField
-import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
 
 /** Camera presets the map page can jump to. */
@@ -126,16 +123,16 @@ internal fun MapDemoScreen(
                     variant = WeftButtonVariant.Secondary,
                 )
             } else {
-                DemoMapProvider.entries.forEach { provider ->
-                    MapProviderRow(
-                        provider = provider,
-                        selected = session.mapProviderChoice == provider,
-                        installed = session.mapProvider == provider,
-                        onSelect = { session.selectMapProvider(provider) },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                Spacer(Modifier.height(2.dp))
+                DemoChipRow(
+                    label = "provider",
+                    options = DemoMapProvider.entries,
+                    selected = session.mapProviderChoice,
+                    optionLabel = { it.label },
+                    onSelect = { session.selectMapProvider(it) },
+                )
+                Spacer(Modifier.height(8.dp))
+                WeftText(session.mapProviderChoice.note, role = WeftTextRole.Caption)
+                Spacer(Modifier.height(10.dp))
                 DemoTextField(
                     label = "${session.mapProviderChoice.label} key",
                     value = session.enteredMapKey,
@@ -304,46 +301,6 @@ private fun MapViewport(
                 )
             },
         )
-    }
-}
-
-/**
- * One provider choice row.
- *
- * The row is a card the visitor taps to choose which provider the key field and the install button
- * configure; the pill reports whether that provider is the installed one.
- */
-@Composable
-private fun MapProviderRow(
-    provider: DemoMapProvider,
-    selected: Boolean,
-    installed: Boolean,
-    onSelect: () -> Unit,
-) {
-    WeftCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onSelect,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                WeftText(provider.label, role = WeftTextRole.Label)
-                Spacer(Modifier.height(3.dp))
-                WeftText(provider.note, role = WeftTextRole.Caption)
-            }
-            Spacer(Modifier.width(10.dp))
-            DemoPill(
-                label = when {
-                    installed -> "Installed"
-                    selected -> "Selected"
-                    else -> "Configure"
-                },
-                tone = when {
-                    installed -> DemoTone.Success
-                    selected -> DemoTone.Notice
-                    else -> DemoTone.Neutral
-                },
-            )
-        }
     }
 }
 

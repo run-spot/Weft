@@ -1,6 +1,7 @@
 package run.thespot.weft.demo
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,21 +10,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
-import run.thespot.weft.core.designsystem.WeftCard
+import run.thespot.weft.core.designsystem.WeftListItem
 import run.thespot.weft.core.designsystem.WeftScaffold
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
@@ -73,12 +72,13 @@ internal fun DemoCatalogScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 16.dp),
         ) {
             item(key = "status") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CatalogGutter),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -93,25 +93,36 @@ internal fun DemoCatalogScreen(
                     WeftText(
                         text = cluster.label,
                         role = WeftTextRole.Caption,
-                        modifier = Modifier.padding(start = 2.dp, top = 6.dp),
+                        modifier = Modifier.padding(
+                            start = CatalogGutter,
+                            end = CatalogGutter,
+                            top = 18.dp,
+                            bottom = 4.dp,
+                        ),
                     )
                 }
                 items(members, key = { it.id }) { entry ->
-                    DemoEntryCard(entry = entry, onClick = { onOpen(entry) })
+                    DemoEntryRow(entry = entry, onClick = { onOpen(entry) })
                 }
             }
 
             item(key = "about") {
-                DemoCard(
-                    title = "About this catalog",
-                    caption = "Each capability module contributes its own demo screen through Koin.",
-                    details = "The app collects them with getAll<WeftDemoEntry>() and lists them here. A " +
-                        "demo module is a Gradle module plus one @Single(binds = [WeftDemoEntry::class]) " +
-                        "binding - nothing in the list is hard-coded.",
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = CatalogGutter, top = 18.dp, end = CatalogGutter),
                 ) {
-                    DemoValueRow("map provider", installedProvider?.let { "$it installed" } ?: "not installed")
-                    Spacer(Modifier.height(6.dp))
-                    DemoValueRow("health checks", weft.healthChecks().size.toString())
+                    DemoCard(
+                        title = "About this catalog",
+                        caption = "Each capability module contributes its own demo screen through Koin.",
+                        details = "The app collects them with getAll<WeftDemoEntry>() and lists them here. A " +
+                            "demo module is a Gradle module plus one @Single(binds = [WeftDemoEntry::class]) " +
+                            "binding - nothing in the list is hard-coded.",
+                    ) {
+                        DemoValueRow("map provider", installedProvider?.let { "$it installed" } ?: "not installed")
+                        Spacer(Modifier.height(6.dp))
+                        DemoValueRow("health checks", weft.healthChecks().size.toString())
+                    }
                 }
             }
         }
@@ -128,6 +139,9 @@ internal fun DemoCatalogScreen(
  */
 private class CatalogCluster(val label: String, val orders: IntRange)
 
+/** Gutter around the catalog's headings and its about card, matching a row's own content inset. */
+private val CatalogGutter = 20.dp
+
 /**
  * The clusters the home shows, in reading order.
  *
@@ -142,36 +156,29 @@ private val CatalogClusters = listOf(
     CatalogCluster("Media and security", 80..Int.MAX_VALUE),
 )
 
-/** One catalog row: badge, title, subtitle, and the capability tag. */
+/**
+ * One catalog row: the badge before the title, the subtitle under it, and the chevron that says the
+ * row opens a demo.
+ *
+ * The row is [WeftListItem] rather than a card. The home is twelve entries, and the row brings the
+ * density, the separator and the chevron a list of cards redraws by hand - the card version spaced
+ * every entry 10dp apart, drew its own `›` glyph, and left a screen reader to infer the tap from
+ * a card role. The row sits edge to edge in the `LazyColumn`, so its own 20dp content inset is the
+ * only inset the list adds; the cluster headings and the about card keep the same [CatalogGutter].
+ */
 @Composable
-private fun DemoEntryCard(
+private fun DemoEntryRow(
     entry: WeftDemoEntry,
     onClick: () -> Unit,
 ) {
-    WeftCard(
-        modifier = Modifier.fillMaxWidth(),
+    WeftListItem(
+        headline = entry.title,
+        supporting = entry.subtitle,
+        leading = { DemoPill(entry.badge, DemoTone.Notice) },
+        showsChevron = true,
+        divider = true,
         onClick = onClick,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DemoPill(entry.badge, DemoTone.Notice)
-                    Spacer(Modifier.width(8.dp))
-                    WeftText(entry.title, role = WeftTextRole.Label)
-                }
-                Spacer(Modifier.height(6.dp))
-                WeftText(entry.subtitle, role = WeftTextRole.Caption)
-            }
-            Spacer(Modifier.width(10.dp))
-            // The chevron is an affordance, not a value: it is drawn with the caption's weight instead
-            // of the title's, and the card's own clickable role already announces that it opens.
-            WeftText(
-                text = "›",
-                role = WeftTextRole.Caption,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-    }
+    )
 }
 
 /** Shown when a route names an entry that is no longer registered. */
