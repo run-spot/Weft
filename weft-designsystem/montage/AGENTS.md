@@ -14,8 +14,9 @@ components with Montage's buttons and text field plus Compose foundation for the
 
 - `MontageDesignSystem.kt` exposes the `MontageDesignSystem` plugin object, its
   `WeftDesignSystemConfig` (`darkTheme`), and the private implementation that renders plain and
-  annotated text, buttons, text fields, switches, cards, top bars, dividers, surfaces, the scaffold,
-  the bottom sheet, the dialog, and the snackbar.
+  annotated text, buttons, text fields, switches, cards, top bars, dividers, surfaces, list rows
+  (`WantedListCell`), chips (`WantedChip`), skeletons (`WantedSkeletonRectangle`), the empty-state
+  view (`WantedFallbackView`), the scaffold, the bottom sheet, the dialog, and the snackbar.
 - `koin/MontageDesignSystemWeftContribution.kt` installs the plugin without configuration so an app
   can collect it with `getAll<WeftContribution>()`.
 - `koin/MontageDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.

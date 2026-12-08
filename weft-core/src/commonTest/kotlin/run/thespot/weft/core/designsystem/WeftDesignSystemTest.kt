@@ -31,6 +31,7 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import run.thespot.weft.core.DuplicateWeftPluginException
 import run.thespot.weft.core.Weft
@@ -315,6 +316,131 @@ class WeftDesignSystemTest {
         assertEquals(2, textSink.lastMaxLines)
         assertEquals(TextOverflow.Ellipsis, textSink.lastOverflow)
     }
+
+    @Test
+    fun weftListItemCarriesItsTextSlotsDecorationsAndClick() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.listItemCalls = 0
+        var clicks = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftListItem(
+                    headline = "Delivery address",
+                    supporting = "110 Sejong-daero, Jung-gu, Seoul",
+                    leading = {},
+                    trailing = {},
+                    showsChevron = true,
+                    onClick = { clicks += 1 },
+                )
+            }
+        }
+
+        assertEquals(1, textSink.listItemCalls)
+        assertEquals("Delivery address", textSink.lastListItemHeadline)
+        assertEquals("110 Sejong-daero, Jung-gu, Seoul", textSink.lastListItemSupporting)
+        assertEquals(true, textSink.lastListItemHasLeading)
+        assertEquals(true, textSink.lastListItemHasTrailing)
+        assertEquals(true, textSink.lastListItemShowsChevron)
+        assertEquals(false, textSink.lastListItemDivider)
+        textSink.lastListItemOnClick?.invoke()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun aListRowWithoutAnActionStaysStaticAndKeepsItsDecorations() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.listItemCalls = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftListItem(headline = "Version", supporting = "0.4.4", showsChevron = true, divider = true)
+            }
+        }
+
+        assertEquals(1, textSink.listItemCalls)
+        assertEquals("Version", textSink.lastListItemHeadline)
+        assertEquals(true, textSink.lastListItemShowsChevron)
+        assertEquals(true, textSink.lastListItemDivider)
+        assertEquals(false, textSink.lastListItemHasLeading)
+        assertEquals(false, textSink.lastListItemHasTrailing)
+        assertNull(textSink.lastListItemOnClick)
+    }
+
+    @Test
+    fun aChipCarriesItsSelectionEnabledStateAndClick() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.chipCalls = 0
+        var clicks = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftChip(label = "Nearby", selected = true, onClick = { clicks += 1 })
+            }
+        }
+
+        assertEquals(1, textSink.chipCalls)
+        assertEquals("Nearby", textSink.lastChipLabel)
+        assertEquals(true, textSink.lastChipSelected)
+        assertEquals(true, textSink.lastChipEnabled)
+        textSink.lastChipOnClick?.invoke()
+        assertEquals(1, clicks)
+
+        compose {
+            WeftApp(weft) {
+                WeftChip(label = "Nearby", selected = false, onClick = {}, enabled = false)
+            }
+        }
+
+        assertEquals(2, textSink.chipCalls)
+        assertEquals(false, textSink.lastChipSelected)
+        assertEquals(false, textSink.lastChipEnabled)
+    }
+
+    @Test
+    fun weftSkeletonDelegatesOnceToTheInstalledDesignSystem() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.skeletonCalls = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftSkeleton()
+            }
+        }
+
+        assertEquals(1, textSink.skeletonCalls)
+    }
+
+    @Test
+    fun aStateViewCarriesBothTextsAndBothActions() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.stateViewCalls = 0
+        var primaryCalls = 0
+        var secondaryCalls = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftStateView(
+                    title = "Nothing here yet",
+                    body = "Saved places appear here after you save one.",
+                    actionLabel = "Find a place",
+                    onAction = { primaryCalls += 1 },
+                    secondaryActionLabel = "Import",
+                    onSecondaryAction = { secondaryCalls += 1 },
+                )
+            }
+        }
+
+        assertEquals(1, textSink.stateViewCalls)
+        assertEquals("Nothing here yet", textSink.lastStateViewTitle)
+        assertEquals("Saved places appear here after you save one.", textSink.lastStateViewBody)
+        assertEquals("Find a place", textSink.lastStateViewActionLabel)
+        assertEquals("Import", textSink.lastStateViewSecondaryActionLabel)
+        textSink.lastStateViewOnAction?.invoke()
+        textSink.lastStateViewOnSecondaryAction?.invoke()
+        assertEquals(1, primaryCalls)
+        assertEquals(1, secondaryCalls)
+    }
 }
 
 private object FirstDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
@@ -353,6 +479,27 @@ private class RecordingTextSink {
     var dialogCalls: Int = 0
     var lastDialogTitle: String? = null
     var bottomSheetCalls: Int = 0
+    var listItemCalls: Int = 0
+    var lastListItemHeadline: String? = null
+    var lastListItemSupporting: String? = null
+    var lastListItemHasLeading: Boolean = false
+    var lastListItemHasTrailing: Boolean = false
+    var lastListItemShowsChevron: Boolean = false
+    var lastListItemDivider: Boolean = false
+    var lastListItemOnClick: (() -> Unit)? = null
+    var chipCalls: Int = 0
+    var lastChipLabel: String? = null
+    var lastChipSelected: Boolean = false
+    var lastChipEnabled: Boolean = false
+    var lastChipOnClick: (() -> Unit)? = null
+    var skeletonCalls: Int = 0
+    var stateViewCalls: Int = 0
+    var lastStateViewTitle: String? = null
+    var lastStateViewBody: String? = null
+    var lastStateViewActionLabel: String? = null
+    var lastStateViewSecondaryActionLabel: String? = null
+    var lastStateViewOnAction: (() -> Unit)? = null
+    var lastStateViewOnSecondaryAction: (() -> Unit)? = null
 }
 
 private val textSink: RecordingTextSink = RecordingTextSink()
@@ -454,6 +601,66 @@ private class FakeDesignSystem(
         textSink.lastAnnotatedInlineContentKeys = inlineContent.keys
         textSink.lastAnnotatedLineBreak = lineBreak
         textSink.lastAnnotatedMaxLines = maxLines
+    }
+
+    @Composable
+    override fun listItem(
+        headline: String,
+        modifier: Modifier,
+        supporting: String?,
+        leading: (@Composable () -> Unit)?,
+        trailing: (@Composable () -> Unit)?,
+        showsChevron: Boolean,
+        divider: Boolean,
+        onClick: (() -> Unit)?,
+    ) {
+        textSink.listItemCalls += 1
+        textSink.lastListItemHeadline = headline
+        textSink.lastListItemSupporting = supporting
+        textSink.lastListItemHasLeading = leading != null
+        textSink.lastListItemHasTrailing = trailing != null
+        textSink.lastListItemShowsChevron = showsChevron
+        textSink.lastListItemDivider = divider
+        textSink.lastListItemOnClick = onClick
+    }
+
+    @Composable
+    override fun chip(
+        label: String,
+        selected: Boolean,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        textSink.chipCalls += 1
+        textSink.lastChipLabel = label
+        textSink.lastChipSelected = selected
+        textSink.lastChipEnabled = enabled
+        textSink.lastChipOnClick = onClick
+    }
+
+    @Composable
+    override fun skeleton(modifier: Modifier) {
+        textSink.skeletonCalls += 1
+    }
+
+    @Composable
+    override fun stateView(
+        title: String,
+        body: String?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    ) {
+        textSink.stateViewCalls += 1
+        textSink.lastStateViewTitle = title
+        textSink.lastStateViewBody = body
+        textSink.lastStateViewActionLabel = actionLabel
+        textSink.lastStateViewSecondaryActionLabel = secondaryActionLabel
+        textSink.lastStateViewOnAction = onAction
+        textSink.lastStateViewOnSecondaryAction = onSecondaryAction
     }
 
     @Composable

@@ -47,7 +47,15 @@ import androidx.compose.animation.core.animateDpAsState
 import com.wanted.android.wanted.design.actions.button.WantedOutlinedButton
 import com.wanted.android.wanted.design.actions.button.WantedSolidButton
 import com.wanted.android.wanted.design.actions.button.textbutton.WantedTextButton
+import com.wanted.android.wanted.design.actions.chip.WantedChip
+import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipSize
+import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipVariant
+import com.wanted.android.wanted.design.actions.chip.WantedChipDefaults
+import com.wanted.android.wanted.design.contents.listcell.WantedListCell
+import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackButtonVariant
+import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackView
 import com.wanted.android.wanted.design.input.textinput.textfield.WantedTextField
+import com.wanted.android.wanted.design.loading.skeleton.WantedSkeletonRectangle
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import com.wanted.android.wanted.design.theme.WantedTypography as MontageTypography
 import run.thespot.weft.core.Weft
@@ -75,7 +83,8 @@ import kotlin.reflect.KClass
  * ```
  *
  * Montage supplies the color scheme, type scale, and shape tokens, plus its solid, outlined, and
- * text buttons and its text field. The remaining primitives (text, switch, card, top bar, divider,
+ * text buttons, its text field, its list cell, its chip, its skeleton rectangle, and its fallback
+ * view for empty and error states. The remaining primitives (text, switch, card, top bar, divider,
  * surface) are drawn here with Compose foundation, because Montage 0.0.13 does not publish a plain
  * composable for them. Only this module may depend on Montage; an app uses the `Weft*` components
  * from `:weft-core`.
@@ -360,6 +369,94 @@ private class MontageWeftDesignSystem(
             maxLines = maxLines,
             overflow = overflow,
             inlineContent = inlineContent,
+        )
+    }
+
+    @Composable
+    override fun listItem(
+        headline: String,
+        modifier: Modifier,
+        supporting: String?,
+        leading: (@Composable () -> Unit)?,
+        trailing: (@Composable () -> Unit)?,
+        showsChevron: Boolean,
+        divider: Boolean,
+        onClick: (() -> Unit)?,
+    ) {
+        // WantedListCell is the row this contract describes: its own touch area, chevron, and
+        // separator, and a click that stays null (and silent) on a static row. fillWidth keeps the
+        // row edge to edge with the 20 dp content inset Montage's full-width cells use. The
+        // AnnotatedString overload is the one that accepts text styles, so the row can carry
+        // Weft's body and caption roles instead of Montage's default cell styles.
+        WantedListCell(
+            annotatedString = AnnotatedString(headline),
+            modifier = modifier,
+            annotatedCaption = AnnotatedString(supporting.orEmpty()),
+            fillWidth = true,
+            divider = divider,
+            chevrons = showsChevron,
+            titleStyle = roleStyle(WeftTextRole.Body, DesignSystemTheme.typography),
+            captionStyle = roleStyle(WeftTextRole.Caption, DesignSystemTheme.typography),
+            leadingContent = leading,
+            trailingContent = trailing,
+            onClick = onClick,
+        )
+    }
+
+    @Composable
+    override fun chip(
+        label: String,
+        selected: Boolean,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        // A selected chip is Montage's solid variant and an unselected one is outlined, which is
+        // how its own filter chips read; isActive drives the label colour of both.
+        WantedChip(
+            text = label,
+            modifier = modifier,
+            chipDefault = WantedChipDefaults.getDefault(
+                size = ChipSize.Medium,
+                variant = if (selected) ChipVariant.Solid else ChipVariant.Outlined,
+                isActive = selected,
+                isEnable = enabled,
+            ),
+            onClick = onClick,
+        )
+    }
+
+    @Composable
+    override fun skeleton(modifier: Modifier) {
+        // WantedSkeletonRectangle is a rounded fill with Montage's shimmer already applied.
+        WantedSkeletonRectangle(modifier = modifier)
+    }
+
+    @Composable
+    override fun stateView(
+        title: String,
+        body: String?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    ) {
+        // WantedFallbackView draws the heading, a description capped at two lines, and one or two
+        // buttons; the two-action layout is the horizontal one.
+        WantedFallbackView(
+            modifier = modifier,
+            buttonVariant = if (secondaryActionLabel == null) {
+                WantedFallbackButtonVariant.Single
+            } else {
+                WantedFallbackButtonVariant.Horizontal
+            },
+            heading = title,
+            description = body,
+            positive = actionLabel,
+            negative = secondaryActionLabel,
+            onClickPositive = onAction,
+            onClickNegative = onSecondaryAction,
         )
     }
 

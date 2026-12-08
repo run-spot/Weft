@@ -38,11 +38,15 @@ Three pieces of the contract reach beyond installation:
   semantic token contracts (`WeftTheme`, `WeftColors`, `WeftTypography`, `WeftSpacing`,
   `WeftShapes`, `WeftTextRole`, `WeftButtonVariant`), the `WeftThemeProvider` that
   applies a leaf's theme, and the `WeftText`, `WeftAnnotatedText`, `WeftButton`, `WeftTextField`,
-  `WeftSwitch`, `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftScaffold`,
-  `WeftBottomSheet`, `WeftDialog`, and `WeftSnackbar`/`WeftSnackbarHost` components that delegate
+  `WeftSwitch`, `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftListItem`,
+  `WeftChip`, `WeftSkeleton`, `WeftStateView`, `WeftScaffold`, `WeftBottomSheet`, `WeftDialog`,
+  and `WeftSnackbar`/`WeftSnackbarHost` components that delegate
   to the installed leaf. `WeftAnnotatedText` keeps an `AnnotatedString`'s spans and inline content
   and applies a paragraph line-break policy, and `WeftTextRole.Amount` is the body style with
-  tabular figures for prices and balances. `WeftScaffold` defaults `contentWindowInsets` to
+  tabular figures for prices and balances. `WeftListItem` is one list row (headline, supporting
+  text, side slots, chevron, separator, optional click), `WeftChip` selects one filter value,
+  `WeftSkeleton` is a placeholder the caller sizes, and `WeftStateView` is an empty, error, or
+  offline state with one or two actions. `WeftScaffold` defaults `contentWindowInsets` to
   `WindowInsets.safeDrawing`, so a screen that applies its `innerPadding` stays clear of the status
   bar, display cutout, gesture bar, and iOS safe area, and its `snackbarHost` slot keeps the
   feedback bar above the bottom bar.

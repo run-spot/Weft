@@ -1,14 +1,25 @@
 package run.thespot.weft.designsystem.material3
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.AlertDialog
@@ -16,7 +27,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -33,9 +47,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
@@ -66,9 +86,12 @@ import kotlin.reflect.KClass
  * }
  * ```
  *
- * Material 3 supplies every primitive this adapter needs, so the adapter only maps Weft's semantic
- * tokens and components onto `MaterialTheme`. Only this module may depend on Compose Material 3; an
- * app uses the `Weft*` components from `:weft-core` and never imports `androidx.compose.material3`.
+ * Material 3 supplies almost every primitive this adapter needs, so the adapter mostly maps Weft's
+ * semantic tokens and components onto `MaterialTheme`. The exceptions are the row's click, its
+ * chevron, and the skeleton: `ListItem` publishes no `onClick`, the dependency policy forbids
+ * `material-icons`, and Material 3 has no skeleton, so those three are composed in this module.
+ * Only this module may depend on Compose Material 3; an app uses the `Weft*` components from
+ * `:weft-core` and never imports `androidx.compose.material3`.
  */
 public object Material3DesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
     override val type: KClass<WeftDesignSystem> = WeftDesignSystem::class
@@ -293,6 +316,148 @@ private class Material3WeftDesignSystem(
     }
 
     @Composable
+    override fun listItem(
+        headline: String,
+        modifier: Modifier,
+        supporting: String?,
+        leading: (@Composable () -> Unit)?,
+        trailing: (@Composable () -> Unit)?,
+        showsChevron: Boolean,
+        divider: Boolean,
+        onClick: (() -> Unit)?,
+    ) {
+        val colors = MaterialTheme.colorScheme
+        val typography = MaterialTheme.typography
+        val supportingText = supporting ?: ""
+        val supportingSlot: (@Composable () -> Unit)? = if (supporting == null) {
+            null
+        } else {
+            {
+                Text(
+                    text = supportingText,
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        val trailingSlot: (@Composable () -> Unit)? = if (trailing == null && !showsChevron) {
+            null
+        } else {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    trailing?.invoke()
+                    if (showsChevron) {
+                        if (trailing != null) Spacer(Modifier.size(8.dp))
+                        Icon(
+                            imageVector = ChevronRightIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        Column(modifier = modifier) {
+            // Material 3's ListItem publishes no onClick, so the click and its indication belong to
+            // Modifier.clickable. A static row keeps no click modifier at all, which also keeps the
+            // row out of the accessibility tree's tappable entries.
+            ListItem(
+                headlineContent = {
+                    Text(
+                        text = headline,
+                        style = typography.bodyLarge,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                modifier = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick),
+                supportingContent = supportingSlot,
+                leadingContent = leading,
+                trailingContent = trailingSlot,
+            )
+            if (divider) HorizontalDivider(color = colors.outlineVariant)
+        }
+    }
+
+    @Composable
+    override fun chip(
+        label: String,
+        selected: Boolean,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = { Text(text = label) },
+            modifier = modifier,
+            enabled = enabled,
+        )
+    }
+
+    @Composable
+    override fun skeleton(modifier: Modifier) {
+        SkeletonRectangle(
+            modifier = modifier,
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        )
+    }
+
+    @Composable
+    override fun stateView(
+        title: String,
+        body: String?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    ) {
+        val colors = MaterialTheme.colorScheme
+        val typography = MaterialTheme.typography
+        val bodyText = body ?: ""
+        Column(
+            modifier = modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = title,
+                style = typography.titleLarge,
+                color = colors.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            if (body != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = bodyText,
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (actionLabel != null) {
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = onAction) {
+                    Text(text = actionLabel)
+                }
+            }
+            if (secondaryActionLabel != null) {
+                TextButton(onClick = onSecondaryAction) {
+                    Text(text = secondaryActionLabel)
+                }
+            }
+        }
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,
@@ -460,4 +625,51 @@ private fun roleStyle(
     WeftTextRole.Caption -> typography.bodySmall
     // Tabular figures give every digit the same width, so a changing price keeps its columns.
     WeftTextRole.Amount -> typography.bodyLarge.copy(fontFeatureSettings = "tnum")
+}
+
+/**
+ * The chevron a row shows when it opens another route.
+ *
+ * Material 3 ships icons through `material-icons`, which the dependency policy forbids, so the
+ * shape is built from a vector path here. It is private: Weft has no icon API yet, and a row marker
+ * is not one.
+ */
+private val ChevronRightIcon: ImageVector = ImageVector.Builder(
+    name = "weft.chevronRight",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(9f, 6f)
+        lineTo(11f, 6f)
+        lineTo(17f, 12f)
+        lineTo(11f, 18f)
+        lineTo(9f, 18f)
+        lineTo(15f, 12f)
+        close()
+    }
+}.build()
+
+/**
+ * Draws the animated placeholder a skeleton needs, which Material 3 does not publish.
+ *
+ * The pulse is an alpha animation instead of Montage's gradient shimmer, and it has no
+ * reduced-motion handling because Compose exposes none; a screen that must respect the setting
+ * shows a progress indicator instead.
+ */
+@Composable
+private fun SkeletonRectangle(modifier: Modifier, shape: Shape, color: Color) {
+    val transition = rememberInfiniteTransition(label = "weft-skeleton")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.75f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "weft-skeleton-alpha",
+    )
+    Box(modifier = modifier.clip(shape).background(color.copy(alpha = alpha)))
 }
