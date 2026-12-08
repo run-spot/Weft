@@ -34,8 +34,9 @@ without a plugin.
 - `WeftDeepLinkHandler.kt` — `WeftDeepLinkGuard` and its decisions, `WeftDeepLinkState`,
   `WeftDeepLinkHandler`, and `rememberWeftDeepLinkHandler`.
 - `androidMain` — `AndroidWeftShareLauncher` (chooser, chosen-component relay, cache files),
-  `WeftDeepLinkAndroid.linkFromIntent`, `src/androidMain/AndroidManifest.xml` with the share
-  `FileProvider`, and `res/xml/weft_share_file_paths.xml`.
+  `WeftShareFileProvider` (the module's own `FileProvider`, so its authority can share an app with
+  another module's provider), `WeftDeepLinkAndroid.linkFromIntent`, `src/androidMain/AndroidManifest.xml`
+  with the share `FileProvider`, and `res/xml/weft_share_file_paths.xml`.
 - `iosMain` — `IosWeftShareLauncher` (`UIActivityViewController` with the popover source set and the
   completion handler), `WeftDeepLinkIos` (`linkFrom(url:)`, `linkFrom(userActivity:)`,
   `linkFromPush(userInfo:)`), and the presenter lookup.

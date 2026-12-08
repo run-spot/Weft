@@ -44,7 +44,10 @@ clipboard and say so, and a file reports `Unavailable` because the clipboard can
 grant. The merged manifest contributes the share `FileProvider` with the authority
 `${applicationId}.weft.share` inside `<application>`, the only place the manifest merger accepts a
 component; a provider declared directly under `<manifest>` makes a consuming app's resource linking
-fail with "unexpected element `<provider>` found in `<manifest>`".
+fail with "unexpected element `<provider>` found in `<manifest>`". The class is `WeftShareFileProvider`
+rather than `androidx.core.content.FileProvider` because the merger treats providers by class name: an
+app that consumes this module and a second one that declares the androidx class with its own authority
+fails with "Attribute provider#androidx.core.content.FileProvider@authorities ... is also present at".
 
 ## Deep links
 
