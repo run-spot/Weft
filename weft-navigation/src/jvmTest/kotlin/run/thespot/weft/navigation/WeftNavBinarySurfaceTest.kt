@@ -3,6 +3,7 @@ package run.thespot.weft.navigation
 import androidx.navigation3.runtime.NavKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Pins the JVM surface of `WeftNavController` and the interceptor types.
@@ -34,7 +35,7 @@ class WeftNavBinarySurfaceTest {
         val type = WeftNavController::class.java
         type.getDeclaredConstructor()
         type.getDeclaredConstructor(List::class.java)
-        assertEquals(WeftNavController::class.java, DemoStyleNavigator::class.java.superclass)
+        assertTrue(DemoStyleNavigator::class.java.superclass == WeftNavController::class.java)
     }
 
     @Test
