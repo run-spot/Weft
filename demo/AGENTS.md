@@ -17,9 +17,11 @@ artifacts under `weft-*` stay free of demo code.
 the shared screen frame. Each `feature-*` module owns one capability tour and registers it with Koin.
 `composeApp` collects the registrations with `getAll<WeftDemoEntry>()` and renders the catalog, the
 detail route, and the Weft runtime. `androidApp` and `iosApp` are the platform entry points; they
-also carry the process-wide configuration the ad and billing surfaces need (the AdMob application
-ID and the Play Billing/Activity wiring on Android, `GADApplicationIdentifier` and the ads SDK start
-on iOS). Read the `AGENTS.md` of the module you are changing next to this file.
+also carry the process-wide configuration the ad, billing, biometric and media surfaces need (the
+AdMob application ID, the Play Billing and biometric Activity wiring on Android, and
+`GADApplicationIdentifier`, `NSCameraUsageDescription` and `NSFaceIDUsageDescription` on iOS).
+`MainActivity` is a `FragmentActivity` because `BiometricPrompt` accepts no other host. Read the
+`AGENTS.md` of the module you are changing next to this file.
 
 ## Rules
 
@@ -34,6 +36,8 @@ on iOS). Read the `AGENTS.md` of the module you are changing next to this file.
   host is not wrapped in `key(weft)`, and no screen resets the back stack: a switch either keeps the
   current screen (the theme did not change) or, when the new theme recreates the host, lands on the
   catalog - both leave the catalog as a route the top bar's Back can reach.
+- A screen that reads an installed capability uses `LocalWeft.current.getOrNull<…>()` and treats
+  the missing plugin as a normal state, because a `@Preview` runtime installs only a design system.
 - Every UI composable carries an `@Preview` that renders through `DemoPreview` (a Montage runtime
   with no Koin graph), and every screen sits in `DemoPage`'s frame: text-only screens scroll whole,
   and a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
