@@ -27,7 +27,7 @@ public class IosFirebaseAnalyticsAdapter : WeftAnalyticsAdapter {
             screen.className?.let { put("firebase_screen_class", it) }
             putAll(screen.parameters.toFirebaseParameters())
         }
-        FIRAnalytics.logEventWithName(SCREEN_VIEW_EVENT_NAME, parameters)
+        FIRAnalytics.logEventWithName("screen_view", parameters)
     }
 
     override fun identify(identity: WeftAnalyticsIdentity?) {
@@ -46,10 +46,6 @@ public class IosFirebaseAnalyticsAdapter : WeftAnalyticsAdapter {
     override suspend fun flush(): Unit = Unit
 
     override fun close(): Unit = Unit
-
-    internal companion object {
-        const val SCREEN_VIEW_EVENT_NAME: String = "screen_view"
-    }
 }
 
 internal fun Map<String, WeftAnalyticsValue>.toFirebaseParameters(): Map<Any?, Any> =

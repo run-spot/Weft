@@ -2,10 +2,8 @@ package run.thespot.weft.analytics.koin
 
 import org.koin.core.annotation.Single
 import run.thespot.weft.analytics.WeftAnalytics
-import run.thespot.weft.analytics.WeftCrashAdapter
 import run.thespot.weft.analytics.WeftAnalyticsAdapter
-import run.thespot.weft.analytics.defaultWeftAnalyticsAdapters
-import run.thespot.weft.analytics.defaultWeftCrashAdapters
+import run.thespot.weft.analytics.WeftCrashAdapter
 import run.thespot.weft.core.WeftConfig
 import run.thespot.weft.core.WeftContribution
 
