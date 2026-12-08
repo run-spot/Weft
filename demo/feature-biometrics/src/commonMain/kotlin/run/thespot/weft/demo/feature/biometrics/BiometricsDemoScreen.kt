@@ -175,8 +175,9 @@ internal fun BiometricsDemoScreen(
     ) {
         DemoCard(
             title = "Capability",
-            caption = "What this device and this build report right now. An emulator or simulator " +
-                "usually reports NoHardware or NotEnrolled, and the page shows that as it is.",
+            caption = "What this device and this build report right now.",
+            details = "An emulator or simulator usually reports NoHardware or NotEnrolled, and the page " +
+                "shows that as it is.",
         ) {
             DemoValueRow("plugin", if (biometrics == null) "not installed" else "installed")
             Spacer(Modifier.height(6.dp))
@@ -217,7 +218,8 @@ internal fun BiometricsDemoScreen(
         DemoCard(
             title = "Prompt",
             caption = "The library ships no copy: the strings below are the app's, in the app's " +
-                "language. iOS builds one reason string from title, subtitle and description.",
+                "language.",
+            details = "iOS builds one reason string from title, subtitle and description.",
         ) {
             DemoTextField(
                 label = "Title",
@@ -277,8 +279,9 @@ internal fun BiometricsDemoScreen(
         DemoCard(
             title = "Secure store",
             caption = "Android keeps AES-GCM values under a key in the Keystore; iOS writes Keychain " +
-                "items. Values are not bound to a prompt in this version: a prompt proves presence, " +
-                "and the store protects values at rest behind the device unlock.",
+                "items.",
+            details = "Values are not bound to a prompt in this version: a prompt proves presence, and the " +
+                "store protects values at rest behind the device unlock.",
         ) {
             DemoValueRow("name", store?.name ?: "-")
             Spacer(Modifier.height(6.dp))

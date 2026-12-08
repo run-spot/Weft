@@ -1,10 +1,11 @@
 package run.thespot.weft.demo.feature.billing
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,9 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -24,6 +23,7 @@ import run.thespot.weft.billing.BillingConfig
 import run.thespot.weft.billing.BillingStoreKind
 import run.thespot.weft.billing.MockPurchaseManager
 import run.thespot.weft.billing.PurchaseManager
+import run.thespot.weft.billing.PurchaseProductType
 import run.thespot.weft.billing.PurchaseResult
 import run.thespot.weft.billing.PurchaseState
 import run.thespot.weft.billing.WeftPurchaseButton
@@ -50,6 +50,22 @@ private enum class DemoStoreChoice(val label: String) {
     /** The platform store: Play Billing on Android, StoreKit 2 on iOS. */
     Store("Store"),
 }
+
+/**
+ * One kind of product the card lists together.
+ *
+ * The kind is the card's group heading rather than a line per product, because the purchase button
+ * already prints the product's name and price: a heading says what the kind is without repeating
+ * what the button below it says.
+ */
+private class DemoBillingProductGroup(val label: String, val types: Set<PurchaseProductType>)
+
+/** The kinds the demo's three sample products belong to, in reading order. */
+private val DemoBillingGroups = listOf(
+    DemoBillingProductGroup("Consumable", setOf(PurchaseProductType.Consumable)),
+    DemoBillingProductGroup("One-time purchase", setOf(PurchaseProductType.NonConsumable)),
+    DemoBillingProductGroup("Subscription", setOf(PurchaseProductType.AutoRenewableSubscription)),
+)
 
 /**
  * The billing tour.
@@ -88,9 +104,9 @@ internal fun BillingDemoScreen(
     ) {
         DemoCard(
             title = "Store",
-            caption = "Mock charges nothing and lives in this process. Store is Play Billing on " +
-                "Android and StoreKit 2 on iOS; it needs a foreground Activity and products " +
-                "registered in the vendor console.",
+            caption = "Mock charges nothing and lives in this process.",
+            details = "Store is Play Billing on Android and StoreKit 2 on iOS; it needs a foreground " +
+                "Activity and products registered in the vendor console.",
         ) {
             DemoValueRow("store kind", manager.storeKind.describe())
             Spacer(Modifier.height(6.dp))
@@ -113,39 +129,30 @@ internal fun BillingDemoScreen(
         DemoCard(
             title = "Products",
             caption = "Each button reads the catalog and disables itself while its own purchase is in flight.",
+            details = "WeftPurchaseButton draws the product's name and price itself, so the card does not " +
+                "repeat them above it; the samples are grouped by the kind of product they are.",
         ) {
-            demoBillingCatalog.forEach { product ->
-                // Two lines instead of one dot-joined sentence: the title names the product and the
-                // second line puts the type and the price at opposite edges, so the three prices in
-                // this card line up on one edge and can be compared at a glance.
-                WeftText(product.title, role = WeftTextRole.Label)
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    WeftText(product.type.name, role = WeftTextRole.Caption)
-                    WeftText(
-                        text = product.priceLabel,
-                        role = WeftTextRole.Label,
-                        textAlign = TextAlign.End,
+            DemoBillingGroups.forEach { group ->
+                val offered = demoBillingCatalog.filter { it.type in group.types }
+                if (offered.isEmpty()) return@forEach
+                WeftText(group.label, role = WeftTextRole.Caption)
+                Spacer(Modifier.height(6.dp))
+                offered.forEach { product ->
+                    WeftPurchaseButton(
+                        manager = manager,
+                        productId = product.id,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "Buy",
+                        onResult = { result ->
+                            lastResult = result.describe()
+                            if (result is PurchaseResult.Completed) {
+                                session.snackbar.show("Purchased ${result.purchase.productId}")
+                            }
+                        },
                     )
+                    Spacer(Modifier.height(6.dp))
                 }
-                Spacer(Modifier.height(8.dp))
-                WeftPurchaseButton(
-                    manager = manager,
-                    productId = product.id,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "Buy",
-                    onResult = { result ->
-                        lastResult = result.describe()
-                        if (result is PurchaseResult.Completed) {
-                            session.snackbar.show("Purchased ${result.purchase.productId}")
-                        }
-                    },
-                )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
             }
             lastResult?.let { text ->
                 WeftText(text, role = WeftTextRole.Caption)
@@ -166,22 +173,28 @@ internal fun BillingDemoScreen(
                         .onFailure { lastResult = "restore failed · ${it.message}" }
                 }
             }
+            // Restore is the card's own network step, so it reports its progress where it sits: the
+            // label says it is working and the button stops taking taps until the store answers.
+            val restoring = state == PurchaseState.Restoring
             if (purchases.isEmpty()) {
                 DemoEmptyState(
                     text = "No purchase recorded yet. Restoring asks the store for what this account " +
                         "already owns.",
-                    actionLabel = "Restore purchases",
+                    actionLabel = if (restoring) "Restoring…" else "Restore purchases",
                     onAction = restore,
+                    enabled = !restoring,
                 )
             } else {
                 purchases.forEach { purchase ->
                     // The product and transaction ids stay values of their own, not part of a
                     // button's label: an id is something a reader copies, not a verb.
-                    DemoValueRow("product", purchase.productId)
-                    Spacer(Modifier.height(4.dp))
-                    DemoValueRow("store", purchase.store.name)
-                    Spacer(Modifier.height(4.dp))
-                    DemoValueRow("transaction", purchase.transactionId)
+                    SelectionContainer {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DemoValueRow("product", purchase.productId)
+                            DemoValueRow("store", purchase.store.name)
+                            DemoValueRow("transaction", purchase.transactionId)
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     WeftButton(
                         text = "Complete purchase",
@@ -198,9 +211,10 @@ internal fun BillingDemoScreen(
                     Spacer(Modifier.height(10.dp))
                 }
                 WeftButton(
-                    text = "Restore purchases",
+                    text = if (restoring) "Restoring…" else "Restore purchases",
                     onClick = restore,
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !restoring,
                     variant = WeftButtonVariant.Secondary,
                 )
             }

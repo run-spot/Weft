@@ -1,12 +1,14 @@
 package run.thespot.weft.demo.feature.map
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +59,9 @@ private val presets = listOf(
 
 private val initialCamera = CameraPosition(target = LatLng(37.5665, 126.9780), zoom = 15f)
 
+/** Share of the page height the map keeps; the controls read as the sheet under it. */
+private const val MapViewportShare = 0.52f
+
 /**
  * The map tour.
  *
@@ -65,9 +70,11 @@ private val initialCamera = CameraPosition(target = LatLng(37.5665, 126.9780), z
  * the provider into its Weft runtime, and the same screen then renders `WeftMap` above this panel.
  * Camera commands and the live camera readout exercise `WeftMapState`.
  *
- * The map surface is the page's fixed viewport: it keeps its share of the height while the panel
- * beside it scrolls, so a drag on the map never scrolls the controls away and the controls never
- * scroll the map out of view.
+ * The map surface is the page's fixed viewport and takes the larger share: it keeps the most of the
+ * screen while the controls sit under it as a sheet, so a drag on the map never scrolls the controls
+ * away and the controls never scroll the map out of view. Before a provider is installed the slot
+ * holds a placeholder of the same height, so installing one grows the map instead of jumping the
+ * page.
  */
 @Composable
 internal fun MapDemoScreen(
@@ -77,57 +84,77 @@ internal fun MapDemoScreen(
     val mapPlugin = LocalWeft.current.getOrNull<MapPlugin>()
     var confirmRemove by remember { mutableStateOf(false) }
     val mapState = rememberWeftMapState(initialCamera)
+    // An installed provider shrinks its card to one summary row; `Change provider` opens the chooser
+    // again. The chooser starts open whenever there is nothing installed yet.
+    var choosingProvider by remember { mutableStateOf(session.mapProvider == null) }
 
     DemoPage(
         title = "Map",
         subtitle = "One MapPlugin contract, two providers: Kakao Maps and NAVER Maps.",
         onBack = onBack,
-        viewport = if (mapPlugin == null) {
-            null
-        } else {
-            {
+        viewportShare = MapViewportShare,
+        viewport = {
+            if (mapPlugin == null) {
+                MapPlaceholder()
+            } else {
                 MapViewport(state = mapState, onError = session::reportMapError)
             }
         },
     ) {
+        // The cameras come before the provider card: they are what the map on screen can do now, and
+        // the provider chooser is configuration a visitor opens once.
+        if (mapPlugin != null) {
+            CameraPresetCard(state = mapState)
+        }
+
         DemoCard(
             title = "Map provider",
-            caption = "Keys stay in memory only. Register the demo package id with the provider console before using it on a device.",
+            caption = "Keys stay in memory only.",
+            details = "Register the demo package id with the provider console before using it on a device.",
         ) {
-            DemoMapProvider.entries.forEach { provider ->
-                MapProviderRow(
-                    provider = provider,
-                    selected = session.mapProviderChoice == provider,
-                    installed = session.mapProvider == provider,
-                    onSelect = { session.selectMapProvider(provider) },
+            val installed = session.mapProvider
+            if (installed != null && !choosingProvider) {
+                DemoValueRow(
+                    label = "installed",
+                    value = "${installed.label} · ${session.activeMapKey.length} characters in memory",
                 )
                 Spacer(Modifier.height(8.dp))
+                WeftButton(
+                    text = "Change provider",
+                    onClick = { choosingProvider = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = WeftButtonVariant.Secondary,
+                )
+            } else {
+                DemoMapProvider.entries.forEach { provider ->
+                    MapProviderRow(
+                        provider = provider,
+                        selected = session.mapProviderChoice == provider,
+                        installed = session.mapProvider == provider,
+                        onSelect = { session.selectMapProvider(provider) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Spacer(Modifier.height(2.dp))
+                DemoTextField(
+                    label = "${session.mapProviderChoice.label} key",
+                    value = session.enteredMapKey,
+                    onValueChange = session::updateEnteredMapKey,
+                    placeholder = session.mapProviderChoice.keyPlaceholder,
+                )
+                Spacer(Modifier.height(10.dp))
+                WeftButton(
+                    text = "Install ${session.mapProviderChoice.label}",
+                    enabled = session.enteredMapKey.isNotBlank(),
+                    onClick = {
+                        val label = session.mapProviderChoice.label
+                        session.installMapProvider()
+                        choosingProvider = false
+                        session.snackbar.show("$label installed")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-            Spacer(Modifier.height(2.dp))
-            DemoTextField(
-                label = "${session.mapProviderChoice.label} key",
-                value = session.enteredMapKey,
-                onValueChange = session::updateEnteredMapKey,
-                placeholder = session.mapProviderChoice.keyPlaceholder,
-            )
-            Spacer(Modifier.height(10.dp))
-            WeftButton(
-                text = "Install ${session.mapProviderChoice.label}",
-                enabled = session.enteredMapKey.isNotBlank(),
-                onClick = {
-                    val label = session.mapProviderChoice.label
-                    session.installMapProvider()
-                    session.snackbar.show("$label installed")
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
-            val installed = session.mapProvider
-            DemoValueRow(
-                label = "installed",
-                value = installed?.let { "${it.label} · ${session.activeMapKey.length} characters in memory" }
-                    ?: "no provider installed",
-            )
         }
 
         session.mapError?.let { message ->
@@ -137,36 +164,6 @@ internal fun MapDemoScreen(
         }
 
         if (mapPlugin != null) {
-            DemoCard(title = "Camera presets") {
-                presets.forEach { preset ->
-                    WeftButton(
-                        text = preset.label,
-                        onClick = {
-                            mapState.animateCamera(
-                                CameraPosition(target = preset.position, zoom = preset.zoom),
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        variant = WeftButtonVariant.Secondary,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WeftButton(
-                        text = "Zoom in",
-                        onClick = { mapState.zoomIn(animated = true) },
-                        modifier = Modifier.weight(1f),
-                        variant = WeftButtonVariant.Secondary,
-                    )
-                    WeftButton(
-                        text = "Zoom out",
-                        onClick = { mapState.zoomOut(animated = true) },
-                        modifier = Modifier.weight(1f),
-                        variant = WeftButtonVariant.Secondary,
-                    )
-                }
-            }
-
             DemoCard(title = "Live camera state") {
                 CameraReadout(state = mapState)
             }
@@ -203,6 +200,76 @@ internal fun MapDemoScreen(
             )
         },
     )
+}
+
+/**
+ * The camera presets and the zoom pair.
+ *
+ * It sits above the provider chooser: this is what the map on screen can do now, while the chooser
+ * is configuration a visitor opens once.
+ */
+@Composable
+private fun CameraPresetCard(state: WeftMapState) {
+    DemoCard(
+        title = "Camera presets",
+        caption = "Each preset animates the camera; the zoom pair keeps its centre.",
+    ) {
+        presets.forEach { preset ->
+            WeftButton(
+                text = preset.label,
+                onClick = {
+                    state.animateCamera(
+                        CameraPosition(target = preset.position, zoom = preset.zoom),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                variant = WeftButtonVariant.Secondary,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WeftButton(
+                text = "Zoom in",
+                onClick = { state.zoomIn(animated = true) },
+                modifier = Modifier.weight(1f),
+                variant = WeftButtonVariant.Secondary,
+            )
+            WeftButton(
+                text = "Zoom out",
+                onClick = { state.zoomOut(animated = true) },
+                modifier = Modifier.weight(1f),
+                variant = WeftButtonVariant.Secondary,
+            )
+        }
+    }
+}
+
+/**
+ * What the viewport shows before a provider is installed.
+ *
+ * It takes the viewport's whole height, so installing a provider replaces a surface with a surface
+ * instead of pushing every control down the page.
+ */
+@Composable
+private fun MapPlaceholder() {
+    WeftSurface(
+        modifier = Modifier.fillMaxSize(),
+        shape = LocalWeftTheme.current.shapes.large,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                WeftText("No map provider installed", role = WeftTextRole.Label)
+                Spacer(Modifier.height(4.dp))
+                WeftText(
+                    text = "Choose a provider below and install it with its key.",
+                    role = WeftTextRole.Caption,
+                )
+            }
+        }
+    }
 }
 
 /** The installed provider's surface with its declarative marker content. */

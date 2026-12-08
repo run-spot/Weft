@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
@@ -29,6 +30,7 @@ import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBar
 import run.thespot.weft.core.map.MapPlugin
 import run.thespot.weft.demo.core.DemoBackButton
+import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
@@ -100,28 +102,17 @@ internal fun DemoCatalogScreen(
             }
 
             item(key = "about") {
-                WeftCard(modifier = Modifier.fillMaxWidth()) {
-                    WeftText("About this catalog", role = WeftTextRole.Title)
-                    Spacer(Modifier.height(8.dp))
-                    WeftText(
-                        text = "Each capability module contributes its own demo screen through Koin. " +
-                            "The app collects them with getAll<WeftDemoEntry>() and lists them here.",
-                        role = WeftTextRole.Body,
-                    )
-                    Spacer(Modifier.height(12.dp))
+                DemoCard(
+                    title = "About this catalog",
+                    caption = "Each capability module contributes its own demo screen through Koin.",
+                    details = "The app collects them with getAll<WeftDemoEntry>() and lists them here. A " +
+                        "demo module is a Gradle module plus one @Single(binds = [WeftDemoEntry::class]) " +
+                        "binding - nothing in the list is hard-coded.",
+                ) {
                     DemoValueRow("map provider", installedProvider?.let { "$it installed" } ?: "not installed")
                     Spacer(Modifier.height(6.dp))
                     DemoValueRow("health checks", weft.healthChecks().size.toString())
                 }
-            }
-
-            item(key = "footer") {
-                Spacer(Modifier.height(4.dp))
-                WeftText(
-                    text = "A demo module is a Gradle module plus one @Single(binds = [WeftDemoEntry::class]) " +
-                        "binding. Nothing in this list is hard-coded.",
-                    role = WeftTextRole.Caption,
-                )
             }
         }
     }
@@ -172,7 +163,13 @@ private fun DemoEntryCard(
                 WeftText(entry.subtitle, role = WeftTextRole.Caption)
             }
             Spacer(Modifier.width(10.dp))
-            WeftText("›", role = WeftTextRole.Title)
+            // The chevron is an affordance, not a value: it is drawn with the caption's weight instead
+            // of the title's, and the card's own clickable role already announces that it opens.
+            WeftText(
+                text = "›",
+                role = WeftTextRole.Caption,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
         }
     }
 }

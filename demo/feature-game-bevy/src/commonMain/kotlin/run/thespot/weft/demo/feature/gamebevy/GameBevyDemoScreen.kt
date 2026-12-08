@@ -1,10 +1,6 @@
 package run.thespot.weft.demo.feature.gamebevy
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -46,10 +39,12 @@ import run.thespot.weft.core.game.WeftGameView
 import run.thespot.weft.core.game.rememberWeftGameController
 import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoGameEngine
+import run.thespot.weft.demo.core.DemoOptionRow
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
+import run.thespot.weft.demo.core.DemoSwatchRow
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
 import run.thespot.weft.game.bevy.BevyFrameStats
@@ -118,7 +113,9 @@ internal fun GameBevyDemoScreen(
 
         DemoCard(
             title = "Engine switch",
-            caption = "One Weft runtime installs one game engine. Switching rebuilds the runtime with the new engine and keeps this page on the back stack.",
+            caption = "One Weft runtime installs one game engine.",
+            details = "Switching rebuilds the runtime with the new engine and keeps this page on the back " +
+                "stack.",
         ) {
             DemoGameEngine.entries.forEach { option ->
                 val active = session.gameEngine == option
@@ -243,54 +240,29 @@ private fun BevyControls(
         title = "Scene controls",
         caption = "The cube is drawn by Bevy through wgpu; these controls send the three messages the scene answers.",
     ) {
-        WeftText("SPEED", role = WeftTextRole.Caption)
-        Spacer(Modifier.height(6.dp))
-        // Two rows of weighted buttons: five labels never share one row, so none of them is
-        // squeezed to a clipped "0.5x" on a narrow phone.
-        SpeedOptions.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { option ->
-                    WeftButton(
-                        text = speedLabel(option),
-                        onClick = {
-                            scene.speed = option
-                            controller.sendMessage("scene", "setSpeed", option.toString())
-                        },
-                        modifier = Modifier.weight(1f),
-                        variant = if (scene.speed == option) {
-                            WeftButtonVariant.Primary
-                        } else {
-                            WeftButtonVariant.Secondary
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-        }
+        DemoOptionRow(
+            label = "SPEED",
+            options = SpeedOptions,
+            selected = scene.speed,
+            optionLabel = { speedLabel(it) },
+            onSelect = { option ->
+                scene.speed = option
+                controller.sendMessage("scene", "setSpeed", option.toString())
+            },
+        )
 
-        Spacer(Modifier.height(4.dp))
-        WeftText("COLOR", role = WeftTextRole.Caption)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ColorOptions.forEach { hex ->
-                val selected = scene.color == hex
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF000000L or hex.removePrefix("#").toLong(16)))
-                        .border(
-                            width = if (selected) 3.dp else 1.dp,
-                            color = if (selected) theme.colors.onSurface else theme.colors.onSurfaceVariant,
-                            shape = RoundedCornerShape(9.dp),
-                        )
-                        .clickable {
-                            scene.color = hex
-                            controller.sendMessage("scene", "setColor", hex)
-                        },
-                )
-            }
-        }
+        Spacer(Modifier.height(12.dp))
+        DemoSwatchRow(
+            label = "COLOR",
+            options = ColorOptions,
+            selected = scene.color,
+            swatchColor = { hex -> Color(0xFF000000L or hex.removePrefix("#").toLong(16)) },
+            onSelect = { hex ->
+                scene.color = hex
+                controller.sendMessage("scene", "setColor", hex)
+            },
+            swatchLabel = { hex -> "colour $hex" },
+        )
 
         Spacer(Modifier.height(12.dp))
         Row(

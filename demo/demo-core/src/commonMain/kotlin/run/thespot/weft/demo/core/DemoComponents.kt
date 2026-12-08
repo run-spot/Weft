@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -53,6 +58,10 @@ import run.thespot.weft.core.designsystem.WeftTopBar
  * A screen whose main action the user starts here passes [bottomBar]. The action bar sits outside
  * the panel, so the action stays where the finger is while the panel scrolls; a screen with a
  * viewport hands the action bar the height the panel gave up.
+ *
+ * A screen whose surface carries the page - the map's bound, the game scene - passes a larger
+ * [viewportShare]; the scene then reads as the page and the controls as the sheet under it, which
+ * is the shape those screens have in a Korean app.
  */
 @Composable
 public fun DemoPage(
@@ -61,10 +70,14 @@ public fun DemoPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewport: (@Composable BoxScope.() -> Unit)? = null,
+    viewportShare: Float = DefaultViewportShare,
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val panelWeight = if (bottomBar == null) PanelWeight else PanelWeightWithActionBar
+    require(viewportShare > 0f && viewportShare < 1f - ActionBarShare) {
+        "viewportShare must leave the panel and the action bar room, was $viewportShare"
+    }
+    val panelWeight = 1f - viewportShare - if (bottomBar == null) 0f else ActionBarShare
     WeftScaffold(
         topBar = {
             WeftTopBar(
@@ -83,7 +96,7 @@ public fun DemoPage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(ViewportWeight)
+                        .weight(viewportShare)
                         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 8.dp),
                 ) {
                     viewport()
@@ -96,32 +109,42 @@ public fun DemoPage(
                     .verticalScroll(rememberScrollState())
                     .padding(
                         start = 16.dp,
-                        top = if (viewport != null) 4.dp else 12.dp,
+                        // The subtitle belongs to the bar, not to the body: it starts one line under
+                        // the top bar instead of a card's gap below it, so it reads as the title's
+                        // second line rather than as the first paragraph.
+                        top = if (subtitle != null || viewport != null) 4.dp else 12.dp,
                         end = 16.dp,
                         bottom = 12.dp,
                     ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (subtitle != null) {
-                    WeftText(subtitle, role = WeftTextRole.Caption)
+                    WeftText(
+                        text = subtitle,
+                        role = WeftTextRole.Caption,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(12.dp))
                 }
-                content()
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    content()
+                }
             }
         }
     }
 }
 
-/** Share of the page height the fixed viewport takes when a screen passes one. */
-private const val ViewportWeight = 0.42f
-
-/** Share the scrollable control panel takes beside a viewport. */
-private const val PanelWeight = 0.58f
+/** Share of the page height the fixed viewport takes by default when a screen passes one. */
+private const val DefaultViewportShare = 0.42f
 
 /**
- * Share the panel takes when the page also pins a [DemoPage] action bar, so the action bar comes out
- * of the panel's share instead of squeezing the native surface.
+ * Share the panel gives up when the page also pins a [DemoPage] action bar, so the action bar comes
+ * out of the panel's share instead of squeezing the native surface.
  */
-private const val PanelWeightWithActionBar = 0.50f
+private const val ActionBarShare = 0.08f
 
 /** Side of the top bar's back action; the platform's minimum touch target. */
 private val BackActionSize = 48.dp
@@ -150,13 +173,21 @@ public fun DemoBackButton(
     }
 }
 
-/** A titled card. [WeftCard] already applies the installed design system's own padding. */
+/**
+ * A titled card. [WeftCard] already applies the installed design system's own padding.
+ *
+ * [caption] is one sentence saying what the card is. [details] holds the part a reader asks for only
+ * once - why the platform behaves this way, what a real app has to supply - behind a `Show details`
+ * row, so twelve screens of explanation stop being twelve screens of scrolling.
+ */
 @Composable
 public fun DemoCard(
     title: String? = null,
     caption: String? = null,
+    details: String? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
+    var expanded by remember { mutableStateOf(false) }
     WeftCard(modifier = Modifier.fillMaxWidth()) {
         if (title != null) {
             WeftText(title, role = WeftTextRole.Title)
@@ -164,9 +195,44 @@ public fun DemoCard(
         }
         if (caption != null) {
             WeftText(caption, role = WeftTextRole.Caption)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(if (details == null) 10.dp else 2.dp))
+        }
+        if (details != null) {
+            DemoDetailsToggle(expanded = expanded, onToggle = { expanded = !expanded })
+            if (expanded) {
+                Spacer(Modifier.height(4.dp))
+                WeftText(details, role = WeftTextRole.Caption)
+            }
+            Spacer(Modifier.height(8.dp))
         }
         content()
+    }
+}
+
+/**
+ * The `Show details` row a [DemoCard] folds its long explanation behind.
+ *
+ * It is a row of its own rather than a text button because the design system's text variant keeps
+ * its hit area at the label's size; this row owns 48dp of height and the whole width.
+ */
+@Composable
+private fun DemoDetailsToggle(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val theme = LocalWeftTheme.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onToggle),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WeftText(
+            text = if (expanded) "Hide details" else "Show details",
+            role = WeftTextRole.Label,
+            color = theme.colors.primary,
+        )
     }
 }
 
@@ -268,6 +334,7 @@ private fun DemoPagePreview() {
             title = "Demo page",
             subtitle = "The fixed viewport stays put while the panel below it scrolls.",
             onBack = {},
+            viewportShare = 0.52f,
             viewport = {
                 WeftSurface(
                     modifier = Modifier.fillMaxSize(),
@@ -291,8 +358,13 @@ private fun DemoPagePreview() {
                 }
             },
         ) {
-            DemoCard(title = "Panel", caption = "Everything below the viewport scrolls.") {
-                DemoValueRow("layout", "viewport 42% · panel 50% with the action bar")
+            DemoCard(
+                title = "Panel",
+                caption = "Everything below the viewport scrolls.",
+                details = "The action bar takes its height from this panel, never from the viewport, " +
+                    "so a fixed surface keeps the size it was given.",
+            ) {
+                DemoValueRow("layout", "viewport 52% · panel 40% with the action bar")
                 Spacer(Modifier.height(8.dp))
                 WeftButton(
                     text = "An action",

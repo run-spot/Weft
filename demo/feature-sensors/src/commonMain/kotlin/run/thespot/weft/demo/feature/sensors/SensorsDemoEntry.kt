@@ -14,7 +14,7 @@ public class SensorsDemoEntry : WeftDemoEntry {
     override val subtitle: String =
         "Stream GPS updates and scan BLE peripherals, including the typed permission failures."
 
-    override val badge: String = "SENSOR"
+    override val badge: String = "SNSR"
 
     override val order: Int = 50
 

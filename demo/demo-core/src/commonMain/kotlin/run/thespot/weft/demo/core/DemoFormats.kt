@@ -25,6 +25,21 @@ public fun formatBytes(bytes: Long): String {
 /** `4032 × 3024`, the size of a bitmap without its unit attached to one of the two numbers. */
 public fun formatPixels(width: Int, height: Int): String = "$width × $height"
 
+/**
+ * `12:34:56 UTC`, the time of day an epoch-millisecond reading was taken at.
+ *
+ * A sensor reports epoch milliseconds, which reads as a number nobody can place. `commonMain` has no
+ * date formatter and a local clock would need one `expect` per platform, so this prints the time of
+ * day in UTC and says so, instead of passing off a UTC hour as the phone's clock.
+ */
+public fun formatClockUtc(epochMillis: Long): String {
+    val millisPerDay = 86_400_000L
+    val millisOfDay = ((epochMillis % millisPerDay) + millisPerDay) % millisPerDay
+    val secondOfDay = millisOfDay / 1000L
+    return "${twoDigits(secondOfDay / 3600L)}:${twoDigits((secondOfDay % 3600L) / 60L)}:" +
+        "${twoDigits(secondOfDay % 60L)} UTC"
+}
+
 /** `1048576` as `1,048,576`; the separator is a comma in every design system the demo installs. */
 internal fun formatCount(value: Long): String {
     val digits = value.toString()
@@ -39,3 +54,6 @@ private fun oneDecimal(value: Double): String {
     val tenths = (value * 10.0).roundToLong()
     return "${tenths / 10L}.${tenths % 10L}"
 }
+
+/** A clock field of two digits: `07`, `59`. */
+private fun twoDigits(value: Long): String = if (value < 10L) "0$value" else value.toString()

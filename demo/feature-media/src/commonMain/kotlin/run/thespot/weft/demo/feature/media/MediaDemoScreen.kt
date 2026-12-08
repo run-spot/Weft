@@ -167,10 +167,10 @@ internal fun MediaDemoScreen(
                 "so the page shows only what the library returned.",
         ) {
             if (lastImages.isEmpty()) {
+                // The text-only empty state (`text_only`): the launchers already sit in the fixed
+                // action bar, so the card says what is missing without a second copy of the button.
                 DemoEmptyState(
                     text = "No image yet. The picker and the camera both return to this card.",
-                    actionLabel = "Pick photos",
-                    onAction = picker::launch,
                 )
             } else {
                 lastImages.forEach { image ->
@@ -262,7 +262,9 @@ internal fun MediaDemoScreen(
         DemoCard(
             title = "App state",
             caption = "DemoMediaStore keeps the last ${DemoMediaStore.MaxImages} images in memory so a " +
-                "later screen can export them. Nothing is uploaded and nothing is written to disk.",
+                "later screen can export them.",
+            details = "Nothing is uploaded and nothing is written to disk: the store lives as long as " +
+                "this process.",
         ) {
             val kept = store.assets
             DemoStatusRow(

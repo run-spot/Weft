@@ -9,7 +9,7 @@ changing their Maven coordinates.
 
 | Module | What it owns |
 | --- | --- |
-| `:demo-core` | `WeftDemoEntry` (the demo contract), `DemoSession` (app-level state: installed design system, engine and map provider with its key, snackbar), the shared routes (`DemoCatalogRoute`, `DemoDetailRoute`), the shared screen frame (`DemoPage` with its optional fixed viewport and action bar, `DemoCard`, `DemoPill`), the shared controls (`DemoOptionRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog`), and the preview wrapper. |
+| `:demo-core` | `WeftDemoEntry` (the demo contract), `DemoSession` (app-level state: installed design system, engine and map provider with its key, snackbar), the shared routes (`DemoCatalogRoute`, `DemoDetailRoute`), the shared screen frame (`DemoPage` with its optional fixed viewport and action bar, `DemoCard`, `DemoPill`), the shared controls (`DemoOptionRow`, `DemoSwatchRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog`), and the preview wrapper. |
 | `:feature-designsystem` | Runtime design-system switch between Montage, Material 3 and MIUIX, plus a component showcase (text roles, buttons, input, switch, card, bottom sheet, dialog, snackbar, divider). |
 | `:feature-webview` | `WeftWebView` on `https://www.google.com` in the page's fixed viewport: history, reload, stop, a local HTML document, JavaScript evaluation, and a live callback log in the scrolling panel. |
 | `:feature-map` | Kakao Maps or NAVER Maps installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout; the map keeps the viewport while the controls scroll. |
@@ -88,8 +88,9 @@ of replacing it; the top bar's Back and the system back gesture therefore always
 catalog.
 
 Every screen that hosts a native surface - map, web view, Bevy scene - passes it to `DemoPage`'s
-`viewport` slot. The viewport keeps 42% of the page height and does not scroll; the control panel
-beside it keeps the other 58% and scrolls. That is what stops a drag on the map from scrolling the
+`viewport` slot. The viewport keeps 42% of the page height by default - a screen whose surface is
+the page passes more through `viewportShare` - and does not scroll; the control panel beside it
+keeps the rest and scrolls. That is what stops a drag on the map from scrolling the
 controls away, and stops the controls from scrolling the native surface out of view. A screen whose
 main action the user starts there passes it to `DemoPage`'s `bottomBar` slot, which keeps the action
 out of the panel; with a viewport, the panel drops 8 points of weight so the bar's height comes out

@@ -70,7 +70,9 @@ internal fun PlatformDemoScreen(
 
         DemoCard(
             title = "Login",
-            caption = "weft-login is a Supabase Auth PKCE client. It needs a project URL, a publishable key and a redirect URI, and its tokens need platform-protected storage.",
+            caption = "weft-login is a Supabase Auth PKCE client.",
+            details = "It needs a project URL, a publishable key and a redirect URI, and its tokens need " +
+                "platform-protected storage.",
         ) {
             WeftText(
                 text = if (login == null) {
@@ -95,7 +97,9 @@ internal fun PlatformDemoScreen(
 
         DemoCard(
             title = "Push",
-            caption = "weft-push presents local notifications without a provider; remote delivery through Firebase Cloud Messaging needs a Google services configuration.",
+            caption = "weft-push presents local notifications without a provider.",
+            details = "Remote delivery through Firebase Cloud Messaging needs a Google services " +
+                "configuration.",
         ) {
             WeftText(
                 text = if (push == null) {
