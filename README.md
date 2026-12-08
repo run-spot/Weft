@@ -65,6 +65,7 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-scaffold/SKILL.md`](skills/weft-scaffold/SKILL.md) | Generating or extending a project: profiles, `--targets`, `--design-system`, module tree, WEFT.md |
 | [`skills/weft-architect/SKILL.md`](skills/weft-architect/SKILL.md) | Choosing a project shape, backend path, UI-sharing boundary, design system, or DI wiring |
 | [`skills/weft-ui/SKILL.md`](skills/weft-ui/SKILL.md) | Writing a screen: `WeftTheme` tokens, `Weft*` components, edge-to-edge insets, `@Preview` coverage |
+| [`skills/weft-product-research/SKILL.md`](skills/weft-product-research/SKILL.md) | Researching a Korean-market app's domain before its screens exist: the domain tuple, the statutes and regulator guidance that apply with their enforcement dates, a graded evidence log, competitor store/review/terms benchmarking, and an obligation register mapped onto named screen sections; it hands the section map to `weft-korean-ui` rather than choosing components |
 | [`skills/weft-korean-ui/SKILL.md`](skills/weft-korean-ui/SKILL.md) | Structuring a Korean-market app before writing screens: home archetype, CTA and overlay choice, form and list/state conventions, and Korean text and number rendering (particles, `tnum` amounts, links); it links the house rules in `weft-ui` and `weft-design-spec` rather than repeating them |
 | [`skills/weft-design-spec/SKILL.md`](skills/weft-design-spec/SKILL.md) | Authoring the app's `DESIGN.md` before screens: Google's DESIGN.md format mapped to `WeftTheme` tokens and `Weft*` components |
 | [`skills/weft-review/SKILL.md`](skills/weft-review/SKILL.md) | Auditing a project against its profile: module boundaries, DI graph, navigation, Swift usage, dependencies |
@@ -75,7 +76,7 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/assetkit/SKILL.md`](skills/assetkit/SKILL.md) | Getting real CC0 3D, 2D, FX, and audio assets with the zero-AI `assetkit` CLI, inspecting a model before binding, and placing the files in the app shells |
 | [`skills/weft-r8/SKILL.md`](skills/weft-r8/SKILL.md) | Shipping a release build: R8 obfuscation, DEX and resource shrinking, app keeps versus library consumer keeps, `keep.xml`, `mapping.txt`, and the device pass that proves it |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The twelve focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The thirteen focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
 ### Ready-to-use prompts
 
@@ -108,6 +109,18 @@ and fill in Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Com
 Do's and Don'ts against the design system recorded in WEFT.md. Lint it with
 npx --yes @google/design.md lint DESIGN.md, fix any errors and explain any remaining warnings,
 and make every screen follow it through LocalWeftTheme tokens rather than literals.
+```
+
+**Research a new app's domain before anyone draws a screen:**
+
+```text
+Use skills/weft-product-research. For this app idea, give me the research brief: the six frame
+fields, the domain tuple with the statutes and articles that apply and the date you read each,
+the obligation register with evidence grades, and the section map in flow order with each
+section's escape hatch. Benchmark two direct competitors, two adjacent products, two leaders,
+and two anti-patterns, and tell me what you rejected and why. List what you could not verify
+and what would settle it. Then hand the section map to skills/weft-korean-ui for the screen
+prescription; do not choose components in the research step.
 ```
 
 **Structure a Korean-market screen before writing it:**
