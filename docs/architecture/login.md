@@ -167,7 +167,8 @@ consumer. It is a small `StatefulLoginStorage` over a `SecureStore` and follows 
 
 The adapter is app-owned, so its tests run in the app build and not in the root `verify` task;
 `SecureStoreLoginKeyTest` in `weft-biometrics` covers the shared key and payload contract both sides
-rely on. The demo gains the adapter once a `0.5.0` snapshot with `StatefulLoginStorage` is published.
+rely on. `StatefulLoginStorage` has been published since `0.5.0`, so the adapter can be written
+against a released artifact; the demo does not carry one yet.
 
 ## Dependency versions and references
 

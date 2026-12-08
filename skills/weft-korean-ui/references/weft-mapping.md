@@ -1,14 +1,16 @@
 # Mapping Korean UI patterns onto Weft
 
-Verified against `run-spot/Weft@main` (`58951d4`, 2026-12-08, after PR #84 and #85):
+Verified against `run-spot/Weft@main` (`eeaf451`, 2026-12-09, after PR #96):
 `weft-core/.../designsystem/*`, `weft-designsystem/montage/.../MontageDesignSystem.kt`,
 `weft-designsystem/material3/.../Material3DesignSystem.kt`,
 `weft-designsystem/miuix/.../MiuixDesignSystem.kt`, `harness/dependency-policy.json`,
 `demo/demo-core/.../DemoComponents.kt`. The designsystem package of `:weft-core` last changed at
 `63986bc` (PR #80), apart from a comment added in PR #83: PR #74 added `WeftAnnotatedText` and
 `WeftTextRole.Amount`, #76 the list row, chip, skeleton and state view, #79 the bottom navigation,
-and #80 the persistent sheet. All of them are on `main` and ship in `0.5.0`; the published `0.4.4`
-has none of them. The rest of §1 was verified at `4f50358` and has not changed since.
+and #80 the persistent sheet. All of them are on `main` and have shipped since `0.5.0`; `0.4.4` and
+earlier have none of them. The rest of §1 was verified at `4f50358` and has not changed since,
+except the Montage scaffold's bottom-bar handling, which changed at `142718c` (PR #92) and is
+recorded in the `WeftScaffold` row and §2.3.
 
 Code samples use English labels because tracked repository text must be English; screen copy on a
 Korean product is Korean of the same shape.
@@ -22,7 +24,7 @@ Korean product is Korean of the same shape.
 | `WeftTextField` | `(value, onValueChange, modifier, placeholder, enabled, singleLine)` | Montage text field, `maxLines` 1 or unbounded |
 | `WeftSwitch` | `(checked, onCheckedChange, modifier, enabled)` | drawn with foundation (44×26dp) |
 | `WeftCard` | `(modifier, onClick: (() -> Unit)?, content: ColumnScope.() -> Unit)` | 16dp radius, `backgroundElevatedNormal`, 16dp padding |
-| `WeftScaffold` | `(modifier, topBar, bottomBar, snackbarHost, contentWindowInsets, content: (PaddingValues) -> Unit)` | **Montage**: outer `Column` applies `contentWindowInsets`, so both bars sit inside the safe area and **content receives `PaddingValues(0.dp)`**; snackbar host gets `navigationBarsPadding() + imePadding()`. **Material3**: `Scaffold` gives `contentWindowInsets` to the content only, so bars are unpadded and the app pads them; **MIUIX** passes the same parameter to `MiuixScaffold`, whose internal inset handling is not vendored here (pad the bar, then confirm on a MIUIX build) |
+| `WeftScaffold` | `(modifier, topBar, bottomBar, snackbarHost, contentWindowInsets, content: (PaddingValues) -> Unit)` | **Montage**: outer `Column` applies the top and side insets; a `bottomBar` sits on the window's bottom edge, **outside the safe area**, and **the content receives `PaddingValues(bottom = bottom bar height)`** (zero without a bar), so the bar carries its own `navigationBarsPadding()` and the content must consume the bottom padding; the content subtree sees the bottom inset as consumed; snackbar host gets `navigationBarsPadding() + imePadding()` when there is no bar, `imePadding()` plus the bar height when there is one. **Material3**: `Scaffold` gives `contentWindowInsets` to the content only and pads the content by the bar height, so bars are unpadded and the app pads them; **MIUIX** passes the same parameter to `MiuixScaffold`, whose internal inset handling is not vendored here (pad the bar, then confirm on a MIUIX build) |
 | `WeftTopBar` | `(title, modifier, navigationIcon: (@Composable () -> Unit)?, actions: RowScope.() -> Unit)` | **Montage**: 56dp, surface background, left title `title1Bold`, `maxLines = 1`. **Material3/MIUIX**: their own `TopAppBar`, so their own height and type |
 | `WeftDivider` | `(modifier)` | 1dp `lineNormalNeutral` |
 | `WeftSurface` | `(modifier, color, shape, content: @Composable () -> Unit)` | clip to shape (default 16dp) + background |
@@ -138,9 +140,11 @@ WeftScaffold(
 }
 ```
 
-With Montage, `inner` is zero (the frame applies insets itself and pads the bars); with Material3 and
-MIUIX the content receives real padding and the bar needs its own. Always apply `inner` so the same
-screen is portable.
+With Montage, `inner` carries the bottom bar's measured height and nothing else (the frame applies
+the top and side insets itself, and the bar sits on the window edge); with Material3 and MIUIX the
+content receives real top and bottom padding too. In every leaf the bar must carry its own
+`navigationBarsPadding()` unless it is `WeftBottomNavigation`, which draws the inset itself. Always
+apply `inner` so the same screen is portable.
 
 ### 2.4 List row (one or two lines, right-aligned amount)
 

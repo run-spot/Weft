@@ -132,7 +132,7 @@ screen-level evidence behind it.
 
 | Leaf | `scaffold` behaviour | What the app does |
 | --- | --- | --- |
-| Montage | Applies `contentWindowInsets` to its own `Column`, passes the content `PaddingValues(0.dp)` (`MontageDesignSystem.kt`) | Nothing: the `topBar`/`bottomBar` slots are already inside the safe area, so `navigationBarsPadding()` inside the bar is a no-op |
+| Montage | Applies the top and side insets to its own `Column`; a `bottomBar` sits on the window's bottom edge and the content receives `PaddingValues(bottom = bottom bar height)` (`MontageDesignSystem.kt`, PR #92) | Pad the bar with `Modifier.navigationBarsPadding()` (and `imePadding()` when the bar holds input) unless it is `WeftBottomNavigation`, which draws its own gesture-bar inset; apply the content's bottom padding or the last row hides behind the bar |
 | Material3 | `Scaffold` hands `contentWindowInsets` to the content only (`Material3DesignSystem.kt`) | Pad the bar itself: `Modifier.navigationBarsPadding()` and `imePadding()` on the bar container |
 | MIUIX | The leaf passes `contentWindowInsets` to `MiuixScaffold` exactly as Material3 passes it to `Scaffold` (`MiuixDesignSystem.kt`); the MIUIX library itself is not vendored here, so whether it pads the bar slots is unverified | Pad the bar as for Material3 — double padding is visible, missing padding is broken — and confirm on a MIUIX build |
 

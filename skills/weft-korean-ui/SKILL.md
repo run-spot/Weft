@@ -12,11 +12,12 @@ It complements [`../weft-ui/SKILL.md`](../weft-ui/SKILL.md) (how to write a Weft
 `DESIGN.md`); it never replaces them.
 
 Read this file, then the reference the current step names. Do not invent component names: every
-`Weft*` symbol below exists in `:weft-core` on `run-spot/Weft@main` (verified 2026-12-08 against
-`main@58951d4`, after PR #84 and #85; the designsystem package of `:weft-core` last changed at
-`63986bc`, PR #80, apart from a comment in PR #83). The list row, chip, skeleton, state view,
-annotated text, amount role, bottom navigation and persistent sheet arrived in PR #74, #76, #79 and
-#80: they are on `main` and ship in `0.5.0`, and the published `0.4.4` has none of them.
+`Weft*` symbol below exists in `:weft-core` on `run-spot/Weft@main` (verified 2026-12-09 against
+`main@eeaf451`, after PR #96; the designsystem package of `:weft-core` last changed at `63986bc`,
+PR #80, apart from a comment in PR #83). The list row, chip, skeleton, state view, annotated text,
+amount role, bottom navigation and persistent sheet arrived in PR #74, #76, #79 and #80: they are on
+`main` and have shipped since `0.5.0`, and `0.4.4` and earlier have none of them. The Montage
+scaffold's bottom-bar handling changed at `142718c` (PR #92) and is recorded in the CTA section.
 
 **Copy in this file is English.** Tracked text in this repository must be English, so the code
 samples and label examples here are English. A Korean screen uses Korean copy of the same shape,
@@ -182,12 +183,14 @@ anti-pattern below.
   checkout, filter result count). Place it in `WeftScaffold(bottomBar = …)`,
   `Modifier.fillMaxWidth()`.
 - **The inset recipe around that bar is leaf-specific, and it is the most common inset bug here.**
-  Montage's scaffold applies `contentWindowInsets` to its own `Column` and hands the content
-  `PaddingValues(0.dp)`, so a `bottomBar` is already inside the safe area and a
-  `navigationBarsPadding()` inside it is a no-op. The Material3 and MIUIX scaffolds hand
-  `contentWindowInsets` to the content only, so there the app must pad the bar itself with
-  `navigationBarsPadding()` and `imePadding()`. Do not write one recipe for all three leaves;
-  [`../weft-ui/SKILL.md`](../weft-ui/SKILL.md) owns the screen-level inset rules.
+  Montage's scaffold applies the top and side insets on its own `Column` and keeps a `bottomBar` on
+  the window's bottom edge, outside the safe area (PR #92), so a bar the screen composes needs
+  `navigationBarsPadding()`; the content slot receives the bar's measured height as
+  `PaddingValues(bottom = …)`, so apply `innerPadding` or the last row ends up behind the bar. A scaffold with no bottom bar keeps
+  the whole inset. The Material3 and MIUIX scaffolds hand `contentWindowInsets` to the content only,
+  so there the app pads the bar as well. `WeftBottomNavigation` draws its own gesture-bar inset, so
+  only a bar the screen composes itself adds the padding. Do not write one recipe for all three
+  leaves; [`../weft-ui/SKILL.md`](../weft-ui/SKILL.md) owns the screen-level inset rules.
 - **In-flow CTA** when the action belongs to one block of content and the block is the whole screen.
 - **No CTA at all** for a single-choice screen or a fixed-length input (Toss removed the confirm
   button for the resident registration number and the mobile number and measured no loss). One tap
@@ -343,8 +346,8 @@ How it maps to Weft today: there is no onboarding component and no pager, and th
 step is a normal `WeftScaffold` route, the gate evaluation is app logic in the graph (one
 `FirstRunGate`), the progress line is `WeftText(Caption)`, and the coachmark is a `WeftBottomSheet`
 with one primary and one dismiss action. `WeftPersistentSheet` (a coachmark over a map or a list),
-`WeftStateView` (a step's empty/error), and `WeftChip` (a choice step) are on `main` now — 0.5.0
-ships them and the published 0.4.4 does not have them; on an earlier release compose them from
+`WeftStateView` (a step's empty/error), and `WeftChip` (a choice step) are on `main` now — `0.5.0`
+and later ship them and `0.4.4` does not have them; on 0.4.4 or earlier compose them from
 `WeftSurface` + `WeftText`, and keep [references/weft-mapping.md](references/weft-mapping.md) as the
 record of what the installed release actually declares. Name `WeftOnboardingPager` as a gap instead
 of pasting a third-party pager into a screen.

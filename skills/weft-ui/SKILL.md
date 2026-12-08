@@ -49,7 +49,9 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 
 | Need | Component |
 | --- | --- |
-| Text | `WeftText(text, role = WeftTextRole.Title/Body/Label/Caption/Headline/Display, color, maxLines, overflow, textAlign)` |
+| Text | `WeftText(text, role = WeftTextRole.Title/Body/Label/Caption/Headline/Display/Amount, color, maxLines, overflow, textAlign)` |
+| Rich text | `WeftAnnotatedText(text: AnnotatedString, role, color, inlineContent, lineBreak)` for spans, inline content, and Korean particles or links |
+| Amount | `WeftText(text, role = WeftTextRole.Amount)` for a price, a quantity, or a balance: tabular figures on every leaf, never a hand-set `fontFeatureSettings` |
 | Action | `WeftButton(text, onClick, enabled, variant = Primary/Secondary/Text)` |
 | Input | `WeftTextField(value, onValueChange, placeholder, enabled, singleLine)` |
 | Toggle | `WeftSwitch(checked, onCheckedChange, enabled)` |
@@ -57,10 +59,24 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Top bar | `WeftTopBar(title, navigationIcon, actions)` |
 | Separator | `WeftDivider()` |
 | Background | `WeftSurface(color, shape) { ... }` |
+| List row | `WeftListItem(headline, supporting, leading, trailing, showsChevron, divider, onClick)`; a static row passes `onClick = null` |
+| Choice | `WeftChip(label, selected, onClick, enabled)`; `selected` is also the accessibility state |
+| Loading | `WeftSkeleton(modifier)`; the caller sets size, count, and layout, and nothing is announced to a screen reader |
+| Empty/error state | `WeftStateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)` |
+| Bottom navigation | `WeftBottomNavigation(items: List<WeftNavItem>, selectedIndex, onSelect)`; two to five items, and `WeftNavItem(label, icon)` takes the app's own `ImageVector` |
 | Screen frame | `WeftScaffold(topBar, bottomBar, snackbarHost, contentWindowInsets) { innerPadding -> ... }` |
 | Modal sheet | `WeftBottomSheet(visible, onDismissRequest) { ... }` |
+| Persistent sheet | `WeftPersistentSheet(expanded, onExpandedChange, peekHeight = 96.dp) { ... }` over a map or a game surface: no scrim and no back interception |
 | Dialog | `WeftDialog(visible, onDismissRequest, title, text, confirmButton, dismissButton)` |
 | Feedback bar | `WeftSnackbarHost(rememberWeftSnackbarState())` + `state.show(...)` |
+
+The rows above are the design-system contract of the published release plus the core-only
+`WeftPersistentSheet`. A row, a chip, a skeleton, a state view, a bottom bar, a persistent sheet, rich
+text, and the `Amount` role are components, not compositions: build the screen from them instead of
+hand-drawing the row's inset and separator, the chip's press state, or a tabular figure.
+[`../weft-korean-ui/references/weft-mapping.md`](../weft-korean-ui/references/weft-mapping.md) records
+the declared signature and each leaf's current rendering for every one of them, and its §5 lists what
+the contract still lacks (an icon set, a badge, a segmented control, a search field).
 
 Spacing, layout, scrolling, and alignment come from Compose foundation (`Column`, `Row`,
 `LazyColumn`, `Modifier.verticalScroll`, `Modifier.padding`), which is an approved foundation. If a
@@ -155,8 +171,11 @@ Rules that keep the safe area intact:
 - Keep `contentWindowInsets = WindowInsets.safeDrawing` unless a screen has a specific reason, such
   as a full-bleed map or camera preview. A full-bleed surface still places its controls inside the
   padding.
-- A bottom bar or floating action that must clear the gesture bar keeps `Modifier.navigationBarsPadding()`
-  when it is not already inside a scaffold slot.
+- A bottom bar or floating action that must clear the gesture bar keeps `Modifier.navigationBarsPadding()`.
+  A bar passed to a scaffold's `bottomBar` slot now sits on the window's bottom edge, so it needs that
+  padding in every leaf; `WeftBottomNavigation` draws the gesture-bar inset itself, so only a bar you
+  compose yourself adds it. With such a bar, the content slot receives the bar's measured height as
+  `innerPadding` bottom, so the last row reaches the bar and not the gesture area.
 - A screen with a keyboard applies `Modifier.imePadding()` to its input area, or to the scroll
   container that holds it, so the keyboard does not cover the field. A snackbar gets the same
   treatment from `WeftScaffold`'s `snackbarHost` slot.
