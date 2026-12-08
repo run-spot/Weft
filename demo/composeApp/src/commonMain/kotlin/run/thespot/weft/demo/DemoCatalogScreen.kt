@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
@@ -28,6 +29,8 @@ import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBar
 import run.thespot.weft.core.map.MapPlugin
+import run.thespot.weft.demo.core.DemoBackButton
+import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoSession
@@ -36,11 +39,16 @@ import run.thespot.weft.demo.core.DemoValueRow
 import run.thespot.weft.demo.core.WeftDemoEntry
 
 /**
- * The catalog: every demo entry the app collected from Koin, in [WeftDemoEntry.order].
+ * The catalog: every demo entry the app collected from Koin, in [WeftDemoEntry.order], under the
+ * cluster that order belongs to.
  *
  * The screen names no feature module. A module that binds a [WeftDemoEntry] appears here on the next
  * launch, which is the point of the module-per-capability layout: the demo app is a shell around
  * registrations it does not know.
+ *
+ * The home is a status strip, then the clusters, then the explanation: what the app runs is one
+ * glance at the top, the twelve demos read as five groups instead of a flat list, and the paragraph
+ * about how a demo is contributed sits where a reader who wants it can find it.
  */
 @Composable
 internal fun DemoCatalogScreen(
@@ -49,6 +57,11 @@ internal fun DemoCatalogScreen(
     onOpen: (WeftDemoEntry) -> Unit,
 ) {
     val sorted = remember(entries) { entries.sortedBy { it.order } }
+    val clustered = remember(sorted) {
+        CatalogClusters
+            .map { cluster -> cluster to sorted.filter { it.order in cluster.orders } }
+            .filter { (_, members) -> members.isNotEmpty() }
+    }
     val weft = LocalWeft.current
     val theme = LocalWeftTheme.current
     val installedProvider = if (weft.getOrNull<MapPlugin>() != null) session.mapProvider?.label else null
@@ -63,43 +76,71 @@ internal fun DemoCatalogScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
-                WeftCard(modifier = Modifier.fillMaxWidth()) {
-                    WeftText("Capability catalog", role = WeftTextRole.Headline)
-                    Spacer(Modifier.height(8.dp))
+            item(key = "status") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DemoPill(theme.designSystemId, DemoTone.Notice)
+                    DemoPill(session.gameEngine.label, DemoTone.Neutral)
+                    DemoPill("${sorted.size} demos", DemoTone.Success)
+                }
+            }
+
+            clustered.forEach { (cluster, members) ->
+                item(key = "cluster-${cluster.label}") {
                     WeftText(
-                        text = "Each capability module contributes its own demo screen through Koin. " +
-                            "The app collects them with getAll<WeftDemoEntry>() and lists them here.",
-                        role = WeftTextRole.Body,
+                        text = cluster.label,
+                        role = WeftTextRole.Caption,
+                        modifier = Modifier.padding(start = 2.dp, top = 6.dp),
                     )
-                    Spacer(Modifier.height(14.dp))
-                    DemoValueRow("design system", theme.designSystemId)
-                    Spacer(Modifier.height(6.dp))
-                    DemoValueRow("game engine", session.gameEngine.label)
-                    Spacer(Modifier.height(6.dp))
+                }
+                items(members, key = { it.id }) { entry ->
+                    DemoEntryCard(entry = entry, onClick = { onOpen(entry) })
+                }
+            }
+
+            item(key = "about") {
+                DemoCard(
+                    title = "About this catalog",
+                    caption = "Each capability module contributes its own demo screen through Koin.",
+                    details = "The app collects them with getAll<WeftDemoEntry>() and lists them here. A " +
+                        "demo module is a Gradle module plus one @Single(binds = [WeftDemoEntry::class]) " +
+                        "binding - nothing in the list is hard-coded.",
+                ) {
                     DemoValueRow("map provider", installedProvider?.let { "$it installed" } ?: "not installed")
-                    Spacer(Modifier.height(6.dp))
-                    DemoValueRow("demos discovered", sorted.size.toString())
                     Spacer(Modifier.height(6.dp))
                     DemoValueRow("health checks", weft.healthChecks().size.toString())
                 }
             }
-
-            items(sorted, key = { it.id }) { entry ->
-                DemoEntryCard(entry = entry, onClick = { onOpen(entry) })
-            }
-
-            item {
-                Spacer(Modifier.height(4.dp))
-                WeftText(
-                    text = "A demo module is a Gradle module plus one @Single(binds = [WeftDemoEntry::class]) " +
-                        "binding. Nothing in this list is hard-coded.",
-                    role = WeftTextRole.Caption,
-                )
-            }
         }
     }
 }
+
+/**
+ * One home cluster: a heading and the `WeftDemoEntry.order` range its demos occupy.
+ *
+ * The order already carries the cluster - the twelve demos occupy 10 to 81 in five bands - so the
+ * catalog reads the groups out of the order instead of asking every feature module for a category,
+ * and a new module joins a cluster by picking an order inside its band. The bands are contiguous,
+ * so every order lands in exactly one cluster.
+ */
+private class CatalogCluster(val label: String, val orders: IntRange)
+
+/**
+ * The clusters the home shows, in reading order.
+ *
+ * `design-system` (10) and `webview` (20) share the first band: both are about the UI surface the
+ * app itself draws, one showing the components and one showing the view that fills a page.
+ */
+private val CatalogClusters = listOf(
+    CatalogCluster("Interface", Int.MIN_VALUE..29),
+    CatalogCluster("Map and navigation", 30..49),
+    CatalogCluster("Platform", 50..69),
+    CatalogCluster("Commerce", 70..79),
+    CatalogCluster("Media and security", 80..Int.MAX_VALUE),
+)
 
 /** One catalog row: badge, title, subtitle, and the capability tag. */
 @Composable
@@ -122,7 +163,13 @@ private fun DemoEntryCard(
                 WeftText(entry.subtitle, role = WeftTextRole.Caption)
             }
             Spacer(Modifier.width(10.dp))
-            WeftText("›", role = WeftTextRole.Title)
+            // The chevron is an affordance, not a value: it is drawn with the caption's weight instead
+            // of the title's, and the card's own clickable role already announces that it opens.
+            WeftText(
+                text = "›",
+                role = WeftTextRole.Caption,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
         }
     }
 }
@@ -134,9 +181,7 @@ internal fun MissingDemoScreen(onBack: () -> Unit) {
         topBar = {
             WeftTopBar(
                 title = "Weft Demo",
-                navigationIcon = {
-                    WeftButton(text = "Back", onClick = onBack, variant = WeftButtonVariant.Text)
-                },
+                navigationIcon = { DemoBackButton(onBack = onBack) },
             )
         },
     ) { innerPadding ->
@@ -177,7 +222,14 @@ private fun DemoCatalogScreenPreview() {
         DemoCatalogScreen(
             entries = listOf(
                 PreviewDemoEntry(
-                    id = "preview",
+                    id = "preview-ui",
+                    title = "Design system",
+                    subtitle = "Switch between Montage, Material 3 and MIUIX at runtime.",
+                    badge = "UI",
+                    order = 10,
+                ),
+                PreviewDemoEntry(
+                    id = "preview-bevy",
                     title = "Bevy game engine",
                     subtitle = "Run a Rust Bevy app inside a Weft screen.",
                     badge = "BEVY",

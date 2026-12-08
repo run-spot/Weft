@@ -17,7 +17,7 @@ public class PlatformDemoEntry(
     override val subtitle: String =
         "Login, push, live activity and the Unity game engine: contract status and what each one needs."
 
-    override val badge: String = "PLATFORM"
+    override val badge: String = "PLAT"
 
     override val order: Int = 60
 

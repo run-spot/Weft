@@ -35,6 +35,7 @@ import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
+import run.thespot.weft.demo.core.formatClockUtc
 import run.thespot.weft.sensor.gps.GpsException
 import run.thespot.weft.sensor.gps.GpsLocation
 import run.thespot.weft.sensor.gps.GpsPlugin
@@ -154,7 +155,9 @@ internal fun SensorsDemoScreen(onBack: () -> Unit) {
 
         DemoCard(
             title = "Permissions",
-            caption = "The demo asks the platform itself: location for GPS, Bluetooth (and location on Android 11 and older) for the scan. A denied permission surfaces below as PERMISSION_REQUIRED.",
+            caption = "The demo asks the platform itself: location for GPS, Bluetooth (and location on " +
+                "Android 11 and older) for the scan.",
+            details = "A denied permission surfaces below as PERMISSION_REQUIRED, not as a missing fix.",
         ) {
             SensorPermissionScope.entries.forEach { scope ->
                 PermissionRow(
@@ -232,7 +235,7 @@ internal fun SensorsDemoScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 DemoValueRow("bearing", current.bearingDegrees?.let { "${it.toFixed(1)}°" } ?: "-")
                 Spacer(Modifier.height(6.dp))
-                DemoValueRow("timestamp", current.timestampMillis.toString())
+                DemoValueRow("timestamp", formatClockUtc(current.timestampMillis))
             }
             gpsFailure?.let { message ->
                 Spacer(Modifier.height(10.dp))

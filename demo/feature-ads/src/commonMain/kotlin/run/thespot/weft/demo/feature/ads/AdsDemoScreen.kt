@@ -1,8 +1,11 @@
 package run.thespot.weft.demo.feature.ads
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +33,8 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoEmptyState
+import run.thespot.weft.demo.core.DemoOptionRow
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
@@ -90,20 +95,20 @@ internal fun AdsDemoScreen(
             title = "Ad configuration",
             caption = "The demo ships no AdMob account: every placement below requests one of Google's " +
                 "published sample ad units, which always return a test ad.",
+            details = "A real app installs its own AdMob application ID (Android manifest meta-data, iOS " +
+                "Info.plist) and requests its own unit IDs.",
         ) {
             DemoValueRow("ad network", "Google Mobile Ads")
             Spacer(Modifier.height(6.dp))
-            DemoValueRow("banner unit", demoBannerAdUnitId)
-            Spacer(Modifier.height(6.dp))
-            DemoValueRow("interstitial unit", demoInterstitialAdUnitId)
-            Spacer(Modifier.height(6.dp))
-            DemoValueRow("rewarded unit", demoRewardedAdUnitId)
-            Spacer(Modifier.height(8.dp))
-            WeftText(
-                text = "A real app installs its own AdMob application ID (Android manifest " +
-                    "meta-data, iOS Info.plist) and requests its own unit IDs.",
-                role = WeftTextRole.Caption,
-            )
+            // An ad unit id is a value a reviewer copies into the vendor console, so the three rows
+            // are selectable as one block instead of ellipsized and untouchable.
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DemoValueRow("banner unit", demoBannerAdUnitId)
+                    DemoValueRow("interstitial unit", demoInterstitialAdUnitId)
+                    DemoValueRow("rewarded unit", demoRewardedAdUnitId)
+                }
+            }
         }
 
         DemoCard(
@@ -112,23 +117,20 @@ internal fun AdsDemoScreen(
         ) {
             DemoValueRow("load state", loadState.describe())
             Spacer(Modifier.height(10.dp))
-            WeftAdSize.entries.forEach { size ->
-                WeftButton(
-                    text = if (size == bannerSize) "${size.name} (selected)" else size.name,
-                    onClick = { bannerSize = size },
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = if (size == bannerSize) {
-                        WeftButtonVariant.Primary
-                    } else {
-                        WeftButtonVariant.Secondary
-                    },
-                )
-                Spacer(Modifier.height(8.dp))
-            }
+            // The preview sits above the sizes: a bigger format then grows the card downwards
+            // instead of pushing the control that chose it off the screen.
             WeftAdBanner(
                 state = bannerState,
                 modifier = Modifier.fillMaxWidth(),
                 onEvent = record,
+            )
+            Spacer(Modifier.height(10.dp))
+            DemoOptionRow(
+                label = "banner size",
+                options = WeftAdSize.entries,
+                selected = bannerSize,
+                optionLabel = { it.name },
+                onSelect = { bannerSize = it },
             )
             Spacer(Modifier.height(8.dp))
             DemoPill(
@@ -179,11 +181,17 @@ internal fun AdsDemoScreen(
 
         DemoCard(
             title = "Event log",
-            caption = "Events are for analytics. A screen renders state, not events, because an event can " +
-                "be missed while the app is in the background.",
+            caption = "Events are for analytics.",
+            details = "A screen renders state, not events, because an event can be missed while the app " +
+                "is in the background.",
         ) {
             if (events.isEmpty()) {
-                WeftText("No ad event yet.", role = WeftTextRole.Caption)
+                DemoEmptyState(
+                    text = "No ad event yet. Loading a full-screen placement is what an event log " +
+                        "gets first.",
+                    actionLabel = "Load interstitial",
+                    onAction = { interstitial.load() },
+                )
             } else {
                 events.forEach { line ->
                     WeftText(line, role = WeftTextRole.Caption)
@@ -201,6 +209,10 @@ private fun FullScreenAdControls(
     loadLabel: String,
     showLabel: String,
 ) {
+    // A load is the one step here that takes a round trip to the network, so it is the one place the
+    // page can report progress: the button says what is happening and stops taking taps, and its
+    // full width keeps the card from moving while the label changes.
+    val loading = state.phase == WeftAdPhase.Loading
     DemoValueRow("phase", state.phase.name)
     Spacer(Modifier.height(6.dp))
     DemoValueRow(
@@ -209,9 +221,10 @@ private fun FullScreenAdControls(
     )
     Spacer(Modifier.height(10.dp))
     WeftButton(
-        text = loadLabel,
+        text = if (loading) "Loading…" else loadLabel,
         onClick = { controller.load() },
         modifier = Modifier.fillMaxWidth(),
+        enabled = !loading,
         variant = WeftButtonVariant.Secondary,
     )
     Spacer(Modifier.height(8.dp))

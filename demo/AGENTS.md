@@ -40,8 +40,20 @@ AdMob application ID, the Play Billing and biometric Activity wiring on Android,
   the missing plugin as a normal state, because a `@Preview` runtime installs only a design system.
 - Every UI composable carries an `@Preview` that renders through `DemoPreview` (a Montage runtime
   with no Koin graph), and every screen sits in `DemoPage`'s frame: text-only screens scroll whole,
-  and a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
-  its height while the panel beside it scrolls.
+  a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
+  its height while the panel beside it scrolls, and a screen whose main action the user starts there
+  passes that action to `DemoPage`'s `bottomBar` slot so it stays out of the scrolling panel.
+- A screen composes the shared controls in `:demo-core` instead of drawing its own: `DemoOptionRow`
+  for a choice, `DemoSwatchRow` for a colour, `DemoTextField` for a labelled field, `DemoSwitchRow`
+  for a setting, `DemoEmptyState` for an empty list, and `DemoDestructiveDialog` before a step that
+  cannot be undone.
+- An empty state offers its action only when the screen has no fixed action bar: a page whose main
+  action already sits in `bottomBar` passes the text-only `DemoEmptyState`, so one command never has
+  two buttons.
+- A card states one sentence and folds the rest: `DemoCard`'s `caption` is what the card is, and
+  `details` holds the part only a reader who asks for it needs, behind `Show details`.
+- A screen whose surface carries the page (the map, the game scene) passes a larger `viewportShare`
+  to `DemoPage`, so the surface reads as the page and the controls as the sheet under it.
 
 ## Verification
 
