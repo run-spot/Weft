@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.UIKit.UIGraphicsImageRenderer
+import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
 import platform.UIKit.UIImagePNGRepresentation
@@ -100,7 +101,12 @@ internal class IosWeftImageProcessor : WeftImageProcessor {
             width = target.width.toDouble(),
             height = target.height.toDouble(),
         )
-        return UIGraphicsImageRenderer(size = rendererSize).imageWithActions {
+        // A renderer's default format carries the screen's scale (3.0 on a modern iPhone), and the
+        // renderer multiplies everything it draws by that scale: asking for 2048 points wrote a
+        // 6144-pixel image whose width and height no longer matched what the app was told. Pinning
+        // the scale to 1 keeps the rect, the renderer, and the encoded pixels in the same unit.
+        val format = UIGraphicsImageRendererFormat().apply { scale = 1.0 }
+        return UIGraphicsImageRenderer(size = rendererSize, format = format).imageWithActions {
             this@redrawn.drawInRect(bounds)
         }
     }
