@@ -15,6 +15,7 @@ internal object CapabilityRegistry {
         "NaverMapWeftContribution" to "MapPlugin",
         "SupabaseLoginWeftContribution" to "LoginPlugin", "SupabaseLoginKoinModule" to "LoginPlugin",
         "FirebasePushWeftContribution" to "PushPlugin", "FirebasePushKoinModule" to "PushPlugin",
+        "WeftAnalyticsWeftContribution" to "AnalyticsPlugin", "WeftAnalyticsKoinModule" to "AnalyticsPlugin",
         "MontageDesignSystemWeftContribution" to "WeftDesignSystem", "MontageDesignSystemKoinModule" to "WeftDesignSystem",
         "Material3DesignSystemWeftContribution" to "WeftDesignSystem", "Material3DesignSystemKoinModule" to "WeftDesignSystem",
         "MiuixDesignSystemWeftContribution" to "WeftDesignSystem", "MiuixDesignSystemKoinModule" to "WeftDesignSystem",

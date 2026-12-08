@@ -383,6 +383,8 @@ CAPABILITY_PLUGIN_TYPES: dict[str, str] = {
     "SupabaseLoginKoinModule": "LoginPlugin",
     "FirebasePushWeftContribution": "PushPlugin",
     "FirebasePushKoinModule": "PushPlugin",
+    "WeftAnalyticsWeftContribution": "AnalyticsPlugin",
+    "WeftAnalyticsKoinModule": "AnalyticsPlugin",
     "MontageDesignSystemWeftContribution": "WeftDesignSystem",
     "MontageDesignSystemKoinModule": "WeftDesignSystem",
     "Material3DesignSystemWeftContribution": "WeftDesignSystem",
@@ -407,6 +409,7 @@ PLUGIN_SYMBOL_TYPES: dict[str, str] = {
     "Material3DesignSystem": DESIGN_SYSTEM_TYPE,
     "MiuixDesignSystem": DESIGN_SYSTEM_TYPE,
     "UnityGame": "WeftGameEngine",
+    "WeftAnalytics": "AnalyticsPlugin",
 }
 DI_ALLOW_SHARED_BINDING_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_SHARED_BINDING[ \t]*:[ \t]*\S")
 DI_ALLOW_DETACHED_CONTRIBUTION_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_DETACHED_CONTRIBUTION[ \t]*:[ \t]*\S")

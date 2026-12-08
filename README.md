@@ -242,6 +242,7 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 | `:weft-media` | `weft-media` | System photo picker and camera with one resize and re-encode step: Android `PickVisualMedia`/`TakePicture` + `Bitmap`, iOS `PHPickerViewController`/`UIImagePickerController` + `UIImage`, Desktop ImageIO | ✓ | ✓ | unsupported | unsupported |
 | `:weft-biometrics` | `weft-biometrics` | `BiometricPrompt`/`LAContext` prompt plus an Android Keystore and iOS Keychain secure store, with an app-supplied Desktop store and explicit `Unsupported` runtimes | ✓ | ✓ | — | — |
 | `:weft-share` | `weft-share` | System share sheet (Android chooser with `FileProvider` files, iOS `UIActivityViewController`, the AWT clipboard on Desktop, `navigator.share` on the Web) plus the `URI -> NavKey` deep-link bridge with patterns, guards, and a host-aware handler | ✓ | ✓ | clipboard | provider |
+| `:weft-analytics` | `weft-analytics` | `AnalyticsPlugin` over Firebase Analytics and Crashlytics on Android, Firebase Analytics on iOS, `gtag` on the Web, and a no-sink Desktop adapter: events, screens, identity, provider limits, consent buffering, and a previous-run crash sentinel | ✓ | ✓ | no sink | gtag |
 | `:weft-live` | `weft-live` | Live activities: Android Live Update notifications, Apple ActivityKit | ✓ | ✓ | — | — |
 | `:weft-gradle-plugin` | `weft-gradle-plugin` | `run.thespot.weft.verify` — the five `verifyWeft*` tasks | JVM build plugin | | | |
 | `:weft-bom` | `weft-bom` | Version constraints for the libraries above | metadata only | | | |
@@ -327,7 +328,7 @@ scripts/weft.py        profiles / plan / scaffold / verify CLI
 scripts/verify.sh      repo verification: profiles, docs, skills, links, module landmarks
 build-logic/           weft.* Gradle conventions (KMP, Desktop+Wasm, Compose, Koin, publishing)
 weft-core, weft-navigation, weft-designsystem/*, weft-map/*, weft-sensor/*, weft-game/*, weft-login,
-weft-push, weft-bluetooth, weft-webview, weft-billing, weft-live, weft-ads, weft-media, weft-biometrics, weft-share, weft-gradle-plugin, weft-bom
+weft-push, weft-bluetooth, weft-webview, weft-billing, weft-live, weft-ads, weft-media, weft-biometrics, weft-share, weft-analytics, weft-gradle-plugin, weft-bom
 demo/                  local Gradle composite consumer for the modules
 ```
 
@@ -343,6 +344,7 @@ demo/                  local Gradle composite consumer for the modules
 - [Supabase login](docs/architecture/login.md)
 - [Push notifications](docs/architecture/push-notifications.md)
 - [Billing and purchases](docs/architecture/billing.md)
+- [Analytics and crash reporting](docs/architecture/analytics.md)
 - [Apple interop and distribution](docs/architecture/apple-interop.md)
 - [Bridge library contract](docs/architecture/bridge-library.md)
 - [Maven Central publishing](docs/architecture/maven-central-publishing.md)
