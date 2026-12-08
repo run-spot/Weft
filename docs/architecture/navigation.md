@@ -124,6 +124,49 @@ Apps that need the stack shape instead of only its top route read `WeftNavContro
 
 Before this API, callers waited for host readiness by polling `backStackSize()` (`weft-share` polled it every 25 ms). `attached` and `awaitAttached` replace that polling; the two are not the same event as a non-empty stack, because a custom host may attach an empty stack.
 
+## Interceptors: refusing or redirecting a request
+
+`WeftNavController` forwards every `push`, `replaceAll`, and `replaceCurrent` through the `WeftNavInterceptor` list it was constructed with, before the stack changes. An app uses this for conditions it already owns and can answer without suspending: a signed-out session, onboarding that is not finished, a locked vault, a feature the build disabled. `WeftNavController()` (no interceptors) behaves exactly as before.
+
+| | `WeftNavInterceptor` (`:weft-navigation`) | `WeftDeepLinkGuard` (`:weft-share`) |
+| --- | --- | --- |
+| When | before every `push` / `replaceAll` / `replaceCurrent` | after a deep link resolves to a route |
+| Nature | synchronous, on the caller's thread | `suspend` (storage, prompts) |
+| Answer | `Allow` / `Redirect` / `Refuse` | `Allow` / `Hold` / `Block` |
+| Resume | none — the app keeps the route in its own field and retries | `Hold` resumes with `resume()` |
+| Scope | every request, including a catalog tap | external links only |
+
+An interceptor returns one of three answers. `Allow` lets the route enter the stack. `Refuse(reason)` drops the request; `reason` is a stable, low-cardinality code (`vault_locked`, `signed_out`, `feature_disabled`, `interceptor_loop`), not user-facing text. `Redirect(route, origin = Host)` navigates to `route` instead; the original request is dropped, not queued.
+
+Rules the controller enforces:
+
+1. **Attach first.** A request issued before a host attaches is ignored before any interceptor runs, and it does not write `lastRefusal`.
+2. **List order, first veto wins.** With `listOf(A, B)`, `A` runs first; if it refuses or redirects, `B` is not called.
+3. **A redirect is re-checked.** The target runs through the same chain from the start with the redirect's `origin` (`Host` by default), so an interceptor that also guards the replacement still applies.
+4. **The stack changes once.** The chain resolves the final route first; `backStack`, `currentRoute`, and the `backStack` stream then move exactly once. Intermediate redirect targets are never published, so `WeftNavScreenTracker` records no waypoint screens.
+5. **`pop` is not a request.** Interceptors do not run and `lastRefusal` is untouched. A back confirmation belongs in `WeftNavHost(onBack = ...)`.
+6. **Bounded redirects.** At most 8 redirects are followed; the 9th ends the request as `Refused("interceptor_loop")` with the stack unchanged, so an app bug is observable instead of looping.
+
+`WeftNavController.lastRefusal` is Compose state (`mutableStateOf`, `private set`) that records the outcome of the last request: `null` when it passed unchanged, `WeftNavRefusal.Refused(route, reason, origin)` when an interceptor refused it, and `WeftNavRefusal.Redirected(from, to, origin)` when a redirect replaced it. Every request rewrites it, so a banner reads the outcome of the request it just made; `detach` of the attached host clears it, because the record belongs to a stack that no longer exists. There is no clear API of its own — an app dismisses its banner in its own UI state.
+
+An interceptor must not block, suspend, throw for a condition it can answer, or call back into the controller (`push`, `pop`, `replaceAll`, `replaceCurrent`). A thrown exception reaches the caller and leaves the stack unchanged. Conditions that need to wait (a prompt, a network call) belong in `weft-share`'s guard for links, or in the screen holding the route.
+
+```kotlin
+@Single
+class SessionInterceptor(private val session: Session) : WeftNavInterceptor {
+    override fun intercept(route: NavKey, origin: WeftNavOrigin): WeftNavInterception =
+        when {
+            route !is RecordDetailRoute -> WeftNavInterception.Allow
+            session.isSignedIn -> WeftNavInterception.Allow
+            else -> WeftNavInterception.Redirect(SignInRoute)
+        }
+}
+
+val controller = WeftNavController(listOf(SessionInterceptor(session)))
+```
+
+The 1-argument operations stay and pass `WeftNavOrigin.Feature`; the origin-taking overloads exist for callers that know better (`weft-share` passes `DeepLink`). The no-argument constructor stays for subclasses such as `demo`'s `DemoNavigator`, and the new JVM signatures are pinned by `WeftNavBinarySurfaceTest` in `jvmTest` because the repository has no binary-compatibility-validator.
+
 ## Adding a feature, checklist
 
 1. Create `feature/<capability>` and declare `@Serializable ... : NavKey` routes.

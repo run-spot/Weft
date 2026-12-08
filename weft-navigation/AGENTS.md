@@ -8,7 +8,8 @@
 
 - `WeftNavEntry.kt` defines the feature contribution contract; `WeftNavRoute.kt` pairs a route class with its serializer through `weftNavRoute<T>()`.
 - `WeftNavHost.kt` aggregates entries and renders `NavDisplay`; app composition roots collect entries with `koin.getAll<WeftNavEntry>()`.
-- `WeftNavController.kt` provides injected push, pop, and replacement operations, plus read-only `backStack` and `attached` streams, `publishBackStack`, and `awaitAttached` for callers that need the host's stack shape or readiness.
+- `WeftNavController.kt` provides injected push, pop, and replacement operations, plus read-only `backStack` and `attached` streams, `publishBackStack`, and `awaitAttached` for callers that need the host's stack shape or readiness. Its interceptor list and `lastRefusal` report what an app's `WeftNavInterceptor` did with a request.
+- `WeftNavInterceptor.kt` defines the synchronous veto/rewrite contract: `WeftNavInterceptor`, `WeftNavInterception` (`Allow`/`Redirect`/`Refuse`), `WeftNavOrigin` (`Feature`/`DeepLink`/`Push`/`Host`), and `WeftNavRefusal` (`Refused`/`Redirected`).
 - `WeftNavTransitions.kt` defines the default transitions and platform predictive-pop contract.
 
 ## Dependencies
@@ -26,6 +27,7 @@
 - Preserve the RunTheSpot-style 5% push/pop transitions and the platform-specific predictive-pop behavior.
 - Keep Koin and app-specific dependencies out of this artifact.
 - Treat `backStack` as a snapshot: publish a copy on attach, detach, and every mutation, and let a custom host call `publishBackStack` with its actual stack. `currentRoute` stays Compose state (`mutableStateOf`), because screen tracking reads it with `snapshotFlow`; do not replace it with a `StateFlow` delegate.
+- Keep interceptors synchronous, non-blocking, and non-reentrant: they run on the caller's thread before the stack changes, must not call back into the controller, and must not suspend or wait. The chain runs in list order, the first answer that is not `Allow` decides, and the stack changes once for the final route. Do not intercept `pop()`, and do not add a clear API for `lastRefusal` — every request rewrites it and `detach` clears it.
 
 ## Verification
 
