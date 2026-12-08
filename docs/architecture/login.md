@@ -67,7 +67,7 @@ Clear both the Android restore key and the Supabase session when the user signs 
 login.signOut(activity)
 ~~~
 
-`AndroidLoginStorage` uses Android Keystore with AES-GCM and stores its ciphertext under `noBackupFilesDir`. Restore Credentials transfer is handled by Google Play services independently of that app-private session file. `IosLoginStorage` uses the iOS Keychain.
+`AndroidLoginStorage` uses Android Keystore with AES-GCM and stores its ciphertext under `noBackupFilesDir`. Restore Credentials transfer is handled by Google Play services independently of that app-private session file. `IosLoginStorage` uses the iOS Keychain. Neither store deletes its data when a read fails; see [Storage lifetime, lock, and migration](#storage-lifetime-lock-and-migration).
 
 ### Supabase project setup
 
@@ -76,6 +76,98 @@ Supabase Passkey Auth is currently experimental. Enable it in the project's Auth
 Weft registers the Android restore key as a Supabase passkey named `Android restore key`. The current Supabase API does not provide a distinct restore-key type, so it appears in the same passkey inventory as user-created passkeys. The implementation uses Supabase's experimental passkey options, registration, authentication, and deletion endpoints; review provider changes before upgrading or releasing it.
 
 Restore-key creation uses cloud backup when end-to-end encrypted backup is available and retries as device-to-device-only when Android reports that cloud E2EE is unavailable. The key must be cleared locally on sign-out because Credential Manager does not remove it automatically.
+
+## Storage lifetime, lock, and migration
+
+### Availability instead of "signed out"
+
+A store that cannot be read right now is not an empty store. A locked device, a Keychain that
+denies access while the screen is locked, and an Android Keystore key that was invalidated by a
+credentials reset all mean the stored session may still be there. `LoginStorage` cannot express
+that, so the platform stores implement `StatefulLoginStorage`:
+
+~~~kotlin
+val session = login.initialize(activity)
+if (session == null) {
+    when ((login as? StatefulLoginPlugin)?.storageAvailability?.value) {
+        LoginStorageAvailability.Locked -> showUnlockAndRetry()
+        LoginStorageAvailability.Unsupported -> showSignInWithoutPersistence()
+        else -> showSignIn()
+    }
+}
+~~~
+
+`LoginStorageAvailability` has three values: `Available`, `Locked`, and `Unsupported`. A corrupt
+store is reported as `Locked` because the public enum has no separate value; the module keeps the
+distinction internally. Availability is also readable as `StatefulLoginPlugin.storageAvailability`
+after `initialize`.
+
+The lookup is a cast, not a registry type: `Weft` registers one plugin under `LoginPlugin::class`, so
+`weft.getOrNull<StatefulLoginPlugin>()` always returns `null` while
+`weft.get<LoginPlugin>() as? StatefulLoginPlugin` returns the Supabase implementation.
+
+### Behavior changes
+
+1. `initialize` returns `null` and reports `Locked` or `Unsupported` instead of throwing when the
+   store cannot be read. A stored session that is there but undecodable still raises its own
+   `LoginException` (`invalid_response` or `session_invalid`) and is not reported as a storage
+   failure.
+2. The Android store no longer deletes its file when decryption fails. Writes are refused with
+   `LoginException("storage_locked")` while the store is locked, so a session that becomes readable
+   after unlock is not overwritten. Corruption and an invalidated key still allow a fresh sign-in to
+   replace the unreadable data.
+3. iOS write failures raise `LoginException("storage_failure")`, or `"storage_locked"` when the
+   Keychain answers `errSecInteractionNotAllowed`, instead of `IllegalStateException`.
+4. `refreshSession` reports a locked store as `LoginException("storage_locked")` and keeps the
+   in-memory session; `signOut` wraps a storage failure as `"storage_failure"` and still clears the
+   in-memory session.
+
+### Migration (G6)
+
+The app-owned secure store from `weft-biometrics` keeps values under a different Keychain service,
+so adopting it means moving the four stored accounts:
+
+| Account | Holds |
+|---|---|
+| `session` | the Supabase session JSON |
+| `oauth.pkce.verifier` | the PKCE verifier of an in-flight sign-in |
+| `android.restore.passkey.id` | the Supabase passkey id behind the Android restore key |
+| `android.restore.passkey.owner` | the user that passkey belongs to |
+
+The app cannot rebuild the old Keychain service name, because it hashes an internal namespace, so
+`migrateStorage` is the only safe path:
+
+~~~kotlin
+val migrated = (login as StatefulLoginPlugin).migrateStorage(SecureStoreLoginStorage(store))
+~~~
+
+`migrateStorage` reads the four accounts, refuses a target that already holds login data
+(`storage_conflict`), writes and reads the copy back, and only then removes the old accounts. A
+failed write removes the keys it just wrote; a failed removal puts the old values back; either way
+the binding stays on the old store. `releaseStorage()` drops the binding without touching stored
+values.
+
+### App-owned adapter
+
+The adapter that binds `SecureStore` to `LoginStorage` belongs to the app: `weft-login` must not
+depend on `weft-biometrics`, and an adapter inside the library would pull a biometrics SDK into every
+consumer. It is a small `StatefulLoginStorage` over a `SecureStore` and follows these rules.
+
+- Prefix every key (`weft.login.`) so the login values cannot collide with the app's own entries.
+- Treat an empty value as absent: do not write it, and read it back as `null`.
+- Decode with `decodeToString(throwOnInvalidSequence = false)` so damaged bytes surface as a session
+  error instead of a coding exception that escapes the `LoginException` contract.
+- Map `SecureStoreState` to availability: `Available` and `Locked` as they are, and `NotConfigured`
+  and `Unsupported` to `Unsupported`.
+- Wrap `BiometricException` into `LoginException`. `BiometricFailureReason.StorageFailure` covers
+  both a locked and a failed store, so ask `state()` again before choosing `storage_locked` or
+  `storage_failure`.
+- Wrap reads too. `SecureStore` fails `get`, `remove`, and `clear` as well as `put` on a target
+  without a secure store, so an unwrapped read escapes `initialize`'s handling.
+
+The adapter is app-owned, so its tests run in the app build and not in the root `verify` task;
+`SecureStoreLoginKeyTest` in `weft-biometrics` covers the shared key and payload contract both sides
+rely on. The demo gains the adapter once a `0.5.0` snapshot with `StatefulLoginStorage` is published.
 
 ## Dependency versions and references
 

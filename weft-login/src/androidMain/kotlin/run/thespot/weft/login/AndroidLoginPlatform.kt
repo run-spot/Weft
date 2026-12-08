@@ -26,21 +26,25 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import java.io.File
+import java.io.FileNotFoundException
 import java.security.KeyStore
 import java.security.SecureRandom
+import java.security.UnrecoverableKeyException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import android.security.keystore.UserNotAuthenticatedException
 import org.json.JSONObject
 
 /** Encrypted app-private storage backed by Android Keystore and excluded from Android backups. */
 public class AndroidLoginStorage(
     context: Context,
     namespace: String = "default",
-) : LoginStorage {
+) : StatefulLoginStorage {
     private val appContext = context.applicationContext
     private val namespaceId = base64Url(sha256(namespace.encodeToByteArray()))
     private val file = File(appContext.noBackupFilesDir, "weft-login-$namespaceId.bin")
@@ -49,12 +53,12 @@ public class AndroidLoginStorage(
     private val lock = Any()
 
     override public suspend fun get(key: String): String? = synchronized(lock) {
-        readAll().optString(key).takeIf { it.isNotEmpty() }
+        readAll().values.optString(key).takeIf { it.isNotEmpty() }
     }
 
     override public suspend fun put(key: String, value: String) {
         synchronized(lock) {
-            val values = readAll()
+            val values = readForWrite()
             values.put(key, value)
             writeAll(values)
         }
@@ -62,26 +66,96 @@ public class AndroidLoginStorage(
 
     override public suspend fun remove(key: String) {
         synchronized(lock) {
-            val values = readAll()
+            val values = readForWrite()
             values.remove(key)
             writeAll(values)
         }
     }
 
-    private fun readAll(): JSONObject {
-        return runCatching {
-            val encoded = atomicFile.openRead().use { it.readBytes() }
-            require(encoded.size > IV_LENGTH)
+    /**
+     * Reports whether the encrypted file can be read right now.
+     *
+     * It never creates a Keystore key and never deletes the file, so calling it does not change what
+     * a later read sees. A missing file and a file without the key both read as [decideAvailability]
+     * describes.
+     */
+    override public suspend fun availability(): LoginStorageAvailability {
+        val exists = file.exists()
+        val keyPresent = try {
+            aliasPresent()
+        } catch (_: Throwable) {
+            return LoginStorageAvailability.Unsupported
+        }
+        val outcome = if (exists) synchronized(lock) { readAll().outcome } else StorageReadOutcome.Missing
+        return decideAvailability(exists, keyPresent, outcome)
+    }
+
+    private fun aliasPresent(): Boolean = keyStore().containsAlias(alias)
+
+    private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+
+    /**
+     * Reads every stored value and says why a read failed.
+     *
+     * No failure path deletes the file: a locked device, an invalidated key, and a corrupt file all
+     * keep their bytes so the next attempt (or a fresh sign-in) decides what to do through
+     * [decideWritePolicy].
+     */
+    private fun readAll(): ReadResult {
+        val keyPresent = try {
+            aliasPresent()
+        } catch (_: Throwable) {
+            return ReadResult(JSONObject(), StorageReadOutcome.Unsupported)
+        }
+        if (!keyPresent) return ReadResult(JSONObject(), StorageReadOutcome.KeyInvalidated)
+        val encoded = try {
+            atomicFile.openRead().use { it.readBytes() }
+        } catch (_: FileNotFoundException) {
+            return ReadResult(JSONObject(), StorageReadOutcome.Missing)
+        } catch (_: Throwable) {
+            return ReadResult(JSONObject(), StorageReadOutcome.Corrupt)
+        }
+        if (encoded.size <= IV_LENGTH) return ReadResult(JSONObject(), StorageReadOutcome.Empty)
+        return try {
             val iv = encoded.copyOfRange(1, IV_LENGTH + 1)
             val ciphertext = encoded.copyOfRange(IV_LENGTH + 1, encoded.size)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
-            JSONObject(cipher.doFinal(ciphertext).decodeToString())
-        }.getOrElse {
-            atomicFile.delete()
-            JSONObject()
+            ReadResult(JSONObject(cipher.doFinal(ciphertext).decodeToString()), StorageReadOutcome.Ok)
+        } catch (error: Throwable) {
+            ReadResult(JSONObject(), classifyReadFailure(error))
         }
     }
+
+    private fun classifyReadFailure(error: Throwable): StorageReadOutcome = when (error) {
+        is KeyPermanentlyInvalidatedException -> StorageReadOutcome.KeyInvalidated
+        is UnrecoverableKeyException -> StorageReadOutcome.KeyInvalidated
+        is UserNotAuthenticatedException -> StorageReadOutcome.Locked
+        else -> StorageReadOutcome.Corrupt
+    }
+
+    /**
+     * Reads the values a write builds on, refusing while the store is locked.
+     *
+     * A locked store still holds a session that becomes readable after unlock, so writing a fresh
+     * `JSONObject` over it would destroy that session for good.
+     */
+    private fun readForWrite(): JSONObject {
+        val result = readAll()
+        if (decideWritePolicy(result.outcome) == StorageWritePolicy.Refuse) {
+            throw LoginException(
+                errorCode = if (result.outcome == StorageReadOutcome.Unsupported) {
+                    "storage_unsupported"
+                } else {
+                    "storage_locked"
+                },
+                message = "The Weft login storage cannot be written right now; stored data was left untouched.",
+            )
+        }
+        return result.values
+    }
+
+    private data class ReadResult(val values: JSONObject, val outcome: StorageReadOutcome)
 
     private fun writeAll(values: JSONObject) {
         if (values.length() == 0) {
@@ -107,8 +181,7 @@ public class AndroidLoginStorage(
     }
 
     private fun secretKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
-        (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+        (keyStore().getKey(alias, null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER).run {
             init(
                 KeyGenParameterSpec.Builder(

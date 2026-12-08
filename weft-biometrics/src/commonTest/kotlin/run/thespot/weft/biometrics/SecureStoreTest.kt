@@ -72,7 +72,11 @@ class SecureStoreTest {
         assertFalse(store.isPersistent)
         val failure = assertFailsWith<BiometricException> { store.put("key", byteArrayOf(1)) }
         assertEquals(BiometricFailureReason.Unsupported, failure.reason)
+        // A read, a removal, and a clear must fail too: answering "nothing stored" would look
+        // like a signed-out user and let an adapter believe the session was gone.
         assertFailsWith<BiometricException> { store.get("key") }
+        assertFailsWith<BiometricException> { store.remove("key") }
+        assertFailsWith<BiometricException> { store.clear() }
     }
 
     @Test

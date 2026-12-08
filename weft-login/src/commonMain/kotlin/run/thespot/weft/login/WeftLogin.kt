@@ -6,6 +6,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,19 +92,40 @@ internal data class LoginConfig(
 
 internal class SupabaseLoginClient(
     val config: LoginConfig,
-) : LoginPlugin {
+) : StatefulLoginPlugin {
     private val http = createLoginHttpClient()
     private val mutableSession = MutableStateFlow<LoginSession?>(null)
+    private val mutableAvailability = MutableStateFlow(LoginStorageAvailability.Available)
     private var storage: LoginStorage? = null
 
     override val session: StateFlow<LoginSession?> = mutableSession.asStateFlow()
 
+    override val storageAvailability: StateFlow<LoginStorageAvailability> = mutableAvailability.asStateFlow()
+
+    /**
+     * Binds [storage] and loads the stored session.
+     *
+     * A store that cannot be read is reported through [storageAvailability] and returns `null`
+     * instead of throwing, so a locked device starts signed out and can retry after unlock. A
+     * session that is there but undecodable still raises its own [LoginException], because that is
+     * a problem with the stored value and not with the storage.
+     */
     override suspend fun initialize(storage: LoginStorage): LoginSession? {
         check(this.storage == null || this.storage === storage) {
             "WeftLogin is already initialized with another LoginStorage instance."
         }
         this.storage = storage
-        val savedSession = storage.get(SESSION_KEY)?.let { decodeSession(parseJsonObject(it)) }
+        val stored = try {
+            storage.get(SESSION_KEY)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            mutableAvailability.value = availabilityOf(storage)
+            mutableSession.value = null
+            return null
+        }
+        val savedSession = stored?.let { decodeSession(parseJsonObject(it)) }
+        mutableAvailability.value = availabilityOf(storage)
         mutableSession.value = savedSession
         return savedSession
     }
@@ -170,8 +192,16 @@ internal class SupabaseLoginClient(
 
     override suspend fun refreshSession(): LoginSession? {
         requireInitialized()
+        val availability = availabilityOf(storage())
+        if (availability == LoginStorageAvailability.Locked) {
+            mutableAvailability.value = availability
+            throw LoginException(
+                "storage_locked",
+                "The Weft login storage is locked, so the session was not refreshed.",
+            )
+        }
         val existing = mutableSession.value
-            ?: storage().get(SESSION_KEY)?.let { decodeSession(parseJsonObject(it)) }
+            ?: readStoredSession()
             ?: return null
         val response = requestJson(
             method = "POST",
@@ -185,12 +215,21 @@ internal class SupabaseLoginClient(
 
     override suspend fun signOut() {
         requireInitialized()
-        val current = mutableSession.value ?: storage().get(SESSION_KEY)?.let { decodeSession(parseJsonObject(it)) }
         var failure: Throwable? = null
+        val current = try {
+            mutableSession.value ?: readStoredSession()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            if (failure == null) failure = error
+            null
+        }
         try {
             deleteRestorePasskeyRecord()
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
-            failure = error
+            if (failure == null) failure = error
         }
         try {
             if (current != null) {
@@ -203,13 +242,112 @@ internal class SupabaseLoginClient(
         } catch (error: Throwable) {
             if (failure == null) failure = error
         } finally {
-            storage().remove(SESSION_KEY)
-            storage().remove(PKCE_VERIFIER_KEY)
-            storage().remove(RESTORE_PASSKEY_ID_KEY)
-            storage().remove(RESTORE_PASSKEY_OWNER_KEY)
+            for (key in STORAGE_KEYS) removeQuietly(key)
             mutableSession.value = null
         }
         failure?.let { throw it }
+    }
+
+    override suspend fun migrateStorage(storage: LoginStorage): LoginSession? {
+        val old = this.storage
+            ?: throw LoginException("storage_unbound", "Call initialize(...) before migrateStorage.")
+        if (old === storage) {
+            return mutableSession.value ?: readStoredSession()
+        }
+        if (old is StatefulLoginStorage && availabilityOf(old) == LoginStorageAvailability.Locked) {
+            throw LoginException(
+                "storage_locked",
+                "The current login storage is locked, so nothing was copied.",
+            )
+        }
+
+        val snapshot = STORAGE_KEYS.associateWith { key ->
+            try {
+                old.get(key)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                val locked = old is StatefulLoginStorage && availabilityOf(old) == LoginStorageAvailability.Locked
+                throw LoginException(
+                    errorCode = if (locked) "storage_locked" else "storage_failure",
+                    message = "The current login storage could not be read, so nothing was copied.",
+                    cause = error,
+                )
+            }
+        }
+        val present = snapshot.filterValues { it != null }.mapValues { (_, value) -> value!! }
+        if (present.isEmpty()) {
+            bind(storage)
+            mutableAvailability.value = availabilityOf(storage)
+            mutableSession.value = null
+            return null
+        }
+
+        for (key in present.keys) {
+            if (storage.get(key) != null) {
+                throw LoginException(
+                    "storage_conflict",
+                    "The target storage already holds Weft login data, so nothing was copied.",
+                )
+            }
+        }
+
+        val written = mutableListOf<String>()
+        try {
+            for ((key, value) in present) {
+                storage.put(key, value)
+                written += key
+            }
+            for ((key, value) in present) {
+                if (storage.get(key) != value) {
+                    throw LoginException(
+                        "storage_failure",
+                        "A migrated value could not be read back from the target storage.",
+                    )
+                }
+            }
+        } catch (error: CancellationException) {
+            for (key in written.asReversed()) removeQuietly(storage, key)
+            throw error
+        } catch (error: Throwable) {
+            for (key in written.asReversed()) removeQuietly(storage, key)
+            throw if (error is LoginException) {
+                error
+            } else {
+                LoginException("storage_failure", "The login storage could not be written.", cause = error)
+            }
+        }
+
+        val removed = mutableListOf<String>()
+        try {
+            for (key in present.keys) {
+                old.remove(key)
+                removed += key
+            }
+        } catch (error: CancellationException) {
+            restoreRemovedKeys(old, removed, snapshot)
+            throw error
+        } catch (error: Throwable) {
+            restoreRemovedKeys(old, removed, snapshot)
+            throw LoginException(
+                "storage_failure",
+                "The old login storage kept its values after the new one received the copy.",
+                cause = error,
+            )
+        }
+
+        bind(storage)
+        mutableAvailability.value = availabilityOf(storage)
+        val migrated = mutableSession.value
+            ?: present[SESSION_KEY]?.let { decodeSession(parseJsonObject(it)) }
+        mutableSession.value = migrated
+        return migrated
+    }
+
+    override suspend fun releaseStorage() {
+        storage = null
+        mutableSession.value = null
+        mutableAvailability.value = LoginStorageAvailability.Available
     }
 
     internal suspend fun createRestoreRegistrationOptions(friendlyName: String): PasskeyOptions {
@@ -367,6 +505,75 @@ internal class SupabaseLoginClient(
         mutableSession.value = session
     }
 
+    private fun bind(storage: LoginStorage) {
+        this.storage = storage
+    }
+
+    /** Reads the stored session, reporting a storage failure and letting a decode failure through. */
+    private suspend fun readStoredSession(): LoginSession? {
+        val stored = try {
+            storage().get(SESSION_KEY)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            throw storageFailure(error)
+        }
+        return stored?.let { decodeSession(parseJsonObject(it)) }
+    }
+
+    private suspend fun storageFailure(error: Throwable): LoginException {
+        val locked = availabilityOf(storage()) == LoginStorageAvailability.Locked
+        return LoginException(
+            errorCode = if (locked) "storage_locked" else "storage_failure",
+            message = "The Weft login storage could not be used.",
+            cause = error,
+        )
+    }
+
+    private suspend fun availabilityOf(storage: LoginStorage): LoginStorageAvailability {
+        if (storage !is StatefulLoginStorage) return LoginStorageAvailability.Available
+        return try {
+            storage.availability()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            LoginStorageAvailability.Unsupported
+        }
+    }
+
+    private suspend fun removeQuietly(key: String) {
+        val bound = storage ?: return
+        removeQuietly(bound, key)
+    }
+
+    /** Best-effort cleanup: it must not replace the failure a caller is about to receive. */
+    private suspend fun removeQuietly(storage: LoginStorage, key: String) {
+        try {
+            storage.remove(key)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            // The caller already reports why the operation failed; cleanup only tries to help.
+        }
+    }
+
+    private suspend fun restoreRemovedKeys(
+        storage: LoginStorage,
+        removed: List<String>,
+        snapshot: Map<String, String?>,
+    ) {
+        for (key in removed) {
+            val value = snapshot[key] ?: continue
+            try {
+                storage.put(key, value)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                // The caller already reports the failed removal; this only restores what it can.
+            }
+        }
+    }
+
     private suspend fun requestJson(
         method: String,
         path: String,
@@ -443,10 +650,11 @@ internal class SupabaseLoginClient(
         ?: throw IllegalStateException("Call LoginPlugin.initialize(...) before using WeftLogin.")
 
     private companion object {
-        const val SESSION_KEY = "session"
-        const val PKCE_VERIFIER_KEY = "oauth.pkce.verifier"
-        const val RESTORE_PASSKEY_ID_KEY = "android.restore.passkey.id"
-        const val RESTORE_PASSKEY_OWNER_KEY = "android.restore.passkey.owner"
+        const val SESSION_KEY = LOGIN_SESSION_KEY
+        const val PKCE_VERIFIER_KEY = LOGIN_PKCE_VERIFIER_KEY
+        const val RESTORE_PASSKEY_ID_KEY = LOGIN_RESTORE_PASSKEY_ID_KEY
+        const val RESTORE_PASSKEY_OWNER_KEY = LOGIN_RESTORE_PASSKEY_OWNER_KEY
+        val STORAGE_KEYS = LOGIN_STORAGE_KEYS
     }
 }
 

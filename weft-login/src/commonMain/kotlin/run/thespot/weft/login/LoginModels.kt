@@ -67,6 +67,72 @@ public interface LoginStorage {
     public suspend fun remove(key: String)
 }
 
+/**
+ * Whether platform-protected storage can be read and written right now.
+ *
+ * A locked store is not an empty store: its contents are still there and become readable again
+ * after the device is unlocked, so Weft never overwrites or deletes them while the state is
+ * [Locked]. A corrupt store is reported as [Locked] too, because the public contract has no
+ * separate value; the internal read outcome keeps the two apart for callers inside this module.
+ */
+public enum class LoginStorageAvailability {
+    /** The store can be read and written. */
+    Available,
+
+    /** The store exists but its platform protection is locked, or its contents cannot be read. */
+    Locked,
+
+    /** This platform has no storage Weft can use. */
+    Unsupported,
+}
+
+/**
+ * A [LoginStorage] that can say why it is unusable.
+ *
+ * The method lives on its own interface because adding a member to [LoginStorage] would break the
+ * binaries of implementations and consumers that were compiled against the earlier shape.
+ */
+public interface StatefulLoginStorage : LoginStorage {
+    /** Reports whether the store can be used right now, without changing stored values. */
+    public suspend fun availability(): LoginStorageAvailability
+}
+
+/**
+ * A [LoginPlugin] whose storage binding can be replaced and observed.
+ *
+ * The three members live on this sub-interface so [LoginPlugin] keeps its exact six members and
+ * stays source- and binary-compatible. An app opts in by casting the resolved plugin:
+ *
+ * ```kotlin
+ * val login = weft.get<LoginPlugin>()
+ * val stateful = login as? StatefulLoginPlugin
+ * ```
+ *
+ * `weft.getOrNull<StatefulLoginPlugin>()` does not work: the runtime registers one plugin per
+ * plugin type, which is `LoginPlugin::class`, so a lookup keyed by this sub-interface never finds
+ * the instance.
+ */
+public interface StatefulLoginPlugin : LoginPlugin {
+    /** The last availability the plugin observed. Starts at [LoginStorageAvailability.Available]. */
+    public val storageAvailability: StateFlow<LoginStorageAvailability>
+
+    /**
+     * Moves the stored login values to [storage] and binds it.
+     *
+     * The values are copied and read back before the old store loses anything, so a failure leaves
+     * both the old contents and the old binding in place.
+     *
+     * @return the migrated session, or `null` when the old store held no session.
+     * @throws LoginException `storage_locked` when the old store cannot be read,
+     *   `storage_conflict` when [storage] already holds login data, `storage_failure` when a write
+     *   or the read-back check fails, and `storage_unbound` before [initialize] has been called.
+     */
+    public suspend fun migrateStorage(storage: LoginStorage): LoginSession?
+
+    /** Drops the storage binding without changing stored values. The in-memory session is cleared. */
+    public suspend fun releaseStorage()
+}
+
 /** Failure returned by Supabase Auth or by the local OAuth callback validation. */
 public class LoginException(
     public val errorCode: String,

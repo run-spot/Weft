@@ -41,7 +41,10 @@ import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecItemUpdate
 import platform.Security.SecRandomCopyBytes
+import platform.Security.errSecAuthFailed
+import platform.Security.errSecInteractionNotAllowed
 import platform.Security.errSecItemNotFound
+import platform.Security.errSecNotAvailable
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccount
 import platform.Security.kSecAttrService
@@ -58,8 +61,33 @@ import platform.posix.time
 /** iOS Keychain-backed storage for Supabase sessions and PKCE verifiers. */
 public class IosLoginStorage(
     namespace: String = "default",
-) : LoginStorage {
+) : StatefulLoginStorage {
     private val service = "run.thespot.weft.login.${base64Url(sha256(namespace.encodeToByteArray()))}"
+
+    /**
+     * Probes the Keychain without reading the session.
+     *
+     * The probe asks for the session item and only looks at the status: a locked device answers
+     * with `errSecInteractionNotAllowed` and an unavailable Keychain with `errSecNotAvailable`, and
+     * both mean the stored session is still there and readable after unlock. `get()` keeps
+     * returning `null` on any failure, because that is its published contract.
+     */
+    override public suspend fun availability(): LoginStorageAvailability {
+        val status = memScoped {
+            val result = alloc<CFTypeRefVar>()
+            withQuery(LOGIN_SESSION_KEY) { query -> SecItemCopyMatching(query, result.ptr) }
+        }
+        return decideKeychainAvailability(
+            when (status) {
+                errSecSuccess -> KeychainProbe.Found
+                errSecItemNotFound -> KeychainProbe.NotFound
+                errSecInteractionNotAllowed -> KeychainProbe.InteractionNotAllowed
+                errSecNotAvailable -> KeychainProbe.NotAvailable
+                errSecAuthFailed -> KeychainProbe.AuthFailed
+                else -> KeychainProbe.Other
+            },
+        )
+    }
 
     override public suspend fun get(key: String): String? = memScoped {
         val result = alloc<CFTypeRefVar>()
@@ -85,9 +113,9 @@ public class IosLoginStorage(
             }
             if (status == errSecItemNotFound) {
                 val addStatus = withQuery(key, valueData = data) { SecItemAdd(it, null) }
-                check(addStatus == errSecSuccess) { "Could not store Weft login data in Keychain." }
-            } else {
-                check(status == errSecSuccess) { "Could not update Weft login data in Keychain." }
+                if (addStatus != errSecSuccess) throw keychainFailure(addStatus)
+            } else if (status != errSecSuccess) {
+                throw keychainFailure(status)
             }
         } finally {
             CFRelease(data)
@@ -96,10 +124,13 @@ public class IosLoginStorage(
 
     override public suspend fun remove(key: String) {
         val status = withQuery(key) { SecItemDelete(it) }
-        check(status == errSecSuccess || status == errSecItemNotFound) {
-            "Could not remove Weft login data from Keychain."
-        }
+        if (status != errSecSuccess && status != errSecItemNotFound) throw keychainFailure(status)
     }
+
+    private fun keychainFailure(status: Int): LoginException = LoginException(
+        errorCode = if (status == errSecInteractionNotAllowed) "storage_locked" else "storage_failure",
+        message = "The iOS Keychain refused the Weft login request (OSStatus $status).",
+    )
 
     private inline fun <T> withQuery(
         key: String,
