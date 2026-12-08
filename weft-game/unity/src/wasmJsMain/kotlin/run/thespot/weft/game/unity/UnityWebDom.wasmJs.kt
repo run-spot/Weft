@@ -87,10 +87,10 @@ internal fun sendUnityWebMessage(target: String, method: String, payload: String
     js("window.__weftUnity ? window.__weftUnity.send(target, method, payload) : false")
 
 /** Pauses the build, best effort; a WebGL build without a pause hook keeps running. */
-internal fun pauseUnityWeb(): Unit = js("if (window.__weftUnity) window.__weftUnity.pause()")
+internal fun pauseUnityWeb(): Unit = js("{ if (window.__weftUnity) window.__weftUnity.pause(); }")
 
 /** Resumes the build, best effort. */
-internal fun resumeUnityWeb(): Unit = js("if (window.__weftUnity) window.__weftUnity.resume()")
+internal fun resumeUnityWeb(): Unit = js("{ if (window.__weftUnity) window.__weftUnity.resume(); }")
 
 /** Drains the report queue; an empty string means nothing was reported since the last call. */
 internal fun popUnityWebEvents(): String =

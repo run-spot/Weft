@@ -327,7 +327,7 @@ internal fun webShareCapabilityCode(): String =
     js("globalThis.__weftShare ? globalThis.__weftShare.capability() : 'none'")
 
 /** Clears the previous request's state and prepared files. */
-internal fun webShareReset(): Unit = js("if (globalThis.__weftShare) globalThis.__weftShare.reset()")
+internal fun webShareReset(): Unit = js("{ if (globalThis.__weftShare) globalThis.__weftShare.reset(); }")
 
 /**
  * Shares [text] through the page.
@@ -336,23 +336,23 @@ internal fun webShareReset(): Unit = js("if (globalThis.__weftShare) globalThis.
  * user gesture, and a call from a coroutine loses it.
  */
 internal fun webShareText(text: String, title: String): Unit =
-    js("if (globalThis.__weftShare) globalThis.__weftShare.shareText(text, title)")
+    js("{ if (globalThis.__weftShare) globalThis.__weftShare.shareText(text, title); }")
 
 /** Shares [url] through the page, with optional [text] and [title]. */
 internal fun webShareLink(url: String, text: String, title: String): Unit =
-    js("if (globalThis.__weftShare) globalThis.__weftShare.shareLink(url, text, title)")
+    js("{ if (globalThis.__weftShare) globalThis.__weftShare.shareLink(url, text, title); }")
 
 /** Adds one base64-encoded file to the page's pending share. */
 internal fun webShareAddFile(name: String, mimeType: String, base64: String): Unit =
-    js("if (globalThis.__weftShare) globalThis.__weftShare.addFile(name, mimeType, base64)")
+    js("{ if (globalThis.__weftShare) globalThis.__weftShare.addFile(name, mimeType, base64); }")
 
 /** Shares the prepared files through the page. */
 internal fun webShareFiles(title: String): Unit =
-    js("if (globalThis.__weftShare) globalThis.__weftShare.shareFiles(title)")
+    js("{ if (globalThis.__weftShare) globalThis.__weftShare.shareFiles(title); }")
 
 /** Copies [text] to the clipboard and records [field] for the result. */
 internal fun webCopyText(text: String, field: String): Unit =
-    js("if (globalThis.__weftShare) globalThis.__weftShare.copyText(text, field)")
+    js("{ if (globalThis.__weftShare) globalThis.__weftShare.copyText(text, field); }")
 
 /** The page runtime's current status. */
 internal fun webShareStatus(): String =

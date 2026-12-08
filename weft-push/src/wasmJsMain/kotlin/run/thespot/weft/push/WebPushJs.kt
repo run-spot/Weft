@@ -246,13 +246,13 @@ internal fun webPushPermission(): String =
     js("globalThis.__weftWebPush ? globalThis.__weftWebPush.permission() : 'unsupported'")
 
 internal fun webPushRequestPermission(): Unit =
-    js("if (globalThis.__weftWebPush) globalThis.__weftWebPush.requestPermission()")
+    js("{ if (globalThis.__weftWebPush) globalThis.__weftWebPush.requestPermission(); }")
 
 internal fun webPushSubscribe(workerUrl: String, scope: String, vapidKey: String): Unit =
-    js("if (globalThis.__weftWebPush) globalThis.__weftWebPush.subscribe(workerUrl, scope, vapidKey)")
+    js("{ if (globalThis.__weftWebPush) globalThis.__weftWebPush.subscribe(workerUrl, scope, vapidKey); }")
 
 internal fun webPushUnsubscribe(): Unit =
-    js("if (globalThis.__weftWebPush) globalThis.__weftWebPush.unsubscribe()")
+    js("{ if (globalThis.__weftWebPush) globalThis.__weftWebPush.unsubscribe(); }")
 
 /** JSON snapshot: `supported`, `permission`, `status`, `endpoint`, `p256dh`, `auth`, `error`. */
 internal fun webPushState(): String =
@@ -268,13 +268,13 @@ internal fun webPushShow(
     route: String,
     dataJson: String,
     silent: Boolean,
-): Unit = js("if (globalThis.__weftWebPush) globalThis.__weftWebPush.show(id, title, body, route, dataJson, silent)")
+): Unit = js("{ if (globalThis.__weftWebPush) globalThis.__weftWebPush.show(id, title, body, route, dataJson, silent); }")
 
 internal fun webPushCancel(id: String): Unit =
-    js("if (globalThis.__weftWebPush) globalThis.__weftWebPush.cancel(id)")
+    js("{ if (globalThis.__weftWebPush) globalThis.__weftWebPush.cancel(id); }")
 
 internal fun webPushCancelAll(): Unit =
-    js("if (globalThis.__weftWebPush) globalThis.__weftWebPush.cancelAll()")
+    js("{ if (globalThis.__weftWebPush) globalThis.__weftWebPush.cancelAll(); }")
 
 internal fun webPushLaunchRouteFromUrl(): String =
     js("globalThis.__weftWebPush ? globalThis.__weftWebPush.launchRoute() : ''")

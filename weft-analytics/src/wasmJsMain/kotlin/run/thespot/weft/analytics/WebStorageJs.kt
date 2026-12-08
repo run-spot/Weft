@@ -11,8 +11,8 @@ internal fun webStorageGet(key: String): String =
 
 /** Writes [value] to `localStorage`. */
 internal fun webStorageSet(key: String, value: String): Unit =
-    js("if (globalThis.localStorage) globalThis.localStorage.setItem(key, value)")
+    js("{ if (globalThis.localStorage) globalThis.localStorage.setItem(key, value); }")
 
 /** Removes [key] from `localStorage`. */
 internal fun webStorageRemove(key: String): Unit =
-    js("if (globalThis.localStorage) globalThis.localStorage.removeItem(key)")
+    js("{ if (globalThis.localStorage) globalThis.localStorage.removeItem(key); }")
