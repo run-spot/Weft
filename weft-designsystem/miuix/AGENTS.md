@@ -14,11 +14,13 @@ contract is `:weft-core`'s `WeftDesignSystem`.
 - `MiuixDesignSystem.kt` exposes the `MiuixDesignSystem` plugin object, its
   `WeftDesignSystemConfig` (`darkTheme`), and the implementation that renders plain and annotated
   text, buttons, text fields, switches, cards, top bars, dividers, surfaces, list rows
-  (`BasicComponent`), the scaffold, the overlay bottom sheet, the overlay dialog, and the snackbar
-  with MIUIX components under `MiuixTheme`. MIUIX publishes no chip, no skeleton, and no
-  empty-state view, so those three are composed here from its surface, text, button, and divider;
-  the chip keeps `Modifier.selectable` for its accessibility state, and the chevron and skeleton
-  pulse are private to this file.
+  (`BasicComponent`), the bottom navigation (`NavigationBar`), the scaffold, the overlay bottom
+  sheet, the overlay dialog, and the snackbar with MIUIX components under `MiuixTheme`. MIUIX
+  publishes no chip, no skeleton, and no empty-state view, so those three are composed here from
+  its surface, text, button, and divider; the chip keeps `Modifier.selectable` for its
+  accessibility state, and the chevron and skeleton pulse are private to this file. The bottom
+  navigation is MIUIX's own `NavigationBar`, which keeps the caption-bar and gesture-bar insets
+  under `defaultWindowInsetsPadding`; its item takes an `ImageVector` icon and a `String` label.
 - `koin/MiuixDesignSystemWeftContribution.kt` installs the plugin without configuration.
 - `koin/MiuixDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
 

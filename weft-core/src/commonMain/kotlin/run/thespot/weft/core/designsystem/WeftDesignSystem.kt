@@ -25,9 +25,9 @@ import androidx.compose.ui.text.style.TextOverflow
  *    resolves the capability.
  * 2. It renders the shared components and tokens. Screens use [WeftText], [WeftAnnotatedText],
  *    [WeftButton], [WeftTextField], [WeftSwitch], [WeftCard], [WeftTopBar], [WeftDivider],
- *    [WeftSurface], [WeftListItem], [WeftChip], [WeftSkeleton], and [WeftStateView] from this
- *    package instead of a provider's composables, and the installed implementation draws them with
- *    its own library.
+ *    [WeftSurface], [WeftListItem], [WeftChip], [WeftSkeleton], [WeftStateView], and
+ *    [WeftBottomNavigation] from this package instead of a provider's composables, and the installed
+ *    implementation draws them with its own library.
  *
  * An implementation lives in `:weft-designsystem:<id>` and is the only module allowed to depend on
  * its underlying UI library. Implementations are not written by apps.
@@ -270,6 +270,25 @@ public interface WeftDesignSystem {
         onAction: () -> Unit,
         secondaryActionLabel: String?,
         onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    )
+
+    /**
+     * Draws a bottom navigation bar of two to five [items], with [selectedIndex] as the current one.
+     *
+     * The caller owns the selection: the bar reports a tap through [onSelect] and draws the index it
+     * was given, so a screen switches destinations and passes the new index back. A bar with one
+     * item or six items, or a [selectedIndex] outside [items], is a screen-design error rather than
+     * a runtime state, and the core wrapper rejects it before an implementation is reached.
+     *
+     * An implementation draws [WeftNavItem.icon] in its own tint and keeps the item's label and its
+     * selected, tappable role visible to accessibility services.
+     */
+    @Composable
+    public fun bottomNavigation(
+        items: List<WeftNavItem>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
         modifier: Modifier,
     )
 }

@@ -33,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -69,6 +71,7 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
+import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
@@ -453,6 +456,36 @@ private class Material3WeftDesignSystem(
                 TextButton(onClick = onSecondaryAction) {
                     Text(text = secondaryActionLabel)
                 }
+            }
+        }
+    }
+
+    @Composable
+    override fun bottomNavigation(
+        items: List<WeftNavItem>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+    ) {
+        // NavigationBar applies NavigationBarDefaults.windowInsets itself, so the bar sits above
+        // the gesture bar without navigationBarsPadding() here. Its items announce their selected
+        // and enabled state, and the label is already the item's accessible name, so the icon
+        // carries no description of its own.
+        NavigationBar(modifier = modifier) {
+            items.forEachIndexed { index, item ->
+                NavigationBarItem(
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                    icon = { Icon(imageVector = item.icon, contentDescription = null) },
+                    label = {
+                        Text(
+                            text = item.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    enabled = item.enabled,
+                )
             }
         }
     }

@@ -1,5 +1,6 @@
 package run.thespot.weft.designsystem.montage
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,7 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -51,6 +56,7 @@ import com.wanted.android.wanted.design.actions.chip.WantedChip
 import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipSize
 import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipVariant
 import com.wanted.android.wanted.design.actions.chip.WantedChipDefaults
+import com.wanted.android.wanted.design.bottombar.WantedBottomAppBarDefaults
 import com.wanted.android.wanted.design.contents.listcell.WantedListCell
 import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackButtonVariant
 import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackView
@@ -65,6 +71,7 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
+import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
@@ -458,6 +465,67 @@ private class MontageWeftDesignSystem(
             onClickPositive = onAction,
             onClickNegative = onSecondaryAction,
         )
+    }
+
+    @Composable
+    override fun bottomNavigation(
+        items: List<WeftNavItem>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+    ) {
+        val colors = DesignSystemTheme.colors
+        val typography = DesignSystemTheme.typography
+        // Montage 0.0.13 publishes a bottom app bar's window insets but no bar, so this leaf draws
+        // the bar: a 56 dp strip with the gesture-bar inset below it, one equal-width tab per
+        // destination, and Modifier.selectable(role = Role.Tab) so the selected tab and its role
+        // reach accessibility services. The tab is tinted rather than pilled or indented, because
+        // Montage has no bottom-bar tab component whose selected indicator this could reuse.
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(colors.backgroundElevatedNormal)
+                .windowInsetsPadding(WantedBottomAppBarDefaults.windowInsets)
+                .height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { index, item ->
+                val selected = index == selectedIndex
+                val contentColor = when {
+                    !item.enabled -> colors.labelDisable
+                    selected -> colors.primaryNormal
+                    else -> colors.labelAlternative
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .selectable(
+                            selected = selected,
+                            enabled = item.enabled,
+                            role = Role.Tab,
+                            onClick = { onSelect(index) },
+                        ),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Image(
+                        painter = rememberVectorPainter(item.icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        colorFilter = ColorFilter.tint(contentColor),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    BasicText(
+                        text = item.label,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        style = typography.caption1Regular.copy(color = contentColor),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 
     @Composable

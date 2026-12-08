@@ -14,10 +14,13 @@ inside this module; the public contract is `:weft-core`'s `WeftDesignSystem`.
   `WeftDesignSystemConfig` (`darkTheme`), and the implementation that renders the shared components
   with `MaterialTheme`, `Text` (plain and annotated), `Button`, `OutlinedButton`, `TextButton`,
   `OutlinedTextField`, `Switch`, `Card`, `TopAppBar`, `HorizontalDivider`, `Surface`, `ListItem`,
-  `FilterChip`, `Icon`, `Scaffold`, `ModalBottomSheet`, `AlertDialog`, and `Snackbar`. The row's
+  `FilterChip`, `Icon`, `NavigationBar`, `Scaffold`, `ModalBottomSheet`, `AlertDialog`, and
+  `Snackbar`. The row's
   click is `Modifier.clickable` (`ListItem` has no `onClick`), the chevron is a private
   `ImageVector` in this file, and the skeleton is a private composed placeholder: Material 3
-  publishes none of the three, and `material-icons` stays out under the dependency policy.
+  publishes none of the three, and `material-icons` stays out under the dependency policy. The
+  bottom navigation is the native `NavigationBar`, which applies `NavigationBarDefaults.windowInsets`
+  itself, so this leaf passes no gesture-bar padding of its own.
 - `koin/Material3DesignSystemWeftContribution.kt` installs the plugin without configuration.
 - `koin/Material3DesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
 
