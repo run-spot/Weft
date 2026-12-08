@@ -5,7 +5,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -32,9 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -55,6 +60,7 @@ import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
 import run.thespot.weft.core.designsystem.WeftTextRole
+import run.thespot.weft.core.designsystem.WeftTopBarItem
 import run.thespot.weft.core.designsystem.WeftTheme
 import run.thespot.weft.core.designsystem.WeftTypography
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
@@ -616,6 +622,33 @@ private class MiuixWeftDesignSystem(
         )
     }
 
+    /**
+     * Miuix has no native bar material, so the data bar is the same [MiuixTopAppBar] the slot
+     * version draws, with each item rendered as an icon button.
+     */
+    @Composable
+    override fun topBar(
+        title: String,
+        leading: WeftTopBarItem?,
+        actions: List<WeftTopBarItem>,
+        modifier: Modifier,
+    ) {
+        val leadingItem = leading
+        val leadingSlot: (@Composable () -> Unit)? = if (leadingItem == null) {
+            null
+        } else {
+            { TopBarItemButton(leadingItem) }
+        }
+        topBar(
+            title = title,
+            modifier = modifier,
+            navigationIcon = leadingSlot,
+            actions = {
+                actions.forEach { item -> TopBarItemButton(item) }
+            },
+        )
+    }
+
     @Composable
     override fun divider(modifier: Modifier) {
         MiuixDivider(modifier = modifier)
@@ -633,6 +666,33 @@ private class MiuixWeftDesignSystem(
             shape = shape ?: RoundedCornerShape(16.dp),
             color = if (color == Color.Unspecified) MiuixTheme.colorScheme.surface else color,
             content = content,
+        )
+    }
+}
+
+/**
+ * One [WeftTopBarItem] as this design system's row draws it: the item's tinted glyph in a 44 dp hit
+ * target, the same target the native bar gives it, so the bar keeps one set of sizes everywhere.
+ */
+@Composable
+private fun TopBarItemButton(item: WeftTopBarItem) {
+    val tint = if (item.enabled) {
+        MiuixTheme.colorScheme.onBackground
+    } else {
+        MiuixTheme.colorScheme.onBackground.copy(alpha = 0.38f)
+    }
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(enabled = item.enabled, onClick = item.onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = rememberVectorPainter(item.icon),
+            contentDescription = item.contentDescription,
+            modifier = Modifier.size(24.dp),
+            colorFilter = ColorFilter.tint(tint),
         )
     }
 }

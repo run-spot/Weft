@@ -18,9 +18,9 @@ import androidx.compose.ui.unit.dp
  * stroke is the one value no leaf can mistake for a token, and each is drawn on the 24 unit
  * viewport every platform bar expects.
  *
- * A real app replaces this object with its own set; the demo keeps three so a bar, a row's leading
- * slot, and a screen's own action can show what the contract asks for without adding an icon
- * dependency to the demo build.
+ * A real app replaces this object with its own set; the demo keeps four so a bar, a row's leading
+ * slot, a screen's own action, and a top bar's data control can show what the contract asks for
+ * without adding an icon dependency to the demo build.
  */
 public object DemoIcons {
 
@@ -49,6 +49,13 @@ public object DemoIcons {
         close()
         moveTo(15.1f, 15.1f)
         lineTo(20.5f, 20.5f)
+    }
+
+    /** A chevron pointing left: back. */
+    public val Back: ImageVector = lineIcon("DemoBack") {
+        moveTo(14.5f, 4.5f)
+        lineTo(7f, 12f)
+        lineTo(14.5f, 19.5f)
     }
 
     /** A head over shoulders: my page. */

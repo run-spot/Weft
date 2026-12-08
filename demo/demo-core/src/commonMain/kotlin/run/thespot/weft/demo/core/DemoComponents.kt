@@ -45,6 +45,7 @@ import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBar
+import run.thespot.weft.core.designsystem.WeftTopBarItem
 
 /**
  * One of the demo's two frames: a top bar with a back action, an optional fixed viewport, one
@@ -96,7 +97,7 @@ public fun DemoPage(
         topBar = {
             WeftTopBar(
                 title = title,
-                navigationIcon = { DemoBackButton(onBack = onBack) },
+                leading = WeftTopBarItem(DemoIcons.Back, "Back", onClick = onBack),
             )
         },
         bottomBar = bottomBar,

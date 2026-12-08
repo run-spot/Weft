@@ -10,7 +10,22 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+### Added
+
+- **`weft-core` / `weft-designsystem`** — `WeftDesignSystem.topBar` gains a data member next to the
+  slot version: `WeftTopBarItem(icon, contentDescription, enabled, onClick)` plus
+  `topBar(title, leading, actions, modifier)`, implemented by Montage, Material 3 and MIUIX in this
+  release. A platform can now draw the whole bar itself, and a screen that needs an arbitrary
+  composable in the bar keeps the slot version. **Contract addition: minor (0.6.0).**
+- **`weft-designsystem-montage`** — on iOS 26 the data top bar is drawn as the system glass
+  material: `WeftGlassTopBarView` in the `WeftGlassKit` façade sits behind
+  `UIKitView(placedAsOverlay = true)` and draws the title, 44 pt control targets, tinted template
+  icons and accessibility elements, under a Compose gradient that stands in for the scroll edge
+  effect a `UIScrollView` would drive. iOS 16 to 25, Android, Desktop and Web draw the same bar as
+  the Compose row from the same items.
+
 ### Changed
+
 
 - **`weft-designsystem-montage`** — the Montage scaffold is edge to edge at the top as well as the
   bottom: `WeftTopBar` spans the window's top edge with the status-bar inset inside its material, and

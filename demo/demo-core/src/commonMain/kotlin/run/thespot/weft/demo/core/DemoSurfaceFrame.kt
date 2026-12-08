@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.designsystem.WeftPersistentSheet
 import run.thespot.weft.core.designsystem.WeftScaffold
 import run.thespot.weft.core.designsystem.WeftTopBar
+import run.thespot.weft.core.designsystem.WeftTopBarItem
 
 /** Height of a [DemoSurfacePage] sheet's collapsed band when a screen names none. */
 private val DefaultPeekHeight = 96.dp
@@ -57,7 +58,7 @@ public fun DemoSurfacePage(
         topBar = {
             WeftTopBar(
                 title = title,
-                navigationIcon = { DemoBackButton(onBack = onBack) },
+                leading = WeftTopBarItem(DemoIcons.Back, "Back", onClick = onBack),
             )
         },
     ) { innerPadding ->

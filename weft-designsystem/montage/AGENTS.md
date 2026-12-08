@@ -10,10 +10,10 @@ components with Montage's buttons and text field plus Compose foundation for the
 0.0.13 does not publish. Montage types stay inside this module; the public contract is
 `:weft-core`'s `WeftDesignSystem`.
 
-On iOS 26 and newer the bottom navigation is drawn as the system's own glass material instead of a
-Compose strip, through the checked-in `WeftGlassKit` Swift package under `iosInterop/`. That is the
-only platform-native component in this leaf, and every other platform and every earlier iOS version
-keeps the Compose bar.
+On iOS 26 and newer the bottom navigation and the data top bar are drawn as the system's own glass
+material instead of a Compose strip, through the checked-in `WeftGlassKit` Swift package under
+`iosInterop/`. Those are the only platform-native components in this leaf, and every other platform
+and every earlier iOS version keeps the Compose component.
 
 ## Entry points
 
@@ -30,13 +30,22 @@ keeps the Compose bar.
   either. A side whose bar slot is empty keeps that side's inset on the container instead.
 - The top bar spans the window's top edge and carries the status-bar inset inside its own material
   (`WantedTopAppBarDefaults.windowInsets`), the way the bottom bar carries the gesture-bar inset.
+  Both top-bar paths share `MontageTopBarRow`, so the slot version and the data version differ only
+  in where the controls come from.
 - `WeftGlassBar.kt` (`commonMain`) declares the `WeftGlassBottomBar` hook, which answers `true` when
   the platform drew the bar and `false` when the Compose bar must draw it. `WeftGlassBar.android.kt`,
   `.jvm.kt`, and `.wasmJs.kt` answer `false`; `WeftGlassBar.ios.kt` asks the `WeftGlassKit` façade.
+- `WeftGlassTopBar.kt` (`commonMain`) declares the same kind of hook for the data `topBar`. Every
+  non-Apple actual answers `false`; the iOS actual asks the façade and keeps the Compose row when the
+  system has no glass to draw.
 - `iosInterop/WeftGlassKit` is the Objective-C-visible Swift façade. `WeftGlassBar` owns the
   `UIGlassEffect` material, the destination views, their taps, and their accessibility elements, and
   exposes `hasGlass`, `resetItems`, `appendItemWithLabel:icon:isEnabled:`, and
   `updateSelectionWithIndex:tintColor:selectedTintColor:disabledTintColor:fontSize:bottomInset:`.
+  `WeftGlassTopBarView` owns the same material for the data top bar and exposes `hasGlass`,
+  `updateTextWithTitle:fontSize:topInset:titleColor:`, `updateLeadingWithIcon:label:isEnabled:`,
+  `resetActions`, and `appendActionWithIcon:label:isEnabled:`; its geometry lives in the UIKit-free
+  `WeftGlassTopBarMetrics` so `swift test` runs it on a macOS host.
 - `koin/MontageDesignSystemWeftContribution.kt` installs the plugin without configuration so an app
   can collect it with `getAll<WeftContribution>()`.
 - `koin/MontageDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
@@ -69,6 +78,8 @@ keeps the Compose bar.
   callback, and the two-to-five-item rule stay in `:weft-core`. Do not widen the contract for it.
 - The glass path may decline: no glass material, or an icon that will not rasterize, falls back to
   the Compose bar. A screen must never lose its navigation because the native path failed.
+- The data top bar is the only path that reaches the glass bar. An icon that will not rasterize makes
+  the whole bar fall back rather than draw a control without a glyph.
 
 ## Verification
 
