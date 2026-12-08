@@ -36,12 +36,21 @@ ratio, rounds to the nearest pixel, and never enlarges an image that already fit
 applied on the way through, so a camera photo whose rotation lives in EXIF arrives upright with the
 rotation baked into the pixels.
 
+A multi-selection is all or nothing: every selected item has to come back before the app receives
+anything, and one item the picker cannot load fails the whole selection, because a screen that
+uploaded half of it would silently drop the rest. Both mobile pickers therefore bound the parts of
+the wait an app cannot see. Android caps `maxSelection` at the device picker's own limit
+(`MediaStore.getPickImagesMaxLimit()`) instead of handing the contract a count it refuses with a
+framework message. iOS waits at most 30 seconds for the bytes of every item, so an iCloud-only photo
+whose download never finishes fails the selection instead of leaving the state in `Processing` for
+the rest of the app's life.
+
 ## Platform matrix
 
 | Platform | Photo picker | Camera | Resize and encode |
 | --- | --- | --- | --- |
 | Android | `ActivityResultContracts.PickVisualMedia` / `PickMultipleVisualMedia` | `ActivityResultContracts.TakePicture` through the module's `FileProvider` | `BitmapFactory` with a sampled decode, EXIF rotation, `Bitmap.compress` |
-| iOS | `PHPickerViewController` | `UIImagePickerController` | `UIGraphicsImageRenderer` at scale 1, `UIImageJPEGRepresentation` / `UIImagePNGRepresentation` |
+| iOS | `PHPickerViewController` from the scene's key window | `UIImagePickerController` | `UIGraphicsImageRenderer` at scale 1, `UIImageJPEGRepresentation` / `UIImagePNGRepresentation` |
 | Desktop (JVM) | `Unsupported` | `Unsupported` | ImageIO scale and JPEG/PNG write |
 | Web (`wasmJs`) | `Unsupported` | `Unsupported` | `Unsupported` |
 
@@ -107,7 +116,10 @@ reporting a cancellation.
 ## Testing and verification
 
 Shared tests cover the transform math, the request and result validation, the session state
-machine, and the file-name rule. `jvmTest` re-encodes generated images through ImageIO and asserts
+machine, and the file-name rule. They also drive the payload collector the iOS picker finishes
+through: every item answering, an item reporting an error, a second answer for one item, an index
+outside the selection, a timeout after part of the selection arrived, and an answer that comes after
+the timeout (`MEDIA-IOS-02`). `jvmTest` re-encodes generated images through ImageIO and asserts
 the resulting size, MIME type, JPEG signature, alpha flattening, quality effect, and the two refusal
 paths. `iosTest` draws its own inputs and pins the WebP refusal, the empty-input rule, and the
 pixel size of six resize cases: a 12-megapixel photo, an image that already fits, one exactly at
@@ -118,6 +130,7 @@ merely looking inconsistent. Those assertions need an Apple Silicon host
 (`:weft-media:iosSimulatorArm64Test`); an Intel Mac links the test binary but skips the run, so the
 pixel cases are compiled there and executed on an arm64 simulator or CI. `androidHostTest` covers
 the handover of a pending capture file between the launcher that wrote it and the launcher a
-recreation builds. A live pick and a live capture need a device or
+recreation builds, and the cap that keeps a multi-select count inside the device picker's limit
+(`MEDIA-AND-02`). A live pick and a live capture need a device or
 a camera app, so no CI job claims one; the Apple
 framework link proves the `PhotosUI` and `UIKit` imports compile on a macOS host.
