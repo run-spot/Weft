@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "WeftLiveKit", targets: ["WeftLiveKit"]),
         .library(name: "WeftBillingKit", targets: ["WeftBillingKit"]),
         .library(name: "WeftBiometricsKit", targets: ["WeftBiometricsKit"]),
+        .library(name: "WeftGlassKit", targets: ["WeftGlassKit"]),
     ],
     targets: [
         .target(
@@ -42,6 +43,15 @@ let package = Package(
             name: "WeftBiometricsKitTests",
             dependencies: ["WeftBiometricsKit"],
             path: "weft-biometrics/iosInterop/WeftBiometricsKit/Tests/WeftBiometricsKitTests"
+        ),
+        .target(
+            name: "WeftGlassKit",
+            path: "weft-designsystem/montage/iosInterop/WeftGlassKit/Sources/WeftGlassKit"
+        ),
+        .testTarget(
+            name: "WeftGlassKitTests",
+            dependencies: ["WeftGlassKit"],
+            path: "weft-designsystem/montage/iosInterop/WeftGlassKit/Tests/WeftGlassKitTests"
         ),
     ]
 )

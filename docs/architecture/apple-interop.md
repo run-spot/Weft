@@ -54,6 +54,22 @@ driver, so the Keychain itself is not touched by a test.
 
 This path imports Clang/Objective-C APIs; do not assume all pure Swift APIs become visible to Kotlin. If a required SDK exposes only Swift APIs, create a minimal SwiftPM façade whose public API is Objective-C-compatible, then import that façade into the KMP bridge module. The façade adapts SDK calls only; app behavior remains in Kotlin.
 
+### The iOS glass bottom bar
+
+`:weft-designsystem:montage` uses the same direction for a platform class rather than a vendor SDK.
+`UIGlassEffect` exists only from iOS 26, and the Montage leaf deploys to iOS 16.1, so Kotlin never
+names the class: `weft-designsystem/montage/iosInterop/WeftGlassKit` owns a `WeftGlassBar` that is
+`UIView` behind an Objective-C-visible surface, tests `#available(iOS 26.0, *)` inside Swift, and
+reports `hasGlass == false` where the material does not exist. The Kotlin `iosMain` adapter reads
+that flag, draws its Compose bar when it is false, and otherwise composes the façade's view with
+`UIKitView(placedAsOverlay = true)`, which is the only placement that lets the material sit above
+the Compose canvas and refract the screen behind it. The bar therefore draws its own icons, labels,
+taps, and accessibility elements; `WeftBottomNavigation` still owns the items, the selection, and
+the two-to-five-item rule. Like `WeftLiveKit`, the package declares `.iOS("16.1")`, appears in the
+root `Package.swift` catalog, and is resolved locally in this repository and by release tag for a
+published artifact. `swift test` runs the package's UIKit-free layout tests on the macOS host; the
+view itself compiles only for iOS, so the Apple verify job is its first real compile.
+
 The Kotlin guide also warns that exporting a KMP module that uses SwiftPM import as a Swift package is not yet supported and may not work. An integration that works inside an app does not prove that the same module can be redistributed as a bridge library.
 
 Before integrating an SDK, validate:

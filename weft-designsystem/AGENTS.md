@@ -52,7 +52,10 @@ or feature module may depend on that library directly.
   (`WantedBottomAppBarDefaults.windowInsets`), so that leaf composes a 56 dp bar with
   `Modifier.selectable(role = Role.Tab)` per item and draws each item's `ImageVector` through
   `rememberVectorPainter`. An item's icon is the app's own `ImageVector` until Weft ships an icon
-  set, and a bar of one or six items is rejected in `:weft-core` rather than drawn.
+  set, and a bar of one or six items is rejected in `:weft-core` rather than drawn. On iOS 26 and
+  newer the Montage leaf draws that same bar as the system glass material through its `WeftGlassKit`
+  Swift façade; the contract, the items, and the selection stay unchanged, and iOS 16 to 25 keeps
+  the Compose bar.
 - Install exactly one design system per runtime. All leaves declare `type = WeftDesignSystem::class`,
   so a second installation must fail through the core duplicate-plugin check.
 - Do not expose an underlying library type in a public signature. The only public API of a leaf is
