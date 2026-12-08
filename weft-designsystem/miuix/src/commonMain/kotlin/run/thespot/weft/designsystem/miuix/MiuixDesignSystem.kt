@@ -50,6 +50,7 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
+import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
@@ -61,6 +62,8 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixDivider
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Surface as MiuixSurface
 import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
@@ -482,6 +485,29 @@ private class MiuixWeftDesignSystem(
             }
             if (secondaryActionLabel != null) {
                 MiuixTextButton(text = secondaryActionLabel, onClick = onSecondaryAction)
+            }
+        }
+    }
+
+    @Composable
+    override fun bottomNavigation(
+        items: List<WeftNavItem>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+    ) {
+        // MIUIX's NavigationBar is the native bar: it draws the divider, keeps the caption-bar and
+        // gesture-bar insets itself (defaultWindowInsetsPadding), and its item takes the icon and
+        // label as values. Its own selected tint and press feedback therefore apply unchanged.
+        MiuixNavigationBar(modifier = modifier) {
+            items.forEachIndexed { index, item ->
+                MiuixNavigationBarItem(
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                    icon = item.icon,
+                    label = item.label,
+                    enabled = item.enabled,
+                )
             }
         }
     }

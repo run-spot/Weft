@@ -39,14 +39,17 @@ Three pieces of the contract reach beyond installation:
   `WeftShapes`, `WeftTextRole`, `WeftButtonVariant`), the `WeftThemeProvider` that
   applies a leaf's theme, and the `WeftText`, `WeftAnnotatedText`, `WeftButton`, `WeftTextField`,
   `WeftSwitch`, `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftListItem`,
-  `WeftChip`, `WeftSkeleton`, `WeftStateView`, `WeftScaffold`, `WeftBottomSheet`, `WeftDialog`,
-  and `WeftSnackbar`/`WeftSnackbarHost` components that delegate
+  `WeftChip`, `WeftSkeleton`, `WeftStateView`, `WeftBottomNavigation`, `WeftScaffold`,
+  `WeftBottomSheet`, `WeftDialog`, and `WeftSnackbar`/`WeftSnackbarHost` components that delegate
   to the installed leaf. `WeftAnnotatedText` keeps an `AnnotatedString`'s spans and inline content
   and applies a paragraph line-break policy, and `WeftTextRole.Amount` is the body style with
   tabular figures for prices and balances. `WeftListItem` is one list row (headline, supporting
   text, side slots, chevron, separator, optional click), `WeftChip` selects one filter value,
-  `WeftSkeleton` is a placeholder the caller sizes, and `WeftStateView` is an empty, error, or
-  offline state with one or two actions. `WeftScaffold` defaults `contentWindowInsets` to
+  `WeftSkeleton` is a placeholder the caller sizes, `WeftStateView` is an empty, error, or
+  offline state with one or two actions, and `WeftBottomNavigation` is the app's primary
+  destination bar: two to five labelled destinations with an `ImageVector` each, a caller-owned
+  `selectedIndex`, and the tapped index reported back; the wrapper rejects a bar outside that range
+  before a leaf draws it. `WeftScaffold` defaults `contentWindowInsets` to
   `WindowInsets.safeDrawing`, so a screen that applies its `innerPadding` stays clear of the status
   bar, display cutout, gesture bar, and iOS safe area, and its `snackbarHost` slot keeps the
   feedback bar above the bottom bar.

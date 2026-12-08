@@ -45,6 +45,14 @@ or feature module may depend on that library directly.
   the leaf from foundation and the leaf's own tokens, and each leaf's `AGENTS.md` names its gap. A
   composed chip keeps `Modifier.selectable` so its selected state still reaches accessibility
   services, and a static row (`onClick == null`) must carry no click modifier at all.
+- `bottomNavigation` is the primary destination bar: two to five items that the caller selects and
+  the leaf only draws. Material 3 (`NavigationBar`/`NavigationBarItem`) and MIUIX
+  (`NavigationBar`/`NavigationBarItem`) have the component natively and own its window insets, tint,
+  and press feedback. Montage 0.0.13 publishes only a bottom app bar's insets
+  (`WantedBottomAppBarDefaults.windowInsets`), so that leaf composes a 56 dp bar with
+  `Modifier.selectable(role = Role.Tab)` per item and draws each item's `ImageVector` through
+  `rememberVectorPainter`. An item's icon is the app's own `ImageVector` until Weft ships an icon
+  set, and a bar of one or six items is rejected in `:weft-core` rather than drawn.
 - Install exactly one design system per runtime. All leaves declare `type = WeftDesignSystem::class`,
   so a second installation must fail through the core duplicate-plugin check.
 - Do not expose an underlying library type in a public signature. The only public API of a leaf is

@@ -13,6 +13,9 @@ import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -441,7 +444,135 @@ class WeftDesignSystemTest {
         assertEquals(1, primaryCalls)
         assertEquals(1, secondaryCalls)
     }
+
+    @Test
+    fun aBottomNavigationCarriesItsItemsTheSelectionAndTheTapIndex() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.bottomNavigationCalls = 0
+        var tapped: Int? = null
+        val items = listOf(
+            WeftNavItem(label = "Home", icon = testNavIcon),
+            WeftNavItem(label = "Orders", icon = testNavIcon),
+            WeftNavItem(label = "My", icon = testNavIcon, enabled = false),
+        )
+
+        compose {
+            WeftApp(weft) {
+                WeftBottomNavigation(items = items, selectedIndex = 1, onSelect = { tapped = it })
+            }
+        }
+
+        assertEquals(1, textSink.bottomNavigationCalls)
+        assertEquals(items, textSink.lastBottomNavigationItems)
+        assertEquals(listOf("Home", "Orders", "My"), textSink.lastBottomNavigationItems?.map { it.label })
+        assertEquals(false, textSink.lastBottomNavigationItems?.last()?.enabled)
+        assertEquals(1, textSink.lastBottomNavigationSelectedIndex)
+        textSink.lastBottomNavigationOnSelect?.invoke(2)
+        assertEquals(2, tapped)
+    }
+
+    @Test
+    fun aBottomNavigationReportsTheFirstAndLastIndexUnchanged() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val items = listOf(
+            WeftNavItem(label = "Home", icon = testNavIcon),
+            WeftNavItem(label = "Search", icon = testNavIcon),
+            WeftNavItem(label = "Orders", icon = testNavIcon),
+            WeftNavItem(label = "Saved", icon = testNavIcon),
+            WeftNavItem(label = "My", icon = testNavIcon),
+        )
+        val tapped = mutableListOf<Int>()
+
+        compose {
+            WeftApp(weft) {
+                WeftBottomNavigation(items = items, selectedIndex = 0, onSelect = { tapped += it })
+            }
+        }
+
+        assertEquals(0, textSink.lastBottomNavigationSelectedIndex)
+        textSink.lastBottomNavigationOnSelect?.invoke(0)
+        textSink.lastBottomNavigationOnSelect?.invoke(4)
+        assertEquals(listOf(0, 4), tapped)
+    }
+
+    @Test
+    fun aBottomNavigationWithOneItemFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        val thrown = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftBottomNavigation(
+                        items = listOf(WeftNavItem(label = "Home", icon = testNavIcon)),
+                        selectedIndex = 0,
+                        onSelect = {},
+                    )
+                }
+            }
+        }
+
+        assertTrue(thrown.message.orEmpty().contains("two to five"))
+    }
+
+    @Test
+    fun aBottomNavigationWithSixItemsFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val items = List(6) { WeftNavItem(label = "Tab $it", icon = testNavIcon) }
+
+        val thrown = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftBottomNavigation(items = items, selectedIndex = 0, onSelect = {})
+                }
+            }
+        }
+
+        assertTrue(thrown.message.orEmpty().contains("two to five"))
+    }
+
+    @Test
+    fun aBottomNavigationSelectionOutsideTheItemsFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val items = listOf(
+            WeftNavItem(label = "Home", icon = testNavIcon),
+            WeftNavItem(label = "My", icon = testNavIcon),
+        )
+
+        val belowZero = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftBottomNavigation(items = items, selectedIndex = -1, onSelect = {})
+                }
+            }
+        }
+        val atSize = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftBottomNavigation(items = items, selectedIndex = 2, onSelect = {})
+                }
+            }
+        }
+
+        assertTrue(belowZero.message.orEmpty().contains("selectedIndex -1"))
+        assertTrue(atSize.message.orEmpty().contains("selectedIndex 2"))
+    }
 }
+
+/** A 24 dp triangle, because the contract takes an [ImageVector] and Weft ships no icon set. */
+private val testNavIcon: ImageVector = ImageVector.Builder(
+    name = "weft.test.nav",
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(4f, 20f)
+        lineTo(12f, 4f)
+        lineTo(20f, 20f)
+        close()
+    }
+}.build()
 
 private object FirstDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
     override val type: KClass<WeftDesignSystem> = WeftDesignSystem::class
@@ -500,6 +631,10 @@ private class RecordingTextSink {
     var lastStateViewSecondaryActionLabel: String? = null
     var lastStateViewOnAction: (() -> Unit)? = null
     var lastStateViewOnSecondaryAction: (() -> Unit)? = null
+    var bottomNavigationCalls: Int = 0
+    var lastBottomNavigationItems: List<WeftNavItem>? = null
+    var lastBottomNavigationSelectedIndex: Int? = null
+    var lastBottomNavigationOnSelect: ((Int) -> Unit)? = null
 }
 
 private val textSink: RecordingTextSink = RecordingTextSink()
@@ -661,6 +796,19 @@ private class FakeDesignSystem(
         textSink.lastStateViewSecondaryActionLabel = secondaryActionLabel
         textSink.lastStateViewOnAction = onAction
         textSink.lastStateViewOnSecondaryAction = onSecondaryAction
+    }
+
+    @Composable
+    override fun bottomNavigation(
+        items: List<WeftNavItem>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+    ) {
+        textSink.bottomNavigationCalls += 1
+        textSink.lastBottomNavigationItems = items
+        textSink.lastBottomNavigationSelectedIndex = selectedIndex
+        textSink.lastBottomNavigationOnSelect = onSelect
     }
 
     @Composable

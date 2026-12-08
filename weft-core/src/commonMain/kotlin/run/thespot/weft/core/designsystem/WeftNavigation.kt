@@ -1,0 +1,76 @@
+package run.thespot.weft.core.designsystem
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/**
+ * One destination of [WeftBottomNavigation].
+ *
+ * Every item carries both a label and an icon. A Korean bottom bar labels all of its destinations
+ * (home, search, orders, my, all), and the two native bars the leaves delegate to — Material 3 and
+ * MIUIX — both take an icon, so an icon-less destination is not something the contract could draw
+ * the same way on every leaf.
+ *
+ * @param label the destination's name, drawn under the icon and announced by a screen reader.
+ * @param icon the destination's mark, drawn above the label in the leaf's tint.
+ * @param enabled whether the destination reacts to input; a disabled item stays visible and keeps
+ *   its selected state.
+ */
+public data class WeftNavItem(
+    public val label: String,
+    public val icon: ImageVector,
+    public val enabled: Boolean = true,
+)
+
+/**
+ * Draws a bottom navigation bar of two to five destinations.
+ *
+ * The bar is the app's primary route switch, so the screen owns its state: [selectedIndex] says
+ * which destination is current, and a tap reports the tapped index through [onSelect] without
+ * changing anything by itself. Two to five items and an in-range [selectedIndex] are checked here,
+ * before the installed design system is reached, because a bar of one or six items is a
+ * screen-design error rather than a runtime state.
+ *
+ * ```kotlin
+ * var tab by rememberSaveable { mutableStateOf(0) }
+ * WeftBottomNavigation(
+ *     items = listOf(
+ *         WeftNavItem(label = "Home", icon = HomeIcon),
+ *         WeftNavItem(label = "Orders", icon = OrdersIcon),
+ *         WeftNavItem(label = "My", icon = MyIcon),
+ *     ),
+ *     selectedIndex = tab,
+ *     onSelect = { tab = it },
+ * )
+ * ```
+ *
+ * Icons are `ImageVector`s the app supplies: Weft has no icon set yet, so a screen builds or imports
+ * its own vectors. When `WeftIcon` lands, this contract is expected to take that type instead.
+ *
+ * @param items the destinations, left to right, two to five of them.
+ * @param selectedIndex the index of the drawn selection.
+ * @param onSelect called with the index of the tapped destination; the caller moves the selection.
+ * @throws IllegalArgumentException when [items] does not hold two to five entries or
+ *   [selectedIndex] is outside [items].
+ */
+@Composable
+public fun WeftBottomNavigation(
+    items: List<WeftNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    require(items.size in 2..5) {
+        "A Weft bottom navigation shows two to five items, not ${items.size}."
+    }
+    require(selectedIndex in items.indices) {
+        "selectedIndex $selectedIndex is outside 0 until ${items.size}."
+    }
+    designSystem().bottomNavigation(
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
