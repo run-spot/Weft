@@ -16,6 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -28,13 +33,15 @@ import run.thespot.weft.billing.PurchaseResult
 import run.thespot.weft.billing.PurchaseState
 import run.thespot.weft.billing.WeftPurchaseButton
 import run.thespot.weft.billing.createPurchaseManager
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftSkeleton
+import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoChipRow
-import run.thespot.weft.demo.core.DemoEmptyState
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoPill
 import run.thespot.weft.demo.core.DemoPreview
@@ -131,29 +138,48 @@ internal fun BillingDemoScreen(
                 "the right edge — and the button passes showPriceInTitle = false and " +
                 "showProductTitle = false, so each line is drawn once instead of twice.",
         ) {
-            demoBillingCatalog.forEach { product ->
-                // The card draws the name and the price itself: one line each, with the price on the
-                // right edge so the three prices can be compared at a glance. The button is asked for
-                // its verb alone — the two flags exist for exactly this screen.
-                WeftText(product.title, role = WeftTextRole.Label)
-                Spacer(Modifier.height(4.dp))
-                DemoValueRow(label = product.type.describe(), value = product.priceLabel)
-                Spacer(Modifier.height(8.dp))
-                WeftPurchaseButton(
-                    manager = manager,
-                    productId = product.id,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = "Buy",
-                    showPriceInTitle = false,
-                    showProductTitle = false,
-                    onResult = { result ->
-                        lastResult = result.describe()
-                        if (result is PurchaseResult.Completed) {
-                            session.snackbar.show("Purchased ${result.purchase.productId}")
-                        }
-                    },
-                )
-                Spacer(Modifier.height(12.dp))
+            // The catalog round trip is the one wait on this page whose outcome has a known shape:
+            // three products, each a name, a price row and a button. The pill above already says how
+            // many arrived; the skeletons show what is coming instead of an empty card, and the
+            // products replace them when the store answers.
+            val loadingCatalog = products.isEmpty() && state == PurchaseState.Loading
+            if (loadingCatalog) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(demoBillingCatalog.size) {
+                        WeftSkeleton(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(72.dp),
+                        )
+                    }
+                }
+            } else {
+                demoBillingCatalog.forEach { product ->
+                    // The card draws the name and the price itself: one line each, with the price on
+                    // the right edge so the three prices can be compared at a glance. The button is
+                    // asked for its verb alone — the two flags exist for exactly this screen.
+                    WeftText(product.title, role = WeftTextRole.Label)
+                    Spacer(Modifier.height(4.dp))
+                    // The digits carry the amount's tabular figures and the currency mark beside them
+                    // is muted, so ₩1,200 / ₩12,000 / ₩2,500 read as three figures down one edge.
+                    DemoValueRow(label = product.type.describe(), value = priceSpans(product.priceLabel))
+                    Spacer(Modifier.height(8.dp))
+                    WeftPurchaseButton(
+                        manager = manager,
+                        productId = product.id,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "Buy",
+                        showPriceInTitle = false,
+                        showProductTitle = false,
+                        onResult = { result ->
+                            lastResult = result.describe()
+                            if (result is PurchaseResult.Completed) {
+                                session.snackbar.show("Purchased ${result.purchase.productId}")
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
             }
             lastResult?.let { text ->
                 WeftText(text, role = WeftTextRole.Caption)
@@ -178,12 +204,19 @@ internal fun BillingDemoScreen(
             // label says it is working and the button stops taking taps until the store answers.
             val restoring = state == PurchaseState.Restoring
             if (purchases.isEmpty()) {
-                DemoEmptyState(
-                    text = "No purchase recorded yet. Restoring asks the store for what this account " +
-                        "already owns.",
-                    actionLabel = if (restoring) "Restoring…" else "Restore purchases",
+                // The empty list is the card's whole content, so it is drawn as the design system's
+                // state rather than as a caption with a button under it. While the store is being
+                // asked, the action is gone instead of disabled: a page never offers a second copy
+                // of a step that is already running.
+                WeftStateView(
+                    title = "No purchase recorded yet",
+                    body = if (restoring) {
+                        "Asking the store for what this account already owns."
+                    } else {
+                        "Restoring asks the store for what this account already owns."
+                    },
+                    actionLabel = if (restoring) null else "Restore purchases",
                     onAction = restore,
-                    enabled = !restoring,
                 )
             } else {
                 purchases.forEach { purchase ->
@@ -242,6 +275,36 @@ internal fun BillingDemoScreen(
                     "shown as \"Product unavailable\" rather than a fake success.",
                 role = WeftTextRole.Caption,
             )
+        }
+    }
+}
+
+/**
+ * One price as spans: the digits strong and the currency mark beside them muted.
+ *
+ * `₩1,200` is one number a reader compares with the two below it, not a sentence. The digits take the
+ * card's strong colour and the row's amount weight (tabular figures come from the role), and the mark
+ * stays quiet so it does not break the column.
+ */
+@Composable
+private fun priceSpans(priceLabel: String): AnnotatedString {
+    val theme = LocalWeftTheme.current
+    val firstDigit = priceLabel.indexOfFirst { it.isDigit() }
+    val lastDigit = priceLabel.indexOfLast { it.isDigit() }
+    if (firstDigit < 0 || lastDigit < firstDigit) return AnnotatedString(priceLabel)
+    return buildAnnotatedString {
+        if (firstDigit > 0) {
+            withStyle(SpanStyle(color = theme.colors.onSurfaceVariant)) {
+                append(priceLabel.substring(0, firstDigit))
+            }
+        }
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = theme.colors.onSurface)) {
+            append(priceLabel.substring(firstDigit, lastDigit + 1))
+        }
+        if (lastDigit + 1 < priceLabel.length) {
+            withStyle(SpanStyle(color = theme.colors.onSurfaceVariant)) {
+                append(priceLabel.substring(lastDigit + 1))
+            }
         }
     }
 }
