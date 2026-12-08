@@ -130,7 +130,7 @@ public final class WeftLiveActivityBridge: NSObject {
                 try await start(snapshot: snapshot, id: id)
             }
         } catch {
-            deliver(result(for: error), completion: completion)
+            deliverInOrder(result(for: error), completion: completion)
         }
     }
 
@@ -163,7 +163,7 @@ public final class WeftLiveActivityBridge: NSObject {
                 try await update(snapshot: snapshot, id: id)
             }
         } catch {
-            deliver(result(for: error), completion: completion)
+            deliverInOrder(result(for: error), completion: completion)
         }
     }
 
@@ -198,7 +198,7 @@ public final class WeftLiveActivityBridge: NSObject {
                 try await end(snapshot: snapshot, id: id, cancelled: status == "cancelled")
             }
         } catch {
-            deliver(result(for: error), completion: completion)
+            deliverInOrder(result(for: error), completion: completion)
         }
     }
 
@@ -206,18 +206,41 @@ public final class WeftLiveActivityBridge: NSObject {
         completion: @escaping (WeftLiveActivityBridgeResult) -> Void,
         operation: @escaping () async throws -> Void,
     ) {
-        tailLock.lock()
-        let previous = tail
-        let next = Task { @MainActor [self] in
-            if let previous {
-                await previous.value
-            }
+        appendToTail { [self] in
             do {
                 try await operation()
                 deliver(.success, completion: completion)
             } catch {
                 deliver(result(for: error), completion: completion)
             }
+        }
+    }
+
+    /// Reports a result that argument validation decided synchronously.
+    ///
+    /// Validation runs before the operation joins the queue, so a rejected call would otherwise
+    /// invoke its completion from the caller's thread while an earlier operation is still in
+    /// flight: the caller then sees the rejection ahead of the operation it made first, which is
+    /// the opposite of the order `enqueue` keeps for accepted calls. The rejection keeps its place
+    /// in that order by waiting for the queue the same way an accepted operation does.
+    private func deliverInOrder(
+        _ result: WeftLiveActivityBridgeResult,
+        completion: @escaping (WeftLiveActivityBridgeResult) -> Void,
+    ) {
+        appendToTail { [self] in
+            deliver(result, completion: completion)
+        }
+    }
+
+    /// Runs `body` on the main actor after every operation queued before it has finished.
+    private func appendToTail(_ body: @escaping @MainActor () async -> Void) {
+        tailLock.lock()
+        let previous = tail
+        let next = Task { @MainActor in
+            if let previous {
+                await previous.value
+            }
+            await body()
         }
         tail = next
         tailLock.unlock()

@@ -125,6 +125,115 @@ final class WeftLiveActivityBridgeTests: XCTestCase {
         }
     }
 
+    func testARejectedOperationDoesNotOvertakeAnEarlierAcceptedOne() async {
+        let driver = FakeDriver()
+        driver.holdFirstRequest = true
+        let bridge = WeftLiveActivityBridge(driver: driver)
+        let completions = CompletionLog()
+
+        bridge.start(
+            id: "order",
+            title: "First",
+            status: "active",
+            subtitle: nil,
+            progressCurrent: 1,
+            progressTotal: 4,
+            startedAtMillis: 100,
+            endsAtMillis: 200,
+            deepLink: "weft://orders/order",
+        ) { completions.record("accepted", accepted: $0.accepted) }
+        guard await waitUntil("the first request reaches the driver", timeout: 10, { driver.firstRequestStarted }) else {
+            driver.releaseFirstRequest()
+            return
+        }
+
+        // A blank title is rejected by argument validation before the call is queued, on this
+        // thread, while the first operation is still held inside the driver. The rejection must
+        // not report ahead of the operation the caller made first.
+        bridge.update(
+            id: "order",
+            title: " ",
+            status: "active",
+            subtitle: nil,
+            progressCurrent: 2,
+            progressTotal: 4,
+            startedAtMillis: 100,
+            endsAtMillis: 200,
+            deepLink: nil,
+        ) { completions.record("rejected", accepted: $0.accepted) }
+
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(
+            completions.names,
+            [],
+            "the rejected call reported while an earlier operation was still in flight",
+        )
+
+        driver.releaseFirstRequest()
+        _ = await waitUntil("both completions", { completions.count == 2 })
+        XCTAssertEqual(completions.names, ["accepted", "rejected"])
+        XCTAssertEqual(completions.accepted, [true, false])
+    }
+
+    func testARejectedOperationKeepsItsPlaceAheadOfLaterOperations() async {
+        let driver = FakeDriver()
+        let bridge = WeftLiveActivityBridge(driver: driver)
+        let completions = CompletionLog()
+
+        bridge.start(
+            id: "order",
+            title: " ",
+            status: "active",
+            subtitle: nil,
+            progressCurrent: nil,
+            progressTotal: nil,
+            startedAtMillis: nil,
+            endsAtMillis: nil,
+            deepLink: nil,
+        ) { completions.record("rejected", accepted: $0.accepted) }
+        bridge.start(
+            id: "order",
+            title: "First",
+            status: "active",
+            subtitle: nil,
+            progressCurrent: 1,
+            progressTotal: 4,
+            startedAtMillis: 100,
+            endsAtMillis: 200,
+            deepLink: "weft://orders/order",
+        ) { completions.record("accepted", accepted: $0.accepted) }
+
+        _ = await waitUntil("both completions", { completions.count == 2 })
+        XCTAssertEqual(completions.names, ["rejected", "accepted"])
+        XCTAssertEqual(completions.accepted, [false, true])
+        XCTAssertEqual(driver.requestCount, 1)
+    }
+
+    /// Records completions in the order the bridge delivered them. The bridge calls it from the
+    /// main actor while the test reads from its own executor, so the log is behind a lock.
+    private final class CompletionLog {
+        private let lock = NSLock()
+        private var entries: [(name: String, accepted: Bool)] = []
+
+        func record(_ name: String, accepted: Bool) {
+            lock.lock()
+            entries.append((name, accepted))
+            lock.unlock()
+        }
+
+        var names: [String] { snapshot.map { $0.name } }
+
+        var accepted: [Bool] { snapshot.map { $0.accepted } }
+
+        var count: Int { snapshot.count }
+
+        private var snapshot: [(name: String, accepted: Bool)] {
+            lock.lock()
+            defer { lock.unlock() }
+            return entries
+        }
+    }
+
     func testQueuedOperationsDoNotOvertakeAnEarlierNativeOperation() async {
         let driver = FakeDriver()
         driver.holdFirstRequest = true
