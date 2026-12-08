@@ -40,8 +40,9 @@ AdMob application ID, the Play Billing and biometric Activity wiring on Android,
   the missing plugin as a normal state, because a `@Preview` runtime installs only a design system.
 - Every UI composable carries an `@Preview` that renders through `DemoPreview` (a Montage runtime
   with no Koin graph), and every screen sits in `DemoPage`'s frame: text-only screens scroll whole,
-  and a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
-  its height while the panel beside it scrolls.
+  a screen with a native surface passes it to `DemoPage`'s `viewport` slot so the surface keeps
+  its height while the panel beside it scrolls, and a screen whose main action the user starts there
+  passes that action to `DemoPage`'s `bottomBar` slot so it stays out of the scrolling panel.
 
 ## Verification
 

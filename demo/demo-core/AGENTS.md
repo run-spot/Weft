@@ -22,7 +22,8 @@ not each reinvent a top bar or a status pill. `DemoDesignSystem`, `DemoGameEngin
 - `DemoDesignSystem` / `DemoGameEngine` / `DemoMapProvider` - each published leaf with the installer
   the app runs.
 - `DemoCatalogRoute` / `DemoDetailRoute` - the app's two `NavKey` routes.
-- `DemoPage`, `DemoCard`, `DemoPill`, `DemoTone`, `DemoValueRow`, `DemoStatusRow` - shared UI.
+- `DemoPage`, `DemoCard`, `DemoPill`, `DemoTone`, `DemoValueRow`, `DemoStatusRow`, `DemoBackButton` -
+  shared UI.
 - `DemoPreview` - the `@Preview` runtime wrapper.
 
 ## Dependencies
@@ -43,6 +44,9 @@ module.
 - `DemoPage`'s `viewport` slot is for a native surface. A screen passes one when it hosts a map, a web
   view, or a 3D scene; the viewport keeps a share of the height and does not scroll, so the surface
   never scrolls away and never eats the panel's scroll gesture.
+- `DemoPage`'s `bottomBar` slot is for the action the screen exists for. A screen passes one when its
+  main action would otherwise sit in the scrolling panel; the bar keeps the action on screen, and a
+  screen with a viewport gives the bar the panel's height rather than the surface's.
 - Shared UI respects the design-system tokens; do not hard-code colours except for map content.
 - Every composable here keeps a `@Preview` that renders through `DemoPreview`.
 

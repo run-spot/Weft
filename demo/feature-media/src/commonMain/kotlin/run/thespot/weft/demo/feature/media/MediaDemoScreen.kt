@@ -1,11 +1,13 @@
 package run.thespot.weft.demo.feature.media
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,8 +18,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftDivider
+import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
@@ -119,6 +124,33 @@ internal fun MediaDemoScreen(
         title = "Media",
         subtitle = "weft-media: the system photo picker and camera, resized and re-encoded by the request below.",
         onBack = onBack,
+        // The two launchers are the page's work, so they sit in the fixed action bar instead of
+        // below the four option rows: the action has to be visible before the panel is scrolled.
+        bottomBar = {
+            WeftSurface(color = LocalWeftTheme.current.colors.surface) {
+                Column {
+                    WeftDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WeftButton(
+                            text = "Pick photos",
+                            onClick = picker::launch,
+                            modifier = Modifier.weight(1f),
+                        )
+                        WeftButton(
+                            text = "Take photo",
+                            onClick = camera::launch,
+                            modifier = Modifier.weight(1f),
+                            variant = WeftButtonVariant.Secondary,
+                        )
+                    }
+                }
+            }
+        },
     ) {
         DemoCard(
             title = "Request",
@@ -171,24 +203,10 @@ internal fun MediaDemoScreen(
         }
 
         DemoCard(
-            title = "Pick or capture",
+            title = "Launchers",
             caption = "The picker returns only what the user chose and needs no library permission; " +
                 "the camera hands the capture to the camera app, so this app declares no CAMERA permission.",
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WeftButton(
-                    text = "Pick photos",
-                    onClick = picker::launch,
-                    modifier = Modifier.weight(1f),
-                )
-                WeftButton(
-                    text = "Take photo",
-                    onClick = camera::launch,
-                    modifier = Modifier.weight(1f),
-                    variant = WeftButtonVariant.Secondary,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
             DemoStatusRow("picker", pickerState.describe(), pickerState.tone())
             Spacer(Modifier.height(6.dp))
             DemoStatusRow("camera", cameraState.describe(), cameraState.tone())
