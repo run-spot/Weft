@@ -17,8 +17,25 @@ import kotlin.js.js
  */
 public class WasmLoginStorage(
     namespace: String = "default",
-) : LoginStorage {
+) : StatefulLoginStorage {
     private val keyPrefix: String = "weft-login:${base64Url(sha256(namespace.encodeToByteArray()))}:"
+
+    /**
+     * Probes `window.localStorage` by writing and removing a scratch entry.
+     *
+     * A browser without storage, in a private window whose quota is zero, or with storage disabled
+     * throws on the write, which means the session could not be kept here. There is no locked state
+     * in a browser: the answer is [LoginStorageAvailability.Available] or
+     * [LoginStorageAvailability.Unsupported].
+     */
+    public override suspend fun availability(): LoginStorageAvailability = try {
+        val probeKey = "${keyPrefix}__weft_login_probe"
+        jsLocalStorageSet(probeKey, "1")
+        jsLocalStorageRemove(probeKey)
+        LoginStorageAvailability.Available
+    } catch (_: Throwable) {
+        LoginStorageAvailability.Unsupported
+    }
 
     /** Returns the stored value for [key], or `null` when absent. */
     public override suspend fun get(key: String): String? = try {

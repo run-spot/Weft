@@ -106,6 +106,20 @@ permission on its own.
   never in `SharedPreferences`, `NSUserDefaults`, or a browser storage API.
 - Desktop and Web must stay honest: authentication reports `Unsupported`, and a caller that needs
   presence on those targets uses the host's own facility.
+- A target without a store fails every operation, including `get`, `remove`, and `clear`, instead of
+  answering "nothing stored". A read that silently returned `null` would look like a signed-out
+  user to `weft-login`, so the app decides what to show.
+
+### Keeping Weft login data here
+
+`weft-login` ships its own stores and does not depend on this module. An app that wants one secure
+store for both signs in through `weft-login` and gives it a `StatefulLoginStorage` over
+`SecureStore` (prefix the keys, treat an empty value as absent, map `SecureStoreState` to
+`LoginStorageAvailability`, and wrap `BiometricException` into `LoginException` because
+`BiometricFailureReason.StorageFailure` covers a locked and a failed store alike). Moving an
+existing session there uses `StatefulLoginPlugin.migrateStorage`, which reads the copy back before
+it lets the old store go. See [Supabase login with Weft](login.md#storage-lifetime-lock-and-migration).
+`SecureStoreLoginKeyTest` fixes the key and payload contract the two modules share.
 
 ## Verification
 

@@ -27,7 +27,7 @@ import java.security.SecureRandom
 public class JvmLoginStorage(
     namespace: String = "default",
     private val directory: Path = defaultLoginDirectory(),
-) : LoginStorage {
+) : StatefulLoginStorage {
     private val namespaceId: String = base64Url(sha256(namespace.encodeToByteArray()))
     private val storageFile: Path = directory.resolve("weft-login-$namespaceId.json")
     private val json: Json = Json { ignoreUnknownKeys = true }
@@ -50,6 +50,26 @@ public class JvmLoginStorage(
         val values = readAll()
         values.remove(key)
         writeAll(values)
+    }
+
+    /**
+     * Reports whether the profile directory and the storage file can be read and written.
+     *
+     * The JVM has no platform lock that hides the file, so the only unusable shapes are a
+     * read-only or unreadable path. It never creates the directory or the file.
+     */
+    public override suspend fun availability(): LoginStorageAvailability {
+        val parent = storageFile.parent ?: return LoginStorageAvailability.Unsupported
+        return try {
+            when {
+                Files.exists(storageFile) && !Files.isReadable(storageFile) -> LoginStorageAvailability.Locked
+                Files.exists(parent) && !Files.isWritable(parent) -> LoginStorageAvailability.Locked
+                !Files.exists(parent) -> LoginStorageAvailability.Available
+                else -> LoginStorageAvailability.Available
+            }
+        } catch (_: Exception) {
+            LoginStorageAvailability.Unsupported
+        }
     }
 
     private fun readAll(): MutableMap<String, String> {
