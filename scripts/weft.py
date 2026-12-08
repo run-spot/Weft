@@ -28,6 +28,7 @@ REQUIRED_DOCS = [
 REQUIRED_SKILLS = [
     "weft-architect",
     "weft-ui",
+    "weft-korean-ui",
     "weft-design-spec",
     "weft-scaffold",
     "weft-apple-bridge",
@@ -41,6 +42,9 @@ REQUIRED_SKILLS = [
 PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,62}$")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)]+)\)")
 HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
+# The marker needs a reason: `WEFT_ALLOW_KOREAN: <why>`; a bare marker or a closing comment is not enough.
+KOREAN_ALLOW_MARKER_RE = re.compile(r"WEFT_ALLOW_KOREAN\s*:\s*(?![\-\s>]*-->)\S")
+KOREAN_ALLOW_PREFIX = "skills/weft-korean-ui/"
 DEPENDENCY_POLICY_PATH = ROOT / "harness" / "dependency-policy.json"
 MODULE_AGENTS_FILE = "AGENTS.md"
 MODULE_LANDMARK_MIN_CHARACTERS = 200
@@ -175,6 +179,16 @@ REQUIRED_SKILL_RULES = {
         "verifyWeftPlugins",
         "WEFT_MISSING_COMPOSE_PREVIEW",
         "../weft-design-spec/SKILL.md",
+    ),
+    "weft-korean-ui": (
+        "exactly one design system",
+        "AnnotatedString",
+        "WeftAnnotatedText",
+        "tnum",
+        "required_conds",
+        "skip_conds",
+        "JIT_perm_coachmark_timing",
+        "../weft-ui/SKILL.md",
     ),
     "weft-design-spec": (
         "DESIGN.md",
@@ -2667,13 +2681,34 @@ def verify_project_module_agents(
     return errors
 
 
+def allows_korean_example(path: Path, text: str) -> bool:
+    """Decides whether a file may keep Korean example strings.
+
+    The Korean-market UI skill has to show particle and digit readings in Korean, so that one
+    directory is exempt from the English rule — but only for a file that carries a
+    `WEFT_ALLOW_KOREAN: <reason>` marker, and only inside the directory. Nothing else in the
+    repository can drift into Korean this way.
+    """
+    try:
+        relative = path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return False
+    if not relative.startswith(KOREAN_ALLOW_PREFIX):
+        return False
+    return bool(KOREAN_ALLOW_MARKER_RE.search(text))
+
+
 def verify_repository_language() -> list[str]:
     errors: list[str] = []
     for path in ROOT.rglob("*"):
         if not path.is_file() or is_generated_path(path) or path.suffix.lower() not in REPOSITORY_TEXT_SUFFIXES:
             continue
-        if HANGUL_RE.search(path.read_text(encoding="utf-8")):
-            errors.append(f"repository text must be English: {path.relative_to(ROOT)}")
+        text = path.read_text(encoding="utf-8")
+        if not HANGUL_RE.search(text):
+            continue
+        if allows_korean_example(path, text):
+            continue
+        errors.append(f"repository text must be English: {path.relative_to(ROOT)}")
     return errors
 
 

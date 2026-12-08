@@ -16,6 +16,8 @@ Weft documents and scaffolds KMP/CMP projects and hosts independent KMP bridge l
 
 Write tracked repository content in English, including documentation, skills, CLI output, and release notes. Keep Korean conversation notes outside the repository.
 
+One reviewed exception: a file under `skills/weft-korean-ui/` may keep Korean example strings when the Korean text is the subject (particle selection, final consonants, digit readings), because those rules cannot be shown without it. The file must carry a `WEFT_ALLOW_KOREAN: <reason>` marker on a line of its own, and `verify_repository_language` allows Korean only for that marker inside that directory. Never use the exception for ordinary prose or UI copy.
+
 ## Architecture invariants
 
 - Choose the UI-sharing boundary from product needs; every Weft app profile selects Spring Boot, Supabase, or client-only (`backend: none`). Client-only means no Weft-operated backend is generated and no server or Supabase module is included. Ask whether the team will operate a separate server: choose Spring Boot if yes; if no, choose Supabase when the app still needs a backend, or client-only only when it needs none.
