@@ -87,8 +87,22 @@ val swiftPackageDirectory = rootProject.layout.dir(
             ?: error("Could not find the generated SwiftPM package containing KakaoMapsSDK-SPM.")
     },
 )
+// `swift build --build-path` writes one directory per triple, so the products of the iOS simulator
+// build above land in `<build-path>/arm64-apple-ios-simulator/debug` (the target of the `debug`
+// symlink beside it). The previous `out/Products/Debug-iphonesimulator` is an Xcode layout this task
+// never produces, so the copy below had an empty source and silently shipped an app without the
+// Kakao map framework or its `KakaoMapsSDK-SPM_KakaoMapsSDK-SPM.bundle` assets. Keep this triple in
+// step with the `--triple` argument in `BuildSwiftPackageDependenciesTask`; the check below turns a
+// future mismatch into a task failure instead of an incomplete app.
 val swiftPackageBuildDirectory = layout.buildDirectory.dir("swiftpm/iosSimulatorArm64")
-val swiftPackageProducts = swiftPackageBuildDirectory.map { it.dir("out/Products/Debug-iphonesimulator") }
+val swiftPackageProducts = swiftPackageBuildDirectory.map {
+    val products = it.dir("arm64-apple-ios-simulator/debug")
+    check(products.asFile.isDirectory) {
+        "SwiftPM products are missing at ${products.asFile}; the app would have no Kakao map " +
+            "framework or asset bundle."
+    }
+    products
+}
 val simulatorSdkPath = providers.exec {
     commandLine("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path")
 }.standardOutput.asText.map(String::trim)
