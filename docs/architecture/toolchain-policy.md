@@ -19,6 +19,8 @@ The Kotlin compatibility guide lists Kotlin 2.5.0 with Gradle 8.14–9.8.1, AGP 
 
 Weft pins Kotlin 2.5.0 with Gradle 9.7.0 and AGP 9.3.1, both inside the 2.5.0 ranges. The Apple build hosts run Xcode 26.3, below the 27.0 the guide names for 2.5.0, so the iOS result is a measured Weft result, not an officially listed tuple. Kotlin 2.5.0 also reports an unconditional deprecation warning for `androidTarget`; Weft declares its Android KMP targets with `com.android.kotlin.multiplatform.library` and its `android { }` block, so the warning does not apply.
 
+Kotlin/Native 2.5.0 accepts only Linux x86_64, Windows x86_64, and macOS arm64 as host platforms, and a macOS x86_64 host disables every Kotlin/Native target. The Intel build Mac (macOS 15.7, x86_64) therefore cannot compile or link the Apple targets on 2.5.0: the Gradle run finishes with every `compileKotlinIos*` and `linkDebugFrameworkIos*` task `SKIPPED` and the "host platform is not supported by Kotlin/Native" warning. Until a macOS arm64 host is available, the iOS gate belongs to an Apple Silicon runner such as GitHub's `macos-26`.
+
 ## Weft bridge-library baseline
 
 The bridge-library build pins Kotlin 2.5.0, Gradle 9.7.0, and AGP 9.3.1, with Android compile SDK 37, min SDK 24, and JVM target 17. Compose 1.12 requires compileSdk 37, and AGP 9.3 supports API 37. Keep the tuple **candidate** until repository CI builds the Android and Apple targets and separate consumers validate the publications; the Kotlin 2.5.0 tuple waits on the pull request's CI run for that first gate. The Kakao leaf is the first implemented provider; local checks are not a full platform compatibility claim.
