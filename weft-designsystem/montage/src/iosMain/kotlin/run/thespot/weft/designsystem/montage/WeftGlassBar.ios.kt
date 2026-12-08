@@ -34,8 +34,9 @@ import kotlinx.cinterop.usePinned
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
+import platform.Foundation.create
 import platform.UIKit.UIImage
-import platform.UIKit.UIImageRenderingModeAlwaysTemplate
+import platform.UIKit.UIImageRenderingMode
 import platform.UIKit.UIColor
 import run.thespot.weft.core.designsystem.WeftNavItem
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassBar
@@ -153,9 +154,9 @@ private fun Painter.toTemplateImage(density: Density): UIImage? = try {
         null
     } else {
         val data: NSData = bytes.usePinned { pinned ->
-            NSData.create(pinned.addressOf(0), bytes.size.toULong())
+            NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong())
         }
-        UIImage(data = data)?.imageWithRenderingMode(UIImageRenderingModeAlwaysTemplate)
+        UIImage(data = data)?.imageWithRenderingMode(UIImageRenderingMode.UIImageRenderingModeAlwaysTemplate)
     }
 } catch (failure: Throwable) {
     // An icon that cannot rasterize falls back to the Compose bar rather than drawing an empty
