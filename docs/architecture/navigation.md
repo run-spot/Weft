@@ -167,6 +167,52 @@ val controller = WeftNavController(listOf(SessionInterceptor(session)))
 
 The 1-argument operations stay and pass `WeftNavOrigin.Feature`; the origin-taking overloads exist for callers that know better (`weft-share` passes `DeepLink`). The no-argument constructor stays for subclasses such as `demo`'s `DemoNavigator`, and the new JVM signatures are pinned by `WeftNavBinarySurfaceTest` in `jvmTest` because the repository has no binary-compatibility-validator.
 
+## Results back down the stack
+
+`push(): Unit` and `pop(): Boolean` leave no channel for a value, so a picker-style flow parks its result in app state and reads it from the next screen. `WeftNavResultRegistry` turns that hand-off into a typed, one-shot request. `:weft-navigation` provides the token machinery only; the token itself travels inside the app's own route, because a feature registers its entries by route class (`addEntryProvider(clazz = ...)`) and a library wrapper would never reach that provider.
+
+```kotlin
+@Serializable
+data class RecordDetailRoute(val id: String, val requestId: String? = null) : NavKey
+
+// App graph, next to AppNavigator.
+@Single class AppNavResults : WeftNavResultRegistry()
+
+// The screen that opens the child. rememberSaveable keeps the token across rotation.
+val requestId = rememberSaveable { navResults.newToken() }
+rememberWeftNavResult(navResults, requestId, RecordId::class) { result ->
+    when (result) {
+        is WeftNavResult.Value -> store.apply(result.value)
+        WeftNavResult.Cancelled, is WeftNavResult.TimedOut -> store.clearSelection()
+        is WeftNavResult.Failed -> error(result.reason)
+    }
+}
+navigator.push(RecordDetailRoute(id, requestId))
+
+// The child, once it has a value.
+navigator.popWithResult(navResults, route.requestId!!, RecordId("42"))
+```
+
+| API | Contract |
+| --- | --- |
+| `WeftNavResultRegistry.newToken()` | `weft-nav-result-<instanceId>-<counter>`. The 12-hex per-instance prefix keeps a token issued after a restart from colliding with a token restored from saved state. |
+| `await(token, type)` | Suspends until a value arrives, then returns `Value`, `Cancelled` (unknown token, already consumed, cancelled), or `Failed("type_mismatch")`. Cancelling the coroutine does not spend the token. |
+| `await(token, type, timeoutMillis)` | As above, but `TimedOut` ends the wait and leaves the request open. Rejects a non-positive timeout. |
+| `deliver(token, value)` | Completes the request and returns `true`, or returns `false` when the token is unknown, cancelled, or already settled. The first value wins; a second `deliver` never overwrites it. |
+| `cancel(token)` / `cancelAll()` | Releases waiting requests as `Cancelled`. Idempotent, and a value that already arrived still wins. Call `cancelAll` when the app runtime goes away, not when a host detaches. |
+| `WeftNavController.popWithResult(registry, token, value)` | A **delivery first, then `pop()`**; returns `true` only when both happened. A stale token therefore never closes the user's screen. It is an extension, so `WeftNavController`'s surface and its subclasses are untouched. |
+| `rememberWeftNavResult(registry, token, type, cancelOnDispose = false, onResult)` | Collects while the composition is alive. It does **not** cancel on dispose by default (see below); `cancelOnDispose = true` is the opt-in for a collector that must not outlive its screen. |
+
+A token is single-shot: the first `await` that receives a value consumes it. A second concurrent waiter gets `Failed("already_consumed")`, and a later `await` on the same token gets `Cancelled`. A type mismatch consumes the token too, because the value has already been delivered once. Ask with `Any::class` to accept every value.
+
+### Lifetime and limits
+
+- **Covered screens and rotation.** Navigation 3 draws only the current scene, and Android recreates the composition on a configuration change. `rememberWeftNavResult` therefore does not cancel when its composition goes away: the value stays buffered in the registry and is received when the screen composes again (use a `rememberSaveable` token). A collector that must survive both puts its `await` in the entry's ViewModel (`viewModelScope`); the registry is Koin-free, so the app injects it.
+- **Process death.** The registry is new and empty, so a restored screen awaiting an old token gets `Cancelled` at once — the value really is gone.
+- **Plain back.** A child closed with `pop()`, the system back gesture, or `replaceAll` cannot be tied to its request: the token sits inside the app's route, so navigation cannot map route to token. Callers that must react use `await(timeoutMillis)` and treat `Cancelled`/`TimedOut` as UI state. `registry.cancel(token)` is how an app abandons a request it no longer wants (for example when the parent pops itself), and it prevents a late delivery from closing the wrong screen.
+- **Threading.** `newToken`, `deliver`, `cancel`, and `cancelAll` mutate the channel map without locks, so call them on the composition thread like `publishBackStack`; collect `await` on `LaunchedEffect` or `viewModelScope`. A background producer returns to the main dispatcher before calling `popWithResult`.
+- **Consumers.** `weft-analytics` needs no change: `popWithResult` pops through `pop()`, so `currentRoute` moves to the parent and the tracker records the parent screen, with no intermediate waypoint. `weft-share` does not await results.
+
 ## Adding a feature, checklist
 
 1. Create `feature/<capability>` and declare `@Serializable ... : NavKey` routes.
