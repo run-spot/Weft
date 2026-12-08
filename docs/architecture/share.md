@@ -116,6 +116,8 @@ random.
 | | route already on top | `Dropped(AlreadyVisible)` | no duplicate push |
 | | host not attached | `Pending(HostNotReady)` | the pump applies it when the host attaches |
 | | ready | `Navigating` → `Handled` | `push`, or `replaceAll` for `ReplaceRoot` |
+| | interceptor `Refuse` | `Dropped(Blocked)` | the stack does not move; the detail carries the interceptor's reason |
+| | interceptor `Redirect` | `Navigating` → `Handled(redirect target)` | the interceptor's screen opens, so the link counts as handled |
 | `resume()` | nothing pending | unchanged | idempotent |
 | | pending | `Navigating` → `Handled` | guards re-evaluated |
 | pump | host attaches within `hostReadyTimeoutMillis` | `Pending` → `Handled` | once per pending link |
@@ -129,6 +131,15 @@ the route — and a link that outlives the timeout stays pending instead of bein
 comes from `weft-navigation`'s N1 (`backStack`, `attached`, `awaitAttached`), which is this
 module's dependency floor. The last link wins, because a cold start can deliver a deep link and a push
 notification moments apart and the later one is the user's actual intent.
+
+The controller runs its interceptors on every request, so the handler asks for a result rather than
+just issuing a call: `push`/`replaceAll` answer `Applied`, `Redirected`, `Refused`, or `NotApplied`,
+read from the controller's `lastRefusal` for the request that just ran. A redirect still opens a
+screen and is `Handled` on the interceptor's route; a refusal is `Dropped(Blocked)` with the
+interceptor's stable reason in the detail (`interceptor_loop` when the redirect chain exceeded its
+depth); `NotApplied` (no attached host) stays `Pending(HostNotReady)`. Every link is applied with
+`WeftNavOrigin.DeepLink`, so an interceptor can tell a link from a tap. The floor for that is the
+`weft-navigation` release that ships `WeftNavOrigin` and `lastRefusal` (N2).
 
 ### Platform intake
 

@@ -15,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import run.thespot.weft.navigation.WeftNavOrigin
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WeftDeepLinkHandlerTest {
@@ -26,21 +27,52 @@ class WeftDeepLinkHandlerTest {
         private var size: Int = 0
         val depth: Int get() = size
         val pushed: MutableList<NavKey> = mutableListOf()
+        val origins: MutableList<WeftNavOrigin> = mutableListOf()
         var replaced: NavKey? = null
+        var replacedOrigin: WeftNavOrigin? = null
+
+        /** Stands in for an interceptor: a redirect target, a refusal, or neither. */
+        var redirectTo: NavKey? = null
+        var refuseReason: String? = null
+        var notApplied: Boolean = false
 
         override suspend fun awaitAttached(timeoutMillis: Long): Boolean =
             withTimeoutOrNull(timeoutMillis) { attached.first { it } } ?: false
 
-        override fun push(route: NavKey) {
+        override fun push(route: NavKey, origin: WeftNavOrigin): WeftDeepLinkNavOutcome {
+            origins += origin
+            if (notApplied) return WeftDeepLinkNavOutcome.NotApplied
+            val refused = refuseReason
+            if (refused != null) return WeftDeepLinkNavOutcome.Refused(refused)
+            val redirect = redirectTo
+            if (redirect != null) {
+                pushed += redirect
+                size += 1
+                currentRoute = redirect
+                return WeftDeepLinkNavOutcome.Redirected(redirect)
+            }
             pushed += route
             size += 1
             currentRoute = route
+            return WeftDeepLinkNavOutcome.Applied
         }
 
-        override fun replaceAll(route: NavKey) {
+        override fun replaceAll(route: NavKey, origin: WeftNavOrigin): WeftDeepLinkNavOutcome {
+            replacedOrigin = origin
+            if (notApplied) return WeftDeepLinkNavOutcome.NotApplied
+            val refused = refuseReason
+            if (refused != null) return WeftDeepLinkNavOutcome.Refused(refused)
+            val redirect = redirectTo
+            if (redirect != null) {
+                replaced = redirect
+                size = 1
+                currentRoute = redirect
+                return WeftDeepLinkNavOutcome.Redirected(redirect)
+            }
             replaced = route
             size = 1
             currentRoute = route
+            return WeftDeepLinkNavOutcome.Applied
         }
 
         fun attachHost(root: NavKey) {
@@ -320,6 +352,70 @@ class WeftDeepLinkHandlerTest {
 
         assertEquals(RecordRoute("9"), host.replaced)
         assertEquals(1, host.depth)
+        assertEquals(WeftNavOrigin.DeepLink, host.replacedOrigin)
+    }
+
+    @Test
+    fun aLinkReachesTheControllerAsTheDeepLinkOrigin() = runTest {
+        val host = FakeHost().apply { attachHost(RecordRoute("root")) }
+        val handler = WeftDeepLinkHandler(resolver(), host, emptyList(), config(), directScope())
+
+        handler.handle("weft://record/42")
+        advanceUntilIdle()
+
+        assertEquals(listOf(WeftNavOrigin.DeepLink), host.origins)
+    }
+
+    @Test
+    fun aRefusedRouteIsDroppedAsBlocked() = runTest {
+        val host = FakeHost().apply {
+            attachHost(RecordRoute("root"))
+            refuseReason = "vault_locked"
+        }
+        val handler = WeftDeepLinkHandler(resolver(), host, emptyList(), config(), directScope())
+
+        handler.handle("weft://record/42")
+        advanceUntilIdle()
+
+        val state = handler.state.value
+        assertTrue(state is WeftDeepLinkState.Dropped, "was $state")
+        assertEquals(WeftDeepLinkDropReason.Blocked, state.reason)
+        assertTrue("vault_locked" in state.detail, "was ${state.detail}")
+        assertEquals(emptyList<NavKey>(), host.pushed)
+    }
+
+    @Test
+    fun aRedirectedRouteIsHandledOnTheRedirectTarget() = runTest {
+        val host = FakeHost().apply {
+            attachHost(RecordRoute("root"))
+            redirectTo = RecordRoute("sign_in")
+        }
+        val handler = WeftDeepLinkHandler(resolver(), host, emptyList(), config(), directScope())
+
+        handler.handle("weft://record/42")
+        advanceUntilIdle()
+
+        val state = handler.state.value
+        assertTrue(state is WeftDeepLinkState.Handled, "was $state")
+        assertEquals(RecordRoute("sign_in"), state.route)
+        assertEquals(listOf<NavKey>(RecordRoute("sign_in")), host.pushed)
+    }
+
+    @Test
+    fun aRequestThatNeverReachedTheControllerStaysPending() = runTest {
+        val host = FakeHost().apply {
+            attachHost(RecordRoute("root"))
+            notApplied = true
+        }
+        val handler = WeftDeepLinkHandler(resolver(), host, emptyList(), config(), directScope())
+
+        handler.handle("weft://record/42")
+        advanceUntilIdle()
+
+        val state = handler.state.value
+        assertTrue(state is WeftDeepLinkState.Pending, "was $state")
+        assertEquals(WeftDeepLinkPendingCause.HostNotReady, state.cause)
+        assertEquals(emptyList<NavKey>(), host.pushed)
     }
 
     @Test
