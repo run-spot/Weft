@@ -47,9 +47,10 @@ without a plugin.
 ## Dependencies and hierarchy
 
 This leaf depends on `:weft-core`, and on `:weft-navigation` as an `api` dependency because
-`NavKey` appears in the deep-link API; `kotlinx-coroutines-core` is `api` because the launcher
-exposes `StateFlow` and the guard is `suspend`, and Compose runtime supplies the launcher and the
-handler lifetime. Android adds `androidx.activity:activity-compose` for the chooser's activity result
+`NavKey` appears in the deep-link API and the handler waits on `WeftNavController.attached`;
+`kotlinx-coroutines-core` is `api` because the launcher exposes `StateFlow` and the guard is
+`suspend`, and Compose runtime supplies the launcher and the handler lifetime. Android adds
+`androidx.activity:activity-compose` for the chooser's activity result
 (and `androidx.core`'s `FileProvider` with it), `compose.ui` for `LocalContext`, and
 `kotlinx-coroutines-android`; iOS uses `UIKit` and `Foundation` from the platform, Desktop uses
 `java.desktop`, and the Web uses the page runtime. No other Weft leaf depends on this module. It sits
@@ -88,8 +89,9 @@ under [the repository guide](../AGENTS.md) and is aligned by `:weft-bom` in the 
   result never depends on entry order.
 - The resolver does not depend on `weft-push`; the push bridge is `resolvePushRoute`, which keeps the
   legacy `record/42` token working without a server change.
-- The handler keeps a link that arrives before the navigation host and applies it when the host
-  attaches, so `weft-navigation` needs no change.
+- The handler keeps a link that arrives before the navigation host and applies it as soon as the
+  controller reports `attached`; it waits on that signal and never polls the stack depth. The floor
+  is the `weft-navigation` release that ships `attached` and `awaitAttached`.
 
 ## Verification
 

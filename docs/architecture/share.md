@@ -121,10 +121,14 @@ random.
 | pump | host attaches within `hostReadyTimeoutMillis` | `Pending` → `Handled` | once per pending link |
 | pump | timeout | stays `Pending` | kept, never dropped |
 
-`WeftNavController` ignores calls made before its host attaches and reports nothing when it attaches,
-so the handler watches `backStackSize()` instead of asking the controller; that is why this module
-needs no change in `weft-navigation`. The last link wins, because a cold start can deliver a deep
-link and a push notification moments apart and the later one is the user's actual intent.
+`WeftNavController` ignores calls made before its host attaches, so a link that arrives first is
+`Pending(HostNotReady)`: the pump waits on the controller's `attached: StateFlow<Boolean>` (through
+`awaitAttached(hostReadyTimeoutMillis)`) and opens the link the moment a host attaches. The attach
+signal, not the stack depth, is what counts — a custom host can attach an empty stack and still take
+the route — and a link that outlives the timeout stays pending instead of being dropped. That signal
+comes from `weft-navigation`'s N1 (`backStack`, `attached`, `awaitAttached`), which is this
+module's dependency floor. The last link wins, because a cold start can deliver a deep link and a push
+notification moments apart and the later one is the user's actual intent.
 
 ### Platform intake
 
