@@ -21,13 +21,13 @@ The build uses the Vanniktech Maven Publish Gradle plugin, which is a community 
 Weft splits the two versions the way Compose does:
 
 - **Libraries — semantic version.** `weft-core`, the provider leaves, `weft-live`, and `weft-gradle-plugin` take `VERSION_NAME`, which the release tag supplies (`0.4.0`, `0.5.0`, `1.0.0`). `gradle.properties` keeps the development default `0.1.0-SNAPSHOT`.
-- **Platform — calendar version.** `run.thespot.weft:weft-bom` takes `BOM_VERSION_NAME` from `gradle.properties` (`2026.12.4`), so the platform reads as the month it shipped. The BOM's `dependencyManagement` still constrains every leaf to the release's `VERSION_NAME`.
+- **Platform — calendar version.** `run.thespot.weft:weft-bom` takes `BOM_VERSION_NAME` from `gradle.properties` (`2026.12.5`), so the platform reads as the month it shipped. The BOM's `dependencyManagement` still constrains every leaf to the release's `VERSION_NAME`.
 
 An application imports the calendar-versioned platform and omits versions on the artifacts, so a release changes the BOM version and every leaf it aligns:
 
 ~~~kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.4"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.5"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }
@@ -79,7 +79,7 @@ Gradle consumers import the BOM and omit the versions on selected artifacts:
 
 ~~~kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.4"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.5"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
     implementation("run.thespot.weft:weft-gps")
@@ -100,14 +100,14 @@ dependencyResolutionManagement {
 }
 
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.4"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.5"))
     implementation("run.thespot.weft:weft-navermap")
 }
 ~~~
 
 ## Release workflow
 
-The libraries, Gradle plugin, and BOM are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.4.0` or `weft-v0.4.0`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, reads `BOM_VERSION_NAME` from `gradle.properties`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-sensor:gps`, `:weft-game:unity`, `:weft-game:bevy`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-navigation`, `:weft-webview`, `:weft-live`, `:weft-gradle-plugin`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
+The libraries, Gradle plugin, and BOM are published together by `.github/workflows/publish.yml`, which runs on a version tag push instead of a GitHub release. Push a tag such as `0.4.0` or `weft-v0.4.0`: both patterns trigger the workflow, which removes the optional `weft-v` prefix, rejects a tag that is not `MAJOR.MINOR.PATCH`, overrides `VERSION_NAME`, reads `BOM_VERSION_NAME` from `gradle.properties`, and publishes `:weft-core`, `:weft-map:kakaomap`, `:weft-map:navermap`, `:weft-designsystem:montage`, `:weft-designsystem:material3`, `:weft-designsystem:miuix`, `:weft-sensor:gps`, `:weft-game:unity`, `:weft-game:bevy`, `:weft-login`, `:weft-push`, `:weft-bluetooth`, `:weft-navigation`, `:weft-webview`, `:weft-billing`, `:weft-ads`, `:weft-media`, `:weft-biometrics`, `:weft-share`, `:weft-analytics`, `:weft-live`, `:weft-gradle-plugin`, and `:weft-bom` through `publishWeftReleaseToMavenCentral --no-configuration-cache`. Because the convention enables automatic release, the single Central Portal deployment is validated and published without any manual step, and the job waits for the deployment to reach `PUBLISHED`.
 
 The release is blocked until all selected libraries have completed their module milestones, the namespace is verified, all coordinates and POMs are reviewed, and a consumer build passes. Maven Central components are immutable after publication, so a version can be published only once and a failed release needs a new tag.
 

@@ -31,6 +31,12 @@ import androidx.compose.ui.text.style.TextOverflow
  *
  * An implementation lives in `:weft-designsystem:<id>` and is the only module allowed to depend on
  * its underlying UI library. Implementations are not written by apps.
+ *
+ * The contract is append-only. A component added in a release arrives as a new abstract member and
+ * every `:weft-designsystem:<id>` module implements it in the same release; nothing is removed and
+ * no member gets a default implementation, so a module built against an older contract fails to
+ * compile instead of silently drawing a fallback. A member addition is therefore a minor release,
+ * not a patch.
  */
 public interface WeftDesignSystem {
     /** Stable identifier used by the harness, for example `montage`. */

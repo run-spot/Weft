@@ -236,8 +236,8 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 
 | Module | Published as | Provides | Android | iOS | Desktop | Web |
 | --- | --- | --- | --- | --- | --- | --- |
-| `:weft-core` | `weft-core` | Plugin contract (`Weft`, `WeftConfig`, `WeftPlugin`, `WeftContribution`), design-system contract (`WeftDesignSystem`, `WeftTheme` tokens, `Weft*` components), `LocalWeft`/`WeftApp`, provider-neutral map model | ✓ | ✓ | ✓ | ✓ |
-| `:weft-navigation` | `weft-navigation` | Navigation 3 host (`WeftNavHost`), `WeftNavEntry`/`WeftNavRoute`, `WeftNavController`, saved-state config, `WeftNavTransitions` | ✓ | ✓ | ✓ | ✓ |
+| `:weft-core` | `weft-core` | Plugin contract (`Weft`, `WeftConfig`, `WeftPlugin`, `WeftContribution`), design-system contract (`WeftDesignSystem`, `WeftTheme` tokens, `Weft*` components: text and `WeftAnnotatedText`, buttons, fields, cards, top bar, list item, chip, skeleton, state view, bottom navigation, sheets, dialog, snackbar, scaffold), `LocalWeft`/`WeftApp`, provider-neutral map model | ✓ | ✓ | ✓ | ✓ |
+| `:weft-navigation` | `weft-navigation` | Navigation 3 host (`WeftNavHost`), `WeftNavEntry`/`WeftNavRoute`, `WeftNavController` with back-stack publication, attach signal, and route interceptors, the back-stack result contract (`WeftNavResult`, `WeftNavResultRegistry`, `popWithResult`, `rememberWeftNavResult`), saved-state config, `WeftNavTransitions` | ✓ | ✓ | ✓ | ✓ |
 | `:weft-designsystem:montage` | `weft-designsystem-montage` | Montage KMP leaf — the default design system | ✓ | ✓ | ✓ | ✓ |
 | `:weft-designsystem:material3` | `weft-designsystem-material3` | Compose Material 3 leaf | ✓ | ✓ | ✓ | ✓ |
 | `:weft-designsystem:miuix` | `weft-designsystem-miuix` | MIUIX leaf | ✓ | ✓ | ✓ | ✓ |
@@ -290,11 +290,11 @@ Composables read the runtime from `LocalWeft.current` rather than taking a `Weft
 
 ## Published artifacts
 
-Latest published release: **0.4.4**. It publishes the whole coordinated set: `weft-core`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`), the commerce leaves (`weft-billing`, `weft-ads`), the game engines (`weft-game-unity`, `weft-game-bevy`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports. The platform `weft-bom` follows a calendar version, so release `0.4.4` ships as `weft-bom:2026.12.4`.
+Latest published release: **0.5.0**. It publishes the whole coordinated set: `weft-core`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`), the commerce leaves (`weft-billing`, `weft-ads`), the capture, security, sharing, and analytics leaves (`weft-media`, `weft-biometrics`, `weft-share`, `weft-analytics`), the game engines (`weft-game-unity`, `weft-game-bevy`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports. The platform `weft-bom` follows a calendar version, so release `0.5.0` ships as `weft-bom:2026.12.5`.
 
 ```kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.4"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.5"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }

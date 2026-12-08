@@ -5,6 +5,11 @@
 - [Direction and delivery plan](direction.md)
 - [Open questions](open-questions.md)
 
+## Releases
+
+- [Changelog](../CHANGELOG.md)
+- [Migrating from 0.4.4 to 0.5.0](migration/0.4.4-to-0.5.0.md)
+
 ## Architecture
 
 - [Choosing a project shape](architecture/project-shapes.md)

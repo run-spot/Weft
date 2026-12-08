@@ -36,7 +36,13 @@ public interface LoginPlugin {
     /** Session state, updated after sign-in, restore, refresh, and sign-out. */
     public val session: StateFlow<LoginSession?>
 
-    /** Loads the persisted session while retaining any pending PKCE verifier in platform storage. */
+    /**
+     * Loads the persisted session while retaining any pending PKCE verifier in platform storage.
+     *
+     * @return the stored session, or `null` when the store holds none or throws while being read; a
+     *   throwing [LoginStorage] that is not a [StatefulLoginStorage] is reported as
+     *   [LoginStorageAvailability.Available] with a `null` session, because its state cannot be probed.
+     */
     public suspend fun initialize(storage: LoginStorage): LoginSession?
 
     /** Builds a Supabase OAuth Authorization Code with PKCE URL for [provider]. */
