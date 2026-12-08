@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
@@ -11,11 +13,20 @@ import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -224,6 +235,86 @@ class WeftDesignSystemTest {
 
         assertEquals("first", weft.get<WeftDesignSystem>().id)
     }
+
+    @Test
+    fun weftAnnotatedTextCarriesSpansInlineContentAndLineBreakToTheInstalledDesignSystem() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val amount = buildAnnotatedString {
+            append("Total ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("12,000") }
+            appendInlineContent("badge", "badge")
+        }
+        val inlineContent = mapOf(
+            "badge" to InlineTextContent(
+                placeholder = Placeholder(
+                    width = 1.em,
+                    height = 1.em,
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter,
+                ),
+                children = {},
+            ),
+        )
+
+        compose {
+            WeftApp(weft) {
+                WeftAnnotatedText(
+                    text = amount,
+                    role = WeftTextRole.Title,
+                    inlineContent = inlineContent,
+                    lineBreak = LineBreak.Paragraph,
+                    maxLines = 2,
+                )
+            }
+        }
+
+        assertEquals(amount, textSink.lastAnnotatedText)
+        assertEquals(WeftTextRole.Title, textSink.lastAnnotatedRole)
+        assertEquals(setOf("badge"), textSink.lastAnnotatedInlineContentKeys)
+        assertEquals(LineBreak.Paragraph, textSink.lastAnnotatedLineBreak)
+        assertEquals(2, textSink.lastAnnotatedMaxLines)
+    }
+
+    @Test
+    fun theAmountRoleReachesTheInstalledDesignSystemWithoutMovingTheExistingRoles() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.calls = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftText(text = "12,000", role = WeftTextRole.Amount)
+            }
+        }
+
+        assertEquals(1, textSink.calls)
+        assertEquals(WeftTextRole.Amount, textSink.lastRole)
+        // The six roles that existed before keep their ordinals, so a stored or serialized role
+        // value never changes meaning.
+        assertEquals(5, WeftTextRole.Caption.ordinal)
+        assertEquals(7, WeftTextRole.entries.size)
+        assertEquals(WeftTextRole.Amount, WeftTextRole.entries.last())
+    }
+
+    @Test
+    fun weftTextKeepsItsRoleLineLimitAndOverflow() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.calls = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftText(
+                    text = "hello",
+                    role = WeftTextRole.Body,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        assertEquals(1, textSink.calls)
+        assertEquals(WeftTextRole.Body, textSink.lastRole)
+        assertEquals(2, textSink.lastMaxLines)
+        assertEquals(TextOverflow.Ellipsis, textSink.lastOverflow)
+    }
 }
 
 private object FirstDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
@@ -251,6 +342,13 @@ private class RecordingTextSink {
     var calls: Int = 0
     var lastText: String? = null
     var lastRole: WeftTextRole? = null
+    var lastMaxLines: Int? = null
+    var lastOverflow: TextOverflow? = null
+    var lastAnnotatedText: AnnotatedString? = null
+    var lastAnnotatedRole: WeftTextRole? = null
+    var lastAnnotatedInlineContentKeys: Set<String> = emptySet()
+    var lastAnnotatedLineBreak: LineBreak? = null
+    var lastAnnotatedMaxLines: Int? = null
     var lastSnackbarMessage: String? = null
     var dialogCalls: Int = 0
     var lastDialogTitle: String? = null
@@ -335,6 +433,27 @@ private class FakeDesignSystem(
         textSink.calls += 1
         textSink.lastText = text
         textSink.lastRole = role
+        textSink.lastMaxLines = maxLines
+        textSink.lastOverflow = overflow
+    }
+
+    @Composable
+    override fun annotatedText(
+        text: AnnotatedString,
+        modifier: Modifier,
+        role: WeftTextRole,
+        color: Color,
+        maxLines: Int,
+        overflow: TextOverflow,
+        textAlign: TextAlign?,
+        inlineContent: Map<String, InlineTextContent>,
+        lineBreak: LineBreak,
+    ) {
+        textSink.lastAnnotatedText = text
+        textSink.lastAnnotatedRole = role
+        textSink.lastAnnotatedInlineContentKeys = inlineContent.keys
+        textSink.lastAnnotatedLineBreak = lineBreak
+        textSink.lastAnnotatedMaxLines = maxLines
     }
 
     @Composable

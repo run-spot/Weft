@@ -37,12 +37,15 @@ Three pieces of the contract reach beyond installation:
 - **`designsystem/`** holds the interchangeable UI layer: the `WeftDesignSystem` plugin type, the
   semantic token contracts (`WeftTheme`, `WeftColors`, `WeftTypography`, `WeftSpacing`,
   `WeftShapes`, `WeftTextRole`, `WeftButtonVariant`), the `WeftThemeProvider` that
-  applies a leaf's theme, and the `WeftText`, `WeftButton`, `WeftTextField`, `WeftSwitch`,
-  `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftScaffold`, `WeftBottomSheet`,
-  `WeftDialog`, and `WeftSnackbar`/`WeftSnackbarHost` components that delegate to the installed
-  leaf. `WeftScaffold` defaults `contentWindowInsets` to `WindowInsets.safeDrawing`, so a screen
-  that applies its `innerPadding` stays clear of the status bar, display cutout, gesture bar, and
-  iOS safe area, and its `snackbarHost` slot keeps the feedback bar above the bottom bar.
+  applies a leaf's theme, and the `WeftText`, `WeftAnnotatedText`, `WeftButton`, `WeftTextField`,
+  `WeftSwitch`, `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftScaffold`,
+  `WeftBottomSheet`, `WeftDialog`, and `WeftSnackbar`/`WeftSnackbarHost` components that delegate
+  to the installed leaf. `WeftAnnotatedText` keeps an `AnnotatedString`'s spans and inline content
+  and applies a paragraph line-break policy, and `WeftTextRole.Amount` is the body style with
+  tabular figures for prices and balances. `WeftScaffold` defaults `contentWindowInsets` to
+  `WindowInsets.safeDrawing`, so a screen that applies its `innerPadding` stays clear of the status
+  bar, display cutout, gesture bar, and iOS safe area, and its `snackbarHost` slot keeps the
+  feedback bar above the bottom bar.
 
 ## Game contract
 

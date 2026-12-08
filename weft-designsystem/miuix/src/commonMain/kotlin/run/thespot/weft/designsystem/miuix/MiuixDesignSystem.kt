@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -290,6 +293,32 @@ private class MiuixWeftDesignSystem(
     }
 
     @Composable
+    override fun annotatedText(
+        text: AnnotatedString,
+        modifier: Modifier,
+        role: WeftTextRole,
+        color: Color,
+        maxLines: Int,
+        overflow: TextOverflow,
+        textAlign: TextAlign?,
+        inlineContent: Map<String, InlineTextContent>,
+        lineBreak: LineBreak,
+    ) {
+        // MIUIX Text takes no lineBreak parameter, so the policy rides in the role style's
+        // paragraph style.
+        MiuixText(
+            text = text,
+            modifier = modifier,
+            color = if (color == Color.Unspecified) MiuixTheme.colorScheme.onBackground else color,
+            maxLines = maxLines,
+            overflow = overflow,
+            textAlign = textAlign,
+            inlineContent = inlineContent,
+            style = roleStyle(role, MiuixTheme.textStyles).copy(lineBreak = lineBreak),
+        )
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,
@@ -449,4 +478,6 @@ private fun roleStyle(
     WeftTextRole.Body -> textStyles.main
     WeftTextRole.Label -> textStyles.button
     WeftTextRole.Caption -> textStyles.footnote1
+    // Tabular figures give every digit the same width, so a changing price keeps its columns.
+    WeftTextRole.Amount -> textStyles.main.copy(fontFeatureSettings = "tnum")
 }
