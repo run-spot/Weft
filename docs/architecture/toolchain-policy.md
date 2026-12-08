@@ -23,7 +23,7 @@ Kotlin/Native 2.5.0 accepts only Linux x86_64, Windows x86_64, and macOS arm64 a
 
 ## Weft bridge-library baseline
 
-The bridge-library build pins Kotlin 2.5.0, Gradle 9.7.0, and AGP 9.3.1, with Android compile SDK 37, min SDK 24, and JVM target 17. Compose 1.12 requires compileSdk 37, and AGP 9.3 supports API 37. Keep the tuple **candidate** until repository CI builds the Android and Apple targets and separate consumers validate the publications; the Kotlin 2.5.0 tuple waits on the pull request's CI run for that first gate. The Kakao leaf is the first implemented provider; local checks are not a full platform compatibility claim.
+The bridge-library build pins Kotlin 2.5.0, Gradle 9.7.0, and AGP 9.3.1, with Android compile SDK 37, min SDK 24, and JVM target 17. Compose 1.12 requires compileSdk 37, and AGP 9.3 supports API 37. Keep the tuple **candidate** until repository CI builds the Android and Apple targets and separate consumers validate the publications. The 2.5.0 tuple cleared the first of those gates on its upgrade pull request: Linux `verify` built the JVM, Android, and Wasm targets (4m41s) and `macos-26` `verify-apple` compiled and linked the Apple targets (28m0s) on the same commit. Separate consumer validation is still open. The Kakao leaf is the first implemented provider; local checks are not a full platform compatibility claim.
 
 ## Design-system compatibility observation (2026-12-03)
 
