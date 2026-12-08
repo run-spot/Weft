@@ -35,9 +35,11 @@ class DemoGraphTest {
             listOf(
                 "ads",
                 "billing",
+                "biometrics",
                 "design-system",
                 "game-bevy",
                 "map",
+                "media",
                 "navigation",
                 "platform",
                 "push",

@@ -60,9 +60,13 @@ dependencies {
     // service that presents local push notifications.
     implementation("run.thespot.weft:weft-ads:0.1.0-SNAPSHOT")
     implementation("run.thespot.weft:weft-billing:0.1.0-SNAPSHOT")
+    // The Activity initializes the biometric runtime and attaches itself for the prompt.
+    implementation("run.thespot.weft:weft-biometrics:0.1.0-SNAPSHOT")
     implementation("run.thespot.weft:weft-gps:0.1.0-SNAPSHOT")
     implementation("run.thespot.weft:weft-bluetooth:0.1.0-SNAPSHOT")
     implementation("run.thespot.weft:weft-push:0.1.0-SNAPSHOT")
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
+    // Fragments are not used by the demo itself: BiometricPrompt requires a FragmentActivity host.
+    implementation(libs.androidx.fragment)
 }

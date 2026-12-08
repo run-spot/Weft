@@ -28,6 +28,10 @@
 	<string>16.1</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Weft Demo scans for nearby Bluetooth LE peripherals to show the weft-bluetooth capability.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Weft Demo opens the system camera so the weft-media capture flow has a photo to show.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Weft Demo presents the system biometric prompt to show the weft-biometrics capability.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Weft Demo reads your location while the app is open to show the weft-gps capability.</string>
 	<key>UILaunchScreen</key>

@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import org.koin.compose.KoinApplication
 import org.koin.compose.getKoin
+import run.thespot.weft.biometrics.Biometrics
 import run.thespot.weft.bluetooth.Bluetooth
 import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftApp
@@ -71,6 +72,12 @@ public fun WeftDemoApp() {
                 // demo can read the permission and post a notification. Remote delivery would
                 // replace it with FirebasePush; both provide PushPlugin.
                 install(LocalPush)
+                // The biometric prompt and the platform secure store are a capability the app
+                // installs; the demo's vault names the store so the Keychain service and the
+                // Android preferences file are the demo's own.
+                install(Biometrics) {
+                    secureStoreName = "weft-demo-vault"
+                }
                 gameEngine.installer(this)
             }
         }

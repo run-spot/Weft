@@ -52,6 +52,10 @@ kotlin {
             // switcher's installers name both providers here. The app installs one at a time.
             api("run.thespot.weft:weft-kakaomap:0.1.0-SNAPSHOT")
             api("run.thespot.weft:weft-navermap:0.1.0-SNAPSHOT")
+            // DemoMediaStore keeps the images the media tour produced, so the app-level state names
+            // the library's WeftPickedImage exactly as an app would when it hands bytes to an
+            // upload or an export screen.
+            api("run.thespot.weft:weft-media:0.1.0-SNAPSHOT")
 
             api(libs.koin.core)
             api(libs.koin.annotations)

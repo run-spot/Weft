@@ -1,0 +1,352 @@
+package run.thespot.weft.demo.feature.media
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import run.thespot.weft.core.designsystem.WeftButton
+import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftText
+import run.thespot.weft.core.designsystem.WeftTextRole
+import run.thespot.weft.demo.core.DemoCard
+import run.thespot.weft.demo.core.DemoMediaStore
+import run.thespot.weft.demo.core.DemoPage
+import run.thespot.weft.demo.core.DemoPreview
+import run.thespot.weft.demo.core.DemoStatusRow
+import run.thespot.weft.demo.core.DemoTone
+import run.thespot.weft.demo.core.DemoValueRow
+import run.thespot.weft.media.WeftCameraRequest
+import run.thespot.weft.media.WeftImageFormat
+import run.thespot.weft.media.WeftImageTransform
+import run.thespot.weft.media.WeftMediaResult
+import run.thespot.weft.media.WeftMediaSource
+import run.thespot.weft.media.WeftMediaState
+import run.thespot.weft.media.WeftPhotoPickerRequest
+import run.thespot.weft.media.WeftPickedImage
+import run.thespot.weft.media.rememberWeftCamera
+import run.thespot.weft.media.rememberWeftPhotoPicker
+
+/** How many selection counts the request card offers. */
+private val demoSelectionCounts = listOf(1, 3)
+
+/** The longest sides the request card offers, in pixels. */
+private val demoDimensionOptions = listOf(512, 1024, 2048)
+
+/** The encoder qualities the request card offers. */
+private val demoQualityOptions = listOf(60, 85, 100)
+
+/** The formats the request card offers; a platform that cannot write one reports it. */
+private val demoFormats = listOf(WeftImageFormat.Jpeg, WeftImageFormat.Png, WeftImageFormat.WebP)
+
+/** A camera-sized original the "expected size" row scales, so the math is visible before a pick. */
+private const val DemoSourceWidth = 4032
+private const val DemoSourceHeight = 3024
+
+/** How many result and event entries the page keeps. */
+private const val EventLogLimit = 8
+
+/**
+ * The media tour.
+ *
+ * The page drives the two launchers `weft-media` exposes - the system photo picker and the system
+ * camera - with a request the user configures here, and reports what the library actually returned.
+ * Neither launcher needs a permission of this app: the picker runs out of process and the camera
+ * delegates to the camera app, which is why the demo's manifest declares no `CAMERA` permission.
+ *
+ * A launcher is remembered against its request, so changing a setting starts a new request and the
+ * state below returns to `Idle`. That is the library's behaviour, not a reset the page performs.
+ */
+@Composable
+internal fun MediaDemoScreen(
+    store: DemoMediaStore,
+    onBack: () -> Unit,
+) {
+    var maxSelection by remember { mutableStateOf(demoSelectionCounts.first()) }
+    var maxDimension by remember { mutableStateOf(demoDimensionOptions[1]) }
+    var quality by remember { mutableStateOf(demoQualityOptions[1]) }
+    var format by remember { mutableStateOf(WeftImageFormat.Jpeg) }
+
+    val transform = remember(maxDimension, quality, format) {
+        WeftImageTransform(maxDimensionPx = maxDimension, quality = quality, format = format)
+    }
+    val pickerRequest = remember(maxSelection, transform) {
+        WeftPhotoPickerRequest(maxSelection = maxSelection, transform = transform)
+    }
+    val cameraRequest = remember(transform) {
+        WeftCameraRequest(transform = transform)
+    }
+
+    val events = remember { mutableStateListOf<String>() }
+    val record: (String) -> Unit = { line ->
+        events.add(0, line)
+        while (events.size > EventLogLimit) events.removeAt(events.lastIndex)
+    }
+
+    var lastImages by remember { mutableStateOf<List<WeftPickedImage>>(emptyList()) }
+
+    val picker = rememberWeftPhotoPicker(pickerRequest) { result ->
+        record("picker · ${result.describe()}")
+        if (result is WeftMediaResult.Success) {
+            lastImages = result.images
+            record("kept · ${store.keep(result.images)} of ${DemoMediaStore.MaxImages} in the app state")
+        }
+    }
+    val camera = rememberWeftCamera(cameraRequest) { result ->
+        record("camera · ${result.describe()}")
+        if (result is WeftMediaResult.Success) {
+            lastImages = result.images
+            record("kept · ${store.keep(result.images)} of ${DemoMediaStore.MaxImages} in the app state")
+        }
+    }
+
+    val pickerState by picker.state.collectAsState()
+    val cameraState by camera.state.collectAsState()
+    val expected = transform.scaledSizeOf(DemoSourceWidth, DemoSourceHeight)
+
+    DemoPage(
+        title = "Media",
+        subtitle = "weft-media: the system photo picker and camera, resized and re-encoded by the request below.",
+        onBack = onBack,
+    ) {
+        DemoCard(
+            title = "Request",
+            caption = "A launcher is remembered against its request: changing a setting starts a new " +
+                "request and the state below returns to Idle.",
+        ) {
+            OptionButtons(
+                label = "max selection",
+                options = demoSelectionCounts,
+                selected = maxSelection,
+                optionLabel = { it.toString() },
+                onSelect = { maxSelection = it },
+            )
+            OptionButtons(
+                label = "longest side (px)",
+                options = demoDimensionOptions,
+                selected = maxDimension,
+                optionLabel = { it.toString() },
+                onSelect = { maxDimension = it },
+            )
+            OptionButtons(
+                label = "quality",
+                options = demoQualityOptions,
+                selected = quality,
+                optionLabel = { it.toString() },
+                onSelect = { quality = it },
+            )
+            OptionButtons(
+                label = "format",
+                options = demoFormats,
+                selected = format,
+                optionLabel = { it.name.uppercase() },
+                onSelect = { format = it },
+            )
+            DemoValueRow("mime type", format.mimeType)
+            Spacer(Modifier.height(6.dp))
+            DemoValueRow("lossy", if (transform.isLossy) "yes · quality applies" else "no · quality ignored")
+            Spacer(Modifier.height(6.dp))
+            DemoValueRow(
+                label = "expected size",
+                value = "${DemoSourceWidth}x$DemoSourceHeight -> ${expected.width}x${expected.height}",
+            )
+            Spacer(Modifier.height(6.dp))
+            WeftText(
+                text = "The transform only shrinks: an image that already fits keeps its own size. " +
+                    "WebP is written on Android and Desktop; iOS reports UnsupportedFormat instead " +
+                    "of relabelling the bytes.",
+                role = WeftTextRole.Caption,
+            )
+        }
+
+        DemoCard(
+            title = "Pick or capture",
+            caption = "The picker returns only what the user chose and needs no library permission; " +
+                "the camera hands the capture to the camera app, so this app declares no CAMERA permission.",
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WeftButton(
+                    text = "Pick photos",
+                    onClick = picker::launch,
+                    modifier = Modifier.weight(1f),
+                )
+                WeftButton(
+                    text = "Take photo",
+                    onClick = camera::launch,
+                    modifier = Modifier.weight(1f),
+                    variant = WeftButtonVariant.Secondary,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            DemoStatusRow("picker", pickerState.describe(), pickerState.tone())
+            Spacer(Modifier.height(6.dp))
+            DemoStatusRow("camera", cameraState.describe(), cameraState.tone())
+            Spacer(Modifier.height(8.dp))
+            WeftText(
+                text = "A dismissed sheet is Cancelled, not Failed. A partial multi-selection is " +
+                    "Failed and carries no images, so this page can never show half of what was chosen.",
+                role = WeftTextRole.Caption,
+            )
+        }
+
+        DemoCard(
+            title = "Result",
+            caption = "The bytes are already resized and re-encoded; the original size is not reported, " +
+                "so the page shows only what the library returned.",
+        ) {
+            if (lastImages.isEmpty()) {
+                WeftText("No image yet.", role = WeftTextRole.Caption)
+            } else {
+                lastImages.forEach { image ->
+                    WeftText(image.describeTitle(), role = WeftTextRole.Label)
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("source", image.source.name)
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("mime type", image.mimeType)
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("size", "${image.width}x${image.height}")
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("bytes", image.sizeBytes.toString())
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+        }
+
+        DemoCard(
+            title = "App state",
+            caption = "DemoMediaStore keeps the last ${DemoMediaStore.MaxImages} images in memory so a " +
+                "later screen can export them. Nothing is uploaded and nothing is written to disk.",
+        ) {
+            val kept = store.assets
+            DemoStatusRow(
+                label = "kept",
+                status = "${kept.size} of ${DemoMediaStore.MaxImages}",
+                tone = if (kept.isEmpty()) DemoTone.Neutral else DemoTone.Success,
+            )
+            if (kept.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                kept.forEach { image ->
+                    DemoValueRow(
+                        label = image.describeTitle(),
+                        value = "${image.width}x${image.height} · ${image.sizeBytes} bytes",
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            WeftButton(
+                text = "Clear app state",
+                onClick = store::clear,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = kept.isNotEmpty(),
+                variant = WeftButtonVariant.Secondary,
+            )
+        }
+
+        DemoCard(
+            title = "Event log",
+            caption = "What the launchers reported, newest first.",
+        ) {
+            if (events.isEmpty()) {
+                WeftText("No media event yet.", role = WeftTextRole.Caption)
+            } else {
+                events.forEach { line ->
+                    WeftText(line, role = WeftTextRole.Caption)
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+}
+
+/** A labelled row of mutually exclusive buttons, one per option. */
+@Composable
+private fun <T> OptionButtons(
+    label: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    WeftText(label, role = WeftTextRole.Label)
+    Spacer(Modifier.height(6.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { option ->
+            OptionButton(
+                text = if (option == selected) "${optionLabel(option)} (selected)" else optionLabel(option),
+                selected = option == selected,
+                onClick = { onSelect(option) },
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun RowScope.OptionButton(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    WeftButton(
+        text = text,
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        variant = if (selected) WeftButtonVariant.Primary else WeftButtonVariant.Secondary,
+    )
+}
+
+/** The status line one launcher state reports. */
+private fun WeftMediaState.describe(): String = when (this) {
+    WeftMediaState.Idle -> "idle"
+    WeftMediaState.Launching -> "sheet open"
+    is WeftMediaState.Processing -> "processing $selectedCount"
+    is WeftMediaState.Completed -> "completed ${images.size}"
+    WeftMediaState.Cancelled -> "cancelled"
+    is WeftMediaState.Failed -> "failed · ${failure.reason}"
+}
+
+/** Whether a launcher state is a success, a decision, or a failure. */
+private fun WeftMediaState.tone(): DemoTone = when (this) {
+    is WeftMediaState.Completed -> DemoTone.Success
+    WeftMediaState.Cancelled -> DemoTone.Notice
+    is WeftMediaState.Failed -> DemoTone.Error
+    else -> DemoTone.Neutral
+}
+
+/** One line describing a result, for the event log. */
+private fun WeftMediaResult.describe(): String = when (this) {
+    is WeftMediaResult.Success ->
+        "${images.size} image(s) · ${images.sumOf { it.sizeBytes }} bytes"
+    WeftMediaResult.Cancelled -> "cancelled"
+    is WeftMediaResult.Failed -> "failed · ${failure.reason} · ${failure.message}"
+}
+
+/** The name the result card and the app-state card label one image with. */
+private fun WeftPickedImage.describeTitle(): String {
+    val name = fileName ?: id
+    val origin = if (source == WeftMediaSource.Camera) "camera" else "picker"
+    return "$name · $origin"
+}
+
+@Preview
+@Composable
+private fun MediaDemoScreenPreview() {
+    DemoPreview {
+        MediaDemoScreen(store = DemoMediaStore(), onBack = {})
+    }
+}

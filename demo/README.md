@@ -19,6 +19,8 @@ changing their Maven coordinates.
 | `:feature-game-bevy` | The Bevy engine on Android: the engine switch between Unity and Bevy, the native 3D scene with its fps/state badge, and the SPEED/COLOR/PING controls in the panel beside it. |
 | `:feature-ads` | `weft-ads` banner (three sizes), interstitial and rewarded placements filled with Google's published test ad units, plus the library's load state, phases and event log. |
 | `:feature-billing` | `weft-billing` over a mock store and the platform store: a sample catalog, one purchase button per product, restore and completion. |
+| `:feature-media` | `weft-media` system photo picker and camera with a configurable selection count, longest side, quality and format, the state each launcher reports, the returned images, and the app-state handoff. |
+| `:feature-biometrics` | `weft-biometrics` capability readout, the platform prompt with app-supplied copy, the platform secure store key by key, and an app-owned vault only a confirmed match unlocks. |
 | `:composeApp` | The shell: Koin module list, Weft runtime, scaffold, navigation host, catalog list. |
 | `:androidApp`, `:iosApp` | The two platform entry points. |
 
@@ -71,6 +73,7 @@ Weft {
     if (mapProvider != null) mapProvider.installer(this, mapKey)   // Kakao Maps or NAVER Maps
     install(Gps)
     install(Bluetooth)
+    install(Biometrics) { secureStoreName = "weft-demo-vault" }
     install(gameEngine)                 // Unity (default) or Bevy
 }
 ```
@@ -91,6 +94,10 @@ controls away, and stops the controls from scrolling the native surface out of v
 Login, push and live activity are **not** installed: each needs a credential or a platform provider
 (a Supabase project, a Firebase configuration, a `LiveActivityPlatform`) that the demo does not
 ship. The platform page reports that honestly instead of pretending the capability works.
+
+The biometric runtime is initialized by `MainActivity`, which is a `FragmentActivity` because
+`BiometricPrompt` takes one. It is the only Activity in the demo, so the photo picker's and the
+camera's activity-result contracts run on the same host.
 
 The map provider key is held in memory only. No key is committed or written to disk. Register the
 demo's Android package ID (`run.thespot.weft.demo.android`) with the Kakao app configuration or the
