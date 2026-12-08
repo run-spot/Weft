@@ -38,7 +38,7 @@ activity-result contract, so the host must be a `ComponentActivity` (the demo's 
 ## Verification
 
 ```sh
-./gradlew -p demo :feature-media:compileDebugKotlinAndroid
+./gradlew -p demo :feature-media:compileAndroidMain
 ./gradlew -p demo :composeApp:check
 ./gradlew -p demo :composeApp:compileKotlinIosSimulatorArm64
 ```

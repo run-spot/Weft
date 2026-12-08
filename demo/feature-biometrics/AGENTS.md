@@ -39,7 +39,7 @@ lifetime; `MainActivity` is a `FragmentActivity` because the prompt requires one
 ## Verification
 
 ```sh
-./gradlew -p demo :feature-biometrics:compileDebugKotlinAndroid
+./gradlew -p demo :feature-biometrics:compileAndroidMain
 ./gradlew -p demo :composeApp:check
 ./gradlew -p demo :composeApp:compileKotlinIosSimulatorArm64
 ./gradlew -p demo :iosApp:linkDebugExecutableIosSimulatorArm64

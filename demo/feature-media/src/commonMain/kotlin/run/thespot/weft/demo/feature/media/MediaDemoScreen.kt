@@ -333,7 +333,7 @@ private fun WeftMediaResult.describe(): String = when (this) {
     is WeftMediaResult.Success ->
         "${images.size} image(s) · ${images.sumOf { it.sizeBytes }} bytes"
     WeftMediaResult.Cancelled -> "cancelled"
-    is WeftMediaResult.Failed -> "failed · ${failure.reason} · ${failure.message ?: "-"}"
+    is WeftMediaResult.Failed -> "failed · ${failure.reason} · ${failure.message}"
 }
 
 /** The name the result card and the app-state card label one image with. */
