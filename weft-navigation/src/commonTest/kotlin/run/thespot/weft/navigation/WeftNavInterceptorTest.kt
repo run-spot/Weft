@@ -51,7 +51,13 @@ class WeftNavInterceptorTest {
 
     @Test
     fun redirectAppliesTheReplacementAndRecordsIt() {
-        val controller = WeftNavController(listOf(Recorder { _, _ -> WeftNavInterception.Redirect(signIn) }))
+        val controller = WeftNavController(
+            listOf(
+                Recorder { route, _ ->
+                    if (route == signIn) WeftNavInterception.Allow else WeftNavInterception.Redirect(signIn)
+                },
+            ),
+        )
         controller.attach(mutableListOf(home))
 
         controller.push(detail, WeftNavOrigin.DeepLink)
@@ -183,7 +189,13 @@ class WeftNavInterceptorTest {
 
     @Test
     fun replaceAllHonoursARedirect() {
-        val controller = WeftNavController(listOf(Recorder { _, _ -> WeftNavInterception.Redirect(signIn) }))
+        val controller = WeftNavController(
+            listOf(
+                Recorder { route, _ ->
+                    if (route == signIn) WeftNavInterception.Allow else WeftNavInterception.Redirect(signIn)
+                },
+            ),
+        )
         controller.attach(mutableListOf(home, detail))
 
         controller.replaceAll(settings)
@@ -205,7 +217,13 @@ class WeftNavInterceptorTest {
 
     @Test
     fun replaceCurrentHonoursARedirect() {
-        val controller = WeftNavController(listOf(Recorder { _, _ -> WeftNavInterception.Redirect(settings) }))
+        val controller = WeftNavController(
+            listOf(
+                Recorder { route, _ ->
+                    if (route == settings) WeftNavInterception.Allow else WeftNavInterception.Redirect(settings)
+                },
+            ),
+        )
         controller.attach(mutableListOf(home, detail))
 
         controller.replaceCurrent(signIn)
