@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
@@ -29,6 +30,11 @@ import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassBar
  * elements. The Compose bar stays the fallback for iOS 16 to 25, for a system whose material the
  * façade does not report, and for an icon that will not rasterize, so a screen never loses its
  * only navigation.
+ *
+ * The height this function reserves is the façade's, not the Compose bar's: iOS 26 draws the bar as
+ * a floating capsule 21 pt above the window edge, so it needs its own box rather than the 56 dp
+ * strip the Compose bar fills edge to edge. `heightWithBottomInset` is the one place that box is
+ * calculated, and the UIKit view lays its capsule out inside the same box.
  */
 @Composable
 internal actual fun WeftGlassBottomBar(
@@ -61,7 +67,7 @@ internal actual fun WeftGlassBottomBar(
         factory = { bar },
         modifier = modifier
             .fillMaxWidth()
-            .height(MontageBottomBarHeight + bottomInset),
+            .height(bar.heightWithBottomInset(bottomInset.value.toDouble()).toFloat().dp),
         update = { view ->
             view.resetItems()
             items.forEachIndexed { index, item ->

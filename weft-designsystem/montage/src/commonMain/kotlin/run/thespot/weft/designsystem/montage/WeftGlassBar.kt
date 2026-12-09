@@ -7,10 +7,13 @@ import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.designsystem.WeftNavItem
 
 /**
- * Height of the destination strip the Montage bar shows, above the bottom safe-area inset.
+ * Height of the destination strip the Compose bar shows, above the bottom safe-area inset.
  *
- * Both bar paths share it: the Compose strip draws at this height, and the iOS glass bar puts its
- * icon and label row in the same 56 points so the two leave the screen the same amount of content.
+ * Only the Compose bar uses it: a 56 dp strip with the gesture-bar inset below, reaching both
+ * window edges. The iOS 26 glass bar is not this shape — it is the system's floating capsule, 62 pt
+ * tall and 21 pt above the window's bottom edge — so it reserves its own height, reported by the
+ * `WeftGlassKit` façade's `heightWithBottomInset:`, instead of borrowing this one. The two bars
+ * leaving the screen different amounts of content is deliberate: Apple's own tab bar floats too.
  */
 internal val MontageBottomBarHeight: Dp = 56.dp
 

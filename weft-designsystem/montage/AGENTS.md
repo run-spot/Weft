@@ -55,8 +55,14 @@ every other platform and every earlier iOS version keeps the Compose component i
   actions in order, a divider, and the cancel row last.
 - `iosInterop/WeftGlassKit` is the Objective-C-visible Swift façade. `WeftGlassBar` owns the
   `UIGlassEffect` material, the destination views, their taps, and their accessibility elements, and
-  exposes `hasGlass`, `resetItems`, `appendItemWithLabel:icon:isEnabled:`, and
+  exposes `hasGlass`, `heightWithBottomInset:`, `resetItems`,
+  `appendItemWithLabel:icon:isEnabled:`, and
   `updateSelectionWithIndex:tintColor:selectedTintColor:disabledTintColor:fontSize:bottomInset:`.
+  Its geometry lives in the UIKit-free `WeftGlassBarMetrics`: on iOS 26 the material is the system's
+  floating capsule (62 pt tall, 21 pt above the window edge, centred and narrowed to its
+  destinations at a 21 pt minimum side inset, 4 pt inset around a 54 pt item), and
+  `heightWithBottomInset:` reports the box Compose reserves so Kotlin holds no copy of those
+  numbers. The Compose bar keeps its own 56 dp strip; the two heights differ on purpose.
   `WeftGlassTopBarView` owns the same material for the data top bar and exposes `hasGlass`,
   `updateTextWithTitle:fontSize:topInset:titleColor:`, `updateLeadingWithIcon:label:isEnabled:`,
   `resetActions`, and `appendActionWithIcon:label:isEnabled:`; its geometry lives in the UIKit-free

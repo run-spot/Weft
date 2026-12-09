@@ -7,9 +7,18 @@ import UIKit
 /// The bottom bar's geometry, kept free of UIKit so the package's tests can run on a macOS host
 /// where UIKit does not exist.
 ///
-/// The Swift bar and its Kotlin adapter agree on these numbers through the framework's measured
-/// height rather than through duplicated constants: the Compose side sizes the view, and the bar
-/// puts its icon and label strip in the height that is left above the bottom safe-area inset.
+/// Two heights belong to this bar, and they differ on purpose. The Compose bar is a 56 pt strip
+/// with the gesture-bar inset below it, reaching both window edges. The iOS 26 glass bar is the
+/// system's floating capsule: a 62 pt pill lifted 21 pt off the window's bottom edge, narrower than
+/// the window and centred, overlapping the home-indicator inset instead of sitting above it —
+/// Apple's own tab bar measures 62 pt tall and 21 pt above the bottom edge. Kotlin reserves exactly
+/// the height `WeftGlassBar.heightWithBottomInset:` reports, so the capsule, its gap, and the
+/// reserved box stay one calculation instead of two duplicated constants.
+///
+/// The capsule numbers come from third-party measurements of the iOS 26 tab bar on an iPhone in
+/// portrait (274 pt wide with three destinations, 4 pt inset around a 54 pt item), not from an
+/// Apple-published metric. A device pass that finds different numbers changes them here and the
+/// layout, the reported height, and the tests follow; nothing else in Weft holds a copy.
 public enum WeftGlassBarMetrics {
     /// Side of the icon square, in points, matching the Compose bar's 24 dp icon.
     public static let iconPointSize: CGFloat = 24
@@ -20,26 +29,102 @@ public enum WeftGlassBarMetrics {
     /// Side inset the label keeps from its item's edges, in points.
     public static let labelHorizontalInset: CGFloat = 4
 
-    /// Height of the icon and label strip: the bar's height without the bottom safe-area inset.
-    public static func contentHeight(totalHeight: CGFloat, bottomInset: CGFloat) -> CGFloat {
-        max(0, totalHeight - max(0, bottomInset))
+    /// Height of the floating capsule the destinations sit on, in points.
+    public static let capsuleHeight: CGFloat = 62
+
+    /// Corner radius of the capsule: half its height, so every width is a true capsule.
+    public static var capsuleCornerRadius: CGFloat { capsuleHeight / 2 }
+
+    /// Narrowest gap the capsule keeps from the window's side edges, in points.
+    public static let capsuleSideInset: CGFloat = 21
+
+    /// Gap between the capsule's bottom edge and the window's bottom edge, in points.
+    public static let capsuleBottomMargin: CGFloat = 21
+
+    /// How far the capsule's bottom edge sits inside the bottom safe-area inset, in points: the
+    /// measured bar overlaps the 34 pt home-indicator inset by 13 pt. A system that reports a
+    /// deeper inset grows the bar's footprint instead of letting the capsule cover the indicator.
+    public static let capsuleSafeAreaOverlap: CGFloat = 13
+
+    /// Inset between the capsule's edge and a destination's hit target, in points.
+    public static let itemInset: CGFloat = 4
+
+    /// Width one destination asks for, in points: the measured three-destination bar is 274 pt
+    /// wide, which is this times three to within a point.
+    public static let preferredItemWidth: CGFloat = 91
+
+    /// Height of a destination's hit target: the capsule less its inset at the top and the bottom
+    /// (54 pt), which stays above the 44 pt a fingertip and an assistive technology expect.
+    public static var itemHeight: CGFloat { max(0, capsuleHeight - itemInset * 2) }
+
+    /// Gap between the capsule and the window's bottom edge for [bottomInset].
+    public static func bottomMargin(bottomInset: CGFloat) -> CGFloat {
+        max(capsuleBottomMargin, max(0, bottomInset) - capsuleSafeAreaOverlap)
     }
 
-    /// Width of one equal-width destination column.
-    public static func itemWidth(totalWidth: CGFloat, itemCount: Int) -> CGFloat {
+    /// Height Compose reserves for the bar: the capsule plus its gap to the window's bottom edge.
+    public static func totalHeight(bottomInset: CGFloat) -> CGFloat {
+        capsuleHeight + bottomMargin(bottomInset: bottomInset)
+    }
+
+    /// Width of the capsule: as wide as its destinations ask for, narrowed to the window less
+    /// [capsuleSideInset] at each edge.
+    public static func capsuleWidth(availableWidth: CGFloat, itemCount: Int) -> CGFloat {
         guard itemCount > 0 else { return 0 }
-        return max(0, totalWidth) / CGFloat(itemCount)
+        let available = max(0, availableWidth - capsuleSideInset * 2)
+        return max(0, min(available, CGFloat(itemCount) * preferredItemWidth))
     }
 
-    /// Top edge of the icon, which centres the icon and its label together in the strip.
+    /// The capsule, centred and resting [capsuleBottomMargin] above the box's bottom edge.
+    public static func capsuleFrame(
+        totalWidth: CGFloat,
+        totalHeight: CGFloat,
+        bottomInset: CGFloat,
+        itemCount: Int
+    ) -> CGRect {
+        let width = capsuleWidth(availableWidth: totalWidth, itemCount: itemCount)
+        return CGRect(
+            x: max(0, (max(0, totalWidth) - width) / 2),
+            y: max(0, totalHeight - bottomMargin(bottomInset: bottomInset) - capsuleHeight),
+            width: width,
+            height: capsuleHeight
+        )
+    }
+
+    /// One equal-width destination inside the capsule, each keeping [itemInset] from its edges.
+    public static func itemFrames(
+        totalWidth: CGFloat,
+        totalHeight: CGFloat,
+        bottomInset: CGFloat,
+        itemCount: Int
+    ) -> [CGRect] {
+        guard itemCount > 0 else { return [] }
+        let inner = capsuleFrame(
+            totalWidth: totalWidth,
+            totalHeight: totalHeight,
+            bottomInset: bottomInset,
+            itemCount: itemCount
+        ).insetBy(dx: itemInset, dy: itemInset)
+        let width = max(0, inner.width) / CGFloat(itemCount)
+        return (0..<itemCount).map { position in
+            CGRect(
+                x: inner.minX + CGFloat(position) * width,
+                y: inner.minY,
+                width: width,
+                height: max(0, inner.height)
+            )
+        }
+    }
+
+    /// Top edge of the icon, which centres the icon and its label together in an item.
     public static func iconTop(
-        contentHeight: CGFloat,
+        itemHeight: CGFloat,
         iconSize: CGFloat = WeftGlassBarMetrics.iconPointSize,
         spacing: CGFloat = WeftGlassBarMetrics.iconLabelSpacing,
         labelHeight: CGFloat
     ) -> CGFloat {
         let stack = iconSize + spacing + labelHeight
-        return max(0, (contentHeight - stack) / 2)
+        return max(0, (itemHeight - stack) / 2)
     }
 }
 
@@ -99,7 +184,7 @@ private final class WeftGlassBarItemView: UIControl {
         let spacing = WeftGlassBarMetrics.iconLabelSpacing
         let labelHeight = ceil(label.font.lineHeight)
         let top = WeftGlassBarMetrics.iconTop(
-            contentHeight: bounds.height,
+            itemHeight: bounds.height,
             iconSize: iconSize,
             spacing: spacing,
             labelHeight: labelHeight
@@ -120,7 +205,14 @@ private final class WeftGlassBarItemView: UIControl {
     }
 }
 
-/// The native bottom bar: an iOS 26 glass material with one equal-width destination per item.
+/// The native bottom bar: an iOS 26 glass capsule floating above the content, with one equal-width
+/// destination per item.
+///
+/// The bar fills the box Compose reserves for it, but the material inside that box is the system's
+/// shape: a 62 pt capsule, centred, 21 pt off the window's bottom edge, with the destinations inset
+/// 4 pt inside it. Reserving more height than the material covers is what makes the bar float —
+/// the strip below the capsule is the gap the content shows through. `heightWithBottomInset:`
+/// reports that reserved height so Kotlin never keeps a second copy of these numbers.
 ///
 /// `hasGlass` is false on iOS 16 to 25. The Kotlin adapter reads it before composing the view and
 /// draws its Compose bar instead, so a device without the material never sees an empty bar. This
@@ -132,6 +224,9 @@ private final class WeftGlassBarItemView: UIControl {
 public final class WeftGlassBar: UIView {
     private let onSelect: (Int32) -> Void
     private let glassView: UIVisualEffectView?
+    /// The rounded fill a system without the material would show instead of the capsule. Never
+    /// visible in an app: the Kotlin adapter draws its Compose bar when `hasGlass` is false.
+    private let capsuleFill: UIView?
     private var itemViews: [WeftGlassBarItemView] = []
     private var labels: [String] = []
     private var icons: [UIImage] = []
@@ -153,9 +248,11 @@ public final class WeftGlassBar: UIView {
             let effect = UIGlassEffect(style: .regular)
             effect.isInteractive = true
             self.glassView = UIVisualEffectView(effect: effect)
+            self.capsuleFill = nil
             self.hasGlass = true
         } else {
             self.glassView = nil
+            self.capsuleFill = UIView(frame: .zero)
             self.hasGlass = false
         }
         super.init(frame: .zero)
@@ -164,17 +261,32 @@ public final class WeftGlassBar: UIView {
         clipsToBounds = false
         if let glassView {
             glassView.isUserInteractionEnabled = false
-            glassView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            glassView.clipsToBounds = true
+            glassView.layer.cornerCurve = .continuous
+            glassView.layer.cornerRadius = WeftGlassBarMetrics.capsuleCornerRadius
             addSubview(glassView)
-        } else {
-            // Never shown: the adapter draws its Compose bar when `hasGlass` is false. The fill
+        } else if let capsuleFill {
+            // Never shown: the adapter draws its Compose bar when `hasGlass` is false. The capsule
             // keeps the view visible to a layout test or a preview instead of leaving it blank.
-            backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.92)
+            capsuleFill.isUserInteractionEnabled = false
+            capsuleFill.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.92)
+            capsuleFill.layer.cornerCurve = .continuous
+            capsuleFill.layer.cornerRadius = WeftGlassBarMetrics.capsuleCornerRadius
+            addSubview(capsuleFill)
         }
     }
 
     required init?(coder: NSCoder) {
         fatalError("WeftGlassBar is created in code only.")
+    }
+
+    /// Height Compose must reserve for this bar, in points: the capsule plus the gap beneath it.
+    ///
+    /// The adapter reads this before it sizes the view, so the reserved box comes from the same
+    /// numbers that lay the capsule out and not from a second copy of them in Kotlin.
+    @objc(heightWithBottomInset:)
+    public func heightWithBottomInset(_ bottomInset: CGFloat) -> CGFloat {
+        WeftGlassBarMetrics.totalHeight(bottomInset: bottomInset)
     }
 
     /// Removes every destination, before a fresh list is appended.
@@ -255,22 +367,25 @@ public final class WeftGlassBar: UIView {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
-        glassView?.frame = bounds
-        let contentHeight = WeftGlassBarMetrics.contentHeight(
-            totalHeight: bounds.height,
-            bottomInset: bottomInset
-        )
-        let width = WeftGlassBarMetrics.itemWidth(
+        let capsule = WeftGlassBarMetrics.capsuleFrame(
             totalWidth: bounds.width,
+            totalHeight: bounds.height,
+            bottomInset: bottomInset,
             itemCount: itemViews.count
         )
-        for (position, item) in itemViews.enumerated() {
-            item.frame = CGRect(
-                x: CGFloat(position) * width,
-                y: 0,
-                width: width,
-                height: contentHeight
-            )
+        glassView?.frame = capsule
+        capsuleFill?.frame = capsule
+        let radius = WeftGlassBarMetrics.capsuleCornerRadius
+        glassView?.layer.cornerRadius = radius
+        capsuleFill?.layer.cornerRadius = radius
+        let frames = WeftGlassBarMetrics.itemFrames(
+            totalWidth: bounds.width,
+            totalHeight: bounds.height,
+            bottomInset: bottomInset,
+            itemCount: itemViews.count
+        )
+        for (position, item) in itemViews.enumerated() where frames.indices.contains(position) {
+            item.frame = frames[position]
         }
     }
 

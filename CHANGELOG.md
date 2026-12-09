@@ -62,6 +62,15 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ### Changed
 
+- **`weft-designsystem-montage`** — on iOS 26 the glass bottom bar is the system's floating capsule
+  instead of a full-width strip: a 62 pt pill, centred and 21 pt above the window's bottom edge, as
+  wide as its two to five destinations ask for and never closer than 21 pt to a side edge, with
+  every 54 pt destination inset 4 pt inside it. The bar therefore reserves its own height rather
+  than the Compose bar's 56 dp, reported to Kotlin by the façade's `heightWithBottomInset:` so the
+  capsule, its gap and the reserved box stay one calculation. The Compose bar on iOS 16 to 25 and on
+  every other platform is unchanged, and the `bottomNavigation` contract and its two-to-five-item
+  rule are unchanged: patch release.
+
 - **`weft-designsystem-montage`** — on iOS the action sheet's shape and cancel row are the system's.
   With an `anchor` the sheet is a popover and **UIKit does not draw the cancel row**, because a tap
   anywhere outside the popover runs the cancel handler; without an anchor the system draws a centred
