@@ -20,6 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -30,6 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftActionSheet
+import run.thespot.weft.core.designsystem.WeftActionSheetItem
 import run.thespot.weft.core.designsystem.WeftAnnotatedText
 import run.thespot.weft.core.designsystem.WeftBottomNavigation
 import run.thespot.weft.core.designsystem.WeftBottomSheet
@@ -97,6 +102,10 @@ internal fun DesignSystemDemoScreen(
             WeftNavItem(label = "My", icon = DemoIcons.Profile),
         )
     }
+    // The action sheet points at the control that opened it: the trigger reports its window
+    // rectangle, which is the anchor a system popover needs, and a null anchor means "centred".
+    var actionsOpen by remember { mutableStateOf(false) }
+    var actionsAnchor by remember { mutableStateOf<Rect?>(null) }
     // One annotated string for the price and its link: the amount is emphasised and keeps tabular
     // figures by the run's own font setting, the unit stays quiet, and the policy is a link rather
     // than a second button.
@@ -290,7 +299,10 @@ internal fun DesignSystemDemoScreen(
         DemoSection(
             title = "Sheet and bar",
             caption = "A persistent sheet leaves the surface behind it live and moves between two rest " +
-                "positions; the bar switches one of two to five destinations.",
+                "positions; the bar switches one of two to five destinations. The one control floating " +
+                "over that surface is a Glass button: the material is for one or two controls above " +
+                "content, never for a bar, a sheet or a list row. It also steps aside when the sheet " +
+                "grows, as Apple's own map removes its floating buttons.",
         ) {
             Box(
                 modifier = Modifier
@@ -308,6 +320,21 @@ internal fun DesignSystemDemoScreen(
                             modifier = Modifier.padding(horizontal = DemoPageInset),
                         )
                     }
+                }
+                // A floating control over content is the one place the Glass variant belongs. The
+                // variant is a request, not a guarantee: Montage asks the platform for its own glass
+                // material on iOS 26, and every other platform draws a Secondary button, so this
+                // screen is not written against a look. It steps aside while the sheet is expanded,
+                // the way Apple's own map removes its floating buttons under a grown sheet.
+                if (!sheetExpanded) {
+                    WeftButton(
+                        text = "Recenter",
+                        onClick = { session.snackbar.show("Recenter tapped") },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(16.dp),
+                        variant = WeftButtonVariant.Glass,
+                    )
                 }
                 WeftPersistentSheet(
                     expanded = sheetExpanded,
@@ -411,9 +438,21 @@ internal fun DesignSystemDemoScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 WeftButton(
-                    text = "Open dialog",
+                    text = "Open slot dialog",
                     onClick = { dialogVisible = true },
                     modifier = Modifier.fillMaxWidth(),
+                    variant = WeftButtonVariant.Secondary,
+                )
+                Spacer(Modifier.height(8.dp))
+                // The sheet points at the control that opened it. On iOS the system draws it as a
+                // popover anchored here; every other platform draws the design system's own sheet
+                // from the bottom edge and ignores the rectangle.
+                WeftButton(
+                    text = "Open action sheet",
+                    onClick = { actionsOpen = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { actionsAnchor = it.boundsInWindow() },
                     variant = WeftButtonVariant.Secondary,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -446,11 +485,35 @@ internal fun DesignSystemDemoScreen(
         )
     }
 
+    // A short list of choices for what is on screen: a title, a sentence and two rows are the whole
+    // vocabulary. Choosing a row does not close the sheet by itself - the component reports the
+    // choice and the screen decides - so each handler clears `visible` here.
+    WeftActionSheet(
+        visible = actionsOpen,
+        onDismissRequest = { actionsOpen = false },
+        title = "Nearby cafe",
+        message = "4 places within 500 m.",
+        actions = listOf(
+            WeftActionSheetItem("Show on map") {
+                actionsOpen = false
+                session.snackbar.show("Showing the place on the map")
+            },
+            WeftActionSheetItem("Remove place", destructive = true) {
+                actionsOpen = false
+                session.snackbar.show("Removed the place")
+            },
+        ),
+        cancelLabel = "Cancel",
+        anchor = actionsAnchor,
+    )
+
     WeftDialog(
         visible = dialogVisible,
         onDismissRequest = { dialogVisible = false },
-        title = "Confirm dialog",
-        text = "A modal decision drawn by ${designSystem.displayName}.",
+        title = "Dialog · slot actions",
+        text = "A modal decision drawn by ${designSystem.displayName}. Its buttons are the caller's " +
+            "own composables, so this is the dialog for a decision whose buttons carry more than a " +
+            "label.",
         confirmButton = {
             WeftButton(
                 text = "Confirm",
