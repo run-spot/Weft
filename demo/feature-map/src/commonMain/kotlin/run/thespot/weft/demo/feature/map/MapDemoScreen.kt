@@ -34,6 +34,7 @@ import run.thespot.weft.core.designsystem.WeftAlertTextField
 import run.thespot.weft.core.designsystem.WeftBottomSheet
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftConfirmDialog
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
