@@ -35,6 +35,10 @@ import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftActionSheet
 import run.thespot.weft.core.designsystem.WeftActionSheetItem
+import run.thespot.weft.core.designsystem.WeftAlertAction
+import run.thespot.weft.core.designsystem.WeftAlertActionKind
+import run.thespot.weft.core.designsystem.WeftAlertDialog
+import run.thespot.weft.core.designsystem.WeftAlertTextField
 import run.thespot.weft.core.designsystem.WeftAnnotatedText
 import run.thespot.weft.core.designsystem.WeftBottomNavigation
 import run.thespot.weft.core.designsystem.WeftBottomSheet
@@ -42,6 +46,7 @@ import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftCard
 import run.thespot.weft.core.designsystem.WeftChip
+import run.thespot.weft.core.designsystem.WeftConfirmDialog
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftDivider
@@ -92,6 +97,9 @@ internal fun DesignSystemDemoScreen(
     var switchChecked by remember { mutableStateOf(true) }
     var sheetVisible by remember { mutableStateOf(false) }
     var dialogVisible by remember { mutableStateOf(false) }
+    var alertVisible by remember { mutableStateOf(false) }
+    var confirmVisible by remember { mutableStateOf(false) }
+    var alertName by remember { mutableStateOf("Nearby cafe") }
     var selectedChip by remember { mutableStateOf(ChipLabels.first()) }
     var bottomTab by remember { mutableStateOf(0) }
     var sheetExpanded by remember { mutableStateOf(false) }
@@ -363,6 +371,48 @@ internal fun DesignSystemDemoScreen(
             )
         }
 
+        DemoSection(
+            title = "Alerts · WeftAlertDialog",
+            caption = "An alert interrupts for one answer. Montage hands it to the system's " +
+                "UIAlertController on iOS, so the material, the Dynamic Type and the VoiceOver order " +
+                "are the system's; every other leaf draws the same title, field and actions itself.",
+        ) {
+            DemoInset {
+                DemoCard(
+                    title = "Alert with a field",
+                    caption = "A title, a message, one field and a preferred Save. An action reads the " +
+                        "text the caller already owns, and closes the alert by clearing visible.",
+                    details = "WeftAlertDialog takes at most one cancel action and at most one " +
+                        "preferred action, and a cancel action cannot be preferred: the system " +
+                        "emphasises the preferred one instead, so Return would fire it.",
+                ) {
+                    WeftButton(
+                        text = "Open alert",
+                        onClick = { alertVisible = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = WeftButtonVariant.Secondary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    WeftText("field value = $alertName", role = WeftTextRole.Caption)
+                }
+                DemoCard(
+                    title = "Confirm alert · WeftConfirmDialog",
+                    caption = "The two-button shape most screens need: its cancel action reports " +
+                        "through onDismissRequest, so a screen that only reads the dismissal hears " +
+                        "about it on iOS too, where an alert never closes without an action.",
+                    details = "destructive = true draws the confirm action in the error colour and " +
+                        "leaves it unpreferred, as the guidelines ask of a delete.",
+                ) {
+                    WeftButton(
+                        text = "Open confirm alert",
+                        onClick = { confirmVisible = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = WeftButtonVariant.Secondary,
+                    )
+                }
+            }
+        }
+
         DemoInset {
             DemoCard(title = "Type scale") {
                 WeftText("Headline", role = WeftTextRole.Headline)
@@ -530,6 +580,48 @@ internal fun DesignSystemDemoScreen(
                 variant = WeftButtonVariant.Text,
             )
         },
+    )
+
+    // The same decision as data: the alert carries its title, field and actions as values, so Montage
+    // hands them to the system's `UIAlertController` on iOS and every other leaf draws them itself.
+    WeftAlertDialog(
+        visible = alertVisible,
+        onDismissRequest = { alertVisible = false },
+        title = "Name this place",
+        message = "The name is only shown to you.",
+        textFields = listOf(
+            WeftAlertTextField(
+                value = alertName,
+                onValueChange = { alertName = it },
+                placeholder = "Name",
+            ),
+        ),
+        actions = listOf(
+            WeftAlertAction("Cancel", { alertVisible = false }, WeftAlertActionKind.Cancel),
+            WeftAlertAction(
+                label = "Save",
+                onClick = {
+                    alertVisible = false
+                    session.snackbar.show("Saved as $alertName")
+                },
+                preferred = true,
+            ),
+        ),
+    )
+
+    // The two-button shape of the same component, with the vocabulary a delete reads in.
+    WeftConfirmDialog(
+        visible = confirmVisible,
+        onDismissRequest = { confirmVisible = false },
+        title = "Remove this place?",
+        text = "The place leaves the saved list on this device.",
+        confirmLabel = "Remove",
+        onConfirm = {
+            confirmVisible = false
+            session.snackbar.show("Place removed")
+        },
+        dismissLabel = "Cancel",
+        destructive = true,
     )
 }
 
