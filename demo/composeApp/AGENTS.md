@@ -29,9 +29,9 @@ changes.
 ## Targets
 
 Android, iOS (`iosArm64`, `iosSimulatorArm64`), and Web (`wasmJs`). The Web target declares a browser
-environment because `:composeApp:wasmJsBrowserDistribution` is the folder
-`.github/workflows/deploy-demo-pages.yml` publishes to GitHub Pages; its Node.js, Yarn, and Binaryen
-downloads come from `demo/settings.gradle.kts`.
+environment because `:composeApp:wasmJsBrowserDistribution` is the folder a GitHub Pages deployment
+would publish; no workflow in this repository deploys it yet, so that folder is built and uploaded by
+hand. Its Node.js, Yarn, and Binaryen downloads come from `demo/settings.gradle.kts`.
 
 ## Dependencies
 

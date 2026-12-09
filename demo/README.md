@@ -1,9 +1,9 @@
 # Weft Demo
 
 The demo is a Kotlin-only consumer of the Weft capability modules: one Android app, one iOS app,
-and a shell that discovers its screens at runtime. It builds from this repository with a Gradle
-composite build, so it exercises the library projects directly without publishing snapshots or
-changing their Maven coordinates.
+and a shell that discovers its screens at runtime. It resolves the released libraries from Maven
+Central - `:demo-core` pins them through `weft-bom` - and substitutes nothing from the checkout next
+door, so it exercises the artifacts a real consumer receives.
 
 ## Layout
 
@@ -12,7 +12,7 @@ changing their Maven coordinates.
 | `:demo-core` | `WeftDemoEntry` (the demo contract), `DemoSession` (app-level state: installed design system, engine and map provider with its key, snackbar), the shared routes (`DemoCatalogRoute`, `DemoDetailRoute`), the shared screen frame (`DemoPage` with its optional fixed viewport and action bar, `DemoCard`, `DemoPill`), the shared controls (`DemoChipRow`, `DemoSwatchRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog`), and the preview wrapper. |
 | `:feature-designsystem` | Runtime design-system switch between Montage, Material 3 and MIUIX, plus a component tour: the type scale and colour tokens, buttons, input, overlays (bottom sheet, dialog, snackbar), a `WeftListItem` row set, `WeftChip`s, `WeftSkeleton` and `WeftStateView`, the `WeftTextRole.Amount` figure, a `WeftBottomNavigation`, and a `WeftPersistentSheet`. |
 | `:feature-webview` | `WeftWebView` on `https://www.google.com` in the page's fixed viewport: history, reload, stop, a local HTML document, JavaScript evaluation, and a live callback log in the scrolling panel. |
-| `:feature-map` | Kakao Maps or NAVER Maps installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout; the map keeps the viewport while the controls scroll. |
+| `:feature-map` | Kakao Maps or NAVER Maps installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout; a `WeftButtonVariant.Glass` Recenter control floats over the map and an action sheet changes or removes the provider. The map keeps the viewport while the controls scroll. |
 | `:feature-navigation` | Navigation 3 through `weft-navigation`: back-stack depth, push, pop and reset. |
 | `:feature-sensors` | `weft-gps` location stream and `weft-bluetooth` BLE scan, the runtime permission requests the two need, and the typed permission failures. |
 | `:feature-platform` | Login, push, live activity and game engine contract status, plus the game controller and message bridge. |
@@ -139,19 +139,20 @@ The browser build renders the same shell through `ComposeViewport`:
 The site is written to `demo/composeApp/build/dist/wasmJs/productionExecutable`; serve it over HTTP
 (not `file://`) to try it, for example
 `python3 -m http.server -d demo/composeApp/build/dist/wasmJs/productionExecutable`.
-`.github/workflows/deploy-demo-pages.yml`
-publishes that folder to GitHub Pages on every push to `main`. Because the browser environment is
-what creates the distribution task, `demo/settings.gradle.kts` declares the Node.js, Yarn, and
+Nothing in this repository publishes that folder to GitHub Pages yet: a deployment workflow is a
+separate change, and the folder is uploaded by hand until one lands. Because the browser environment
+is what creates the distribution task, `demo/settings.gradle.kts` declares the Node.js, Yarn, and
 Binaryen downloads the Kotlin/Wasm toolchain needs instead of the stricter
 `FAIL_ON_PROJECT_REPOS` mode the library build uses.
 
 ## Current limits
 
-This demo validates a local composite consumer, not a remotely published Maven consumer. Kotlin's
-SwiftPM import integration is Alpha; the iOS build depends on the Kakao SDK pilot described in the
-repository's toolchain policy. Treat the iOS simulator build as evidence for this exact local setup,
-not as general Kotlin support or a release guarantee. Device packaging and distribution are outside
-the demo's current scope.
+This demo validates the remotely published Maven consumer: it resolves `run.thespot.weft:*` through
+the `weft-bom` that `:demo-core` declares and substitutes nothing from this checkout. Kotlin's SwiftPM
+import integration is Alpha; the iOS build depends on the Kakao SDK pilot described in the
+repository's toolchain policy. Treat the iOS simulator build as evidence for this exact setup, not
+as general Kotlin support or a release guarantee. Device packaging and distribution are outside the
+demo's current scope.
 
 The demo inherits Kotlin 2.5.0, AGP 9.3.1, Gradle 9.7.0, and Compose Multiplatform 1.12.1 from the
 repository. Its Android entry uses `androidx.activity:activity:1.13.0`, the stable version listed in
