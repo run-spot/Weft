@@ -8,7 +8,11 @@ semantic version supplied by the release tag; `weft-bom` carries a calendar vers
 version is `0`, a minor or patch release may still change behavior — every such change is listed under
 **Changed**.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-09 · `weft-bom:2026.12.7`
+
+A minor release: the data top bar and the iOS 26 page sheet are additions next to the existing
+APIs, so a 0.5.x caller keeps compiling. The 0.6.0 `weft-billing` and `weft-biometrics` artifacts
+also carry the published SwiftPM reference fix that `0.5.1` shipped broken.
 
 ### Added
 
@@ -47,6 +51,16 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ### Fixed
 
+- **`weft-media`** — a host that owns its window through `UIApplicationDelegate` and never adopts
+  scenes has no scene to find a key window in, so the picker and the camera reported
+  `Failed(NotConfigured)`. The presenter now answers from the deprecated app-level key window last;
+  a scene-based host still answers first, so the 0.5.1 scene fix is unchanged. (#102)
+- **`weft-live`** — a rejected `start`/`update`/`end` call reported its failure ahead of an accepted
+  operation the caller had made earlier, because the validation path called `deliver` outside the
+  queue. The rejection now runs through the same tail chain. (#99)
+- **`weft-bevy`** — the runtime crate now declares `bevy_gltf` and builds an `rlib`, so the Car Kit
+  scene the leaf promotes (`car/sedan.glb`, `road/tile_*.gltf`) compiles and the desktop host and
+  `cargo test --lib` link the same code. (#100)
 - **`weft-billing` / `weft-biometrics`** — the published `swiftpm-metadata.json` named the release
   runner's absolute path (`/Users/runner/work/Weft/Weft/weft-billing/iosInterop/WeftBillingKit`) as
   a local Swift package, so a remote Maven consumer could not link `WeftBillingKit` or

@@ -303,11 +303,11 @@ Composables read the runtime from `LocalWeft.current` rather than taking a `Weft
 
 ## Published artifacts
 
-Latest published release: **0.5.1**. It publishes the whole coordinated set: `weft-core`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`), the commerce leaves (`weft-billing`, `weft-ads`), the capture, security, sharing, and analytics leaves (`weft-media`, `weft-biometrics`, `weft-share`, `weft-analytics`), the game engines (`weft-game-unity`, `weft-game-bevy`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports. The platform `weft-bom` follows a calendar version, so release `0.5.1` ships as `weft-bom:2026.12.6`.
+Latest published release: **0.6.0**. It publishes the whole coordinated set: `weft-core`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`), the commerce leaves (`weft-billing`, `weft-ads`), the capture, security, sharing, and analytics leaves (`weft-media`, `weft-biometrics`, `weft-share`, `weft-analytics`), the game engines (`weft-game-unity`, `weft-game-bevy`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports. The platform `weft-bom` follows a calendar version, so release `0.6.0` ships as `weft-bom:2026.12.7`.
 
 ```kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.6"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.7"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }

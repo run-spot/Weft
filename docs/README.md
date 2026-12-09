@@ -7,9 +7,10 @@
 
 ## Releases
 
-Current release: `0.5.1` on `weft-bom:2026.12.6`. `0.5.1` is a patch on `0.5.0` that changes no
-public signature, so the 0.4.4 → 0.5.0 guide below is still the migration path for an app coming
-from `0.4.4` or earlier.
+Current release: `0.6.0` on `weft-bom:2026.12.7`. `0.6.0` is a minor release: it adds the data
+top bar (`WeftTopBarItem`) and the iOS 26 page sheet next to the existing APIs, so a 0.5.x caller
+keeps compiling. The 0.4.4 → 0.5.0 guide below is still the migration path for an app coming from
+`0.4.4` or earlier.
 
 - [Changelog](../CHANGELOG.md)
 - [Migrating from 0.4.4 to 0.5.0](migration/0.4.4-to-0.5.0.md)
