@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -65,6 +67,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
@@ -518,16 +522,30 @@ private class Material3WeftDesignSystem(
         // carries no description of its own.
         NavigationBar(modifier = modifier) {
             items.forEachIndexed { index, item ->
+                val badge = item.badge
                 NavigationBarItem(
                     selected = index == selectedIndex,
                     onClick = { onSelect(index) },
-                    icon = { Icon(imageVector = item.icon, contentDescription = null) },
+                    icon = {
+                        // Material has a badge for an item's icon, so the mark is the library's own
+                        // Badge and inherits its error colour, size floor, and text treatment.
+                        if (badge == null) {
+                            Icon(imageVector = item.icon, contentDescription = null)
+                        } else {
+                            BadgedBox(badge = { Badge { Text(text = badge) } }) {
+                                Icon(imageVector = item.icon, contentDescription = null)
+                            }
+                        }
+                    },
                     label = {
                         Text(
                             text = item.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    },
+                    modifier = Modifier.semantics {
+                        badge?.let { text -> stateDescription = text }
                     },
                     enabled = item.enabled,
                 )

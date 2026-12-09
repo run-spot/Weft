@@ -395,7 +395,10 @@ public interface WeftDesignSystem {
      * a runtime state, and the core wrapper rejects it before an implementation is reached.
      *
      * An implementation draws [WeftNavItem.icon] in its own tint and keeps the item's label and its
-     * selected, tappable role visible to accessibility services.
+     * selected, tappable role visible to accessibility services. A [WeftNavItem.badge] is drawn as a
+     * short mark on the icon in the leaf's own colour for a mark, and reaches a screen reader with
+     * the label; an implementation that has no mark to draw leaves the destination unchanged rather
+     * than dropping it.
      */
     @Composable
     public fun bottomNavigation(

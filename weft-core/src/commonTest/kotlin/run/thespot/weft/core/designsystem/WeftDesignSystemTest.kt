@@ -734,6 +734,25 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun aBottomNavigationCarriesEachItemsBadgeToTheBar() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val items = listOf(
+            WeftNavItem(label = "Home", icon = testNavIcon),
+            WeftNavItem(label = "Orders", icon = testNavIcon, badge = "99+"),
+        )
+
+        compose {
+            WeftApp(weft) {
+                WeftBottomNavigation(items = items, selectedIndex = 1, onSelect = {})
+            }
+        }
+
+        val passed = textSink.lastBottomNavigationItems
+        assertEquals(null, passed?.first()?.badge)
+        assertEquals("99+", passed?.last()?.badge)
+    }
+
+    @Test
     fun aBottomNavigationReportsTheFirstAndLastIndexUnchanged() {
         val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
         val items = listOf(
