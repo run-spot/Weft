@@ -10,6 +10,24 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+### Added
+
+- **`weft-core` / `weft-designsystem`** — `WeftSegmentedControl(options, selectedIndex, onSelect,
+  modifier, enabled)` draws two to five mutually exclusive titles as one pill, with the caller
+  owning the selection: a tap reports its index and the drawn index is the one passed back. The
+  options are titles rather than a composable slot because a platform's own control draws one title
+  per segment and nothing else (`UISegmentedControl` takes a title or an image, never both). Two to
+  five options, none blank, and an in-range index are checked in `:weft-core` before a leaf is
+  reached. Montage, Material 3 and MIUIX each draw the pill; every segment is a radio-role
+  `selectable` inside a `selectableGroup`. **Contract addition: minor (0.8.0).**
+- **`weft-designsystem-montage`** — on iOS 26 and newer the segmented control is the system's
+  `UISegmentedControl`, built in `iosMain` rather than in the Swift façade: its header carries no iOS
+  26 symbol, so the Liquid Glass arrives with the recompile and there is no strong link to guard
+  against. The gate is the system version (iOS 26 and newer); iOS 16 to 25, Android, Desktop and Web
+  keep Montage's own pill, because the pre-glass system shape is not Montage's. The control is
+  created once per composition and reports a tap through a `UIAction` handler, so its selection
+  survives recomposition and the callback stays a Kotlin lambda.
+
 ## [0.7.0] - 2026-12-10 · `weft-bom:2026.12.8`
 
 A minor release: two contract members (`actionSheet` and `alertDialog`), one enum value

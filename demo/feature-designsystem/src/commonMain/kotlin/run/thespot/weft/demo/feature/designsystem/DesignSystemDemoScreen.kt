@@ -53,6 +53,7 @@ import run.thespot.weft.core.designsystem.WeftDivider
 import run.thespot.weft.core.designsystem.WeftListItem
 import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftPersistentSheet
+import run.thespot.weft.core.designsystem.WeftSegmentedControl
 import run.thespot.weft.core.designsystem.WeftSkeleton
 import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftSurface
@@ -102,6 +103,7 @@ internal fun DesignSystemDemoScreen(
     var alertName by remember { mutableStateOf("Nearby cafe") }
     var selectedChip by remember { mutableStateOf(ChipLabels.first()) }
     var bottomTab by remember { mutableStateOf(0) }
+    var segmentedIndex by remember { mutableStateOf(1) }
     var sheetExpanded by remember { mutableStateOf(false) }
     val navItems = remember {
         listOf(
@@ -479,6 +481,28 @@ internal fun DesignSystemDemoScreen(
                 WeftText("checked = $switchChecked", role = WeftTextRole.Caption)
             }
 
+            DemoCard(title = "Segmented control") {
+                WeftSegmentedControl(
+                    options = SegmentedOptions,
+                    selectedIndex = segmentedIndex,
+                    onSelect = { segmentedIndex = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                WeftText(
+                    text = "${SegmentedOptions[segmentedIndex]} · the caller owns the selection",
+                    role = WeftTextRole.Caption,
+                )
+                Spacer(Modifier.height(8.dp))
+                WeftSegmentedControl(
+                    options = SegmentedOptions,
+                    selectedIndex = 0,
+                    onSelect = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = false,
+                )
+            }
+
             DemoCard(title = "Overlays") {
                 WeftButton(
                     text = "Open bottom sheet",
@@ -627,6 +651,9 @@ internal fun DesignSystemDemoScreen(
 
 /** The chips the gallery toggles between; one choice stays selected, as the contract expects. */
 private val ChipLabels = listOf("All", "Open now", "Nearby")
+
+/** The segments the gallery switches between; one choice is always selected. */
+private val SegmentedOptions = listOf("Today", "Week", "Month")
 
 @Composable
 private fun ColorSwatch(label: String, color: androidx.compose.ui.graphics.Color) {

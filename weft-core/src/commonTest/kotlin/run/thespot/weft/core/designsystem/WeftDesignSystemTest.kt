@@ -818,6 +818,123 @@ class WeftDesignSystemTest {
         assertTrue(belowZero.message.orEmpty().contains("selectedIndex -1"))
         assertTrue(atSize.message.orEmpty().contains("selectedIndex 2"))
     }
+
+    @Test
+    fun aSegmentedControlCarriesItsOptionsTheSelectionAndTheTapIndex() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.segmentedControlCalls = 0
+        var tapped: Int? = null
+        val options = listOf("Today", "Week", "Month")
+
+        compose {
+            WeftApp(weft) {
+                WeftSegmentedControl(
+                    options = options,
+                    selectedIndex = 1,
+                    onSelect = { tapped = it },
+                )
+            }
+        }
+
+        assertEquals(1, textSink.segmentedControlCalls)
+        assertEquals(options, textSink.lastSegmentedControlOptions)
+        assertEquals(1, textSink.lastSegmentedControlSelectedIndex)
+        assertEquals(true, textSink.lastSegmentedControlEnabled)
+        textSink.lastSegmentedControlOnSelect?.invoke(2)
+        assertEquals(2, tapped)
+    }
+
+    @Test
+    fun aSegmentedControlCarriesItsDisabledState() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        compose {
+            WeftApp(weft) {
+                WeftSegmentedControl(
+                    options = listOf("Today", "Week"),
+                    selectedIndex = 0,
+                    onSelect = {},
+                    enabled = false,
+                )
+            }
+        }
+
+        assertEquals(false, textSink.lastSegmentedControlEnabled)
+    }
+
+    @Test
+    fun aSegmentedControlWithOneOptionFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        val thrown = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftSegmentedControl(options = listOf("Today"), selectedIndex = 0, onSelect = {})
+                }
+            }
+        }
+
+        assertTrue(thrown.message.orEmpty().contains("two to five"))
+    }
+
+    @Test
+    fun aSegmentedControlWithSixOptionsFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val options = List(6) { index -> "Option $index" }
+
+        val thrown = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftSegmentedControl(options = options, selectedIndex = 0, onSelect = {})
+                }
+            }
+        }
+
+        assertTrue(thrown.message.orEmpty().contains("two to five"))
+    }
+
+    @Test
+    fun aSegmentedControlWithABlankTitleFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        val thrown = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftSegmentedControl(
+                        options = listOf("Today", " "),
+                        selectedIndex = 0,
+                        onSelect = {},
+                    )
+                }
+            }
+        }
+
+        assertTrue(thrown.message.orEmpty().contains("blank"))
+    }
+
+    @Test
+    fun aSegmentedControlSelectionOutsideTheOptionsFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        val options = listOf("Today", "Week")
+
+        val belowZero = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftSegmentedControl(options = options, selectedIndex = -1, onSelect = {})
+                }
+            }
+        }
+        val atSize = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftSegmentedControl(options = options, selectedIndex = 2, onSelect = {})
+                }
+            }
+        }
+
+        assertTrue(belowZero.message.orEmpty().contains("selectedIndex -1"))
+        assertTrue(atSize.message.orEmpty().contains("selectedIndex 2"))
+    }
 }
 
 /** A 24 dp triangle, because the contract takes an [ImageVector] and Weft ships no icon set. */
@@ -908,6 +1025,11 @@ private class RecordingTextSink {
     var lastBottomNavigationItems: List<WeftNavItem>? = null
     var lastBottomNavigationSelectedIndex: Int? = null
     var lastBottomNavigationOnSelect: ((Int) -> Unit)? = null
+    var segmentedControlCalls: Int = 0
+    var lastSegmentedControlOptions: List<String>? = null
+    var lastSegmentedControlSelectedIndex: Int? = null
+    var lastSegmentedControlOnSelect: ((Int) -> Unit)? = null
+    var lastSegmentedControlEnabled: Boolean? = null
     var buttonCalls: Int = 0
     var lastButtonText: String? = null
     var lastButtonEnabled: Boolean? = null
@@ -1123,6 +1245,21 @@ private class FakeDesignSystem(
         textSink.lastBottomNavigationItems = items
         textSink.lastBottomNavigationSelectedIndex = selectedIndex
         textSink.lastBottomNavigationOnSelect = onSelect
+    }
+
+    @Composable
+    override fun segmentedControl(
+        options: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        textSink.segmentedControlCalls += 1
+        textSink.lastSegmentedControlOptions = options
+        textSink.lastSegmentedControlSelectedIndex = selectedIndex
+        textSink.lastSegmentedControlOnSelect = onSelect
+        textSink.lastSegmentedControlEnabled = enabled
     }
 
     @Composable

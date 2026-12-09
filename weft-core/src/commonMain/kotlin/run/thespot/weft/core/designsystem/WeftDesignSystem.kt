@@ -49,9 +49,9 @@ public class WeftTopBarItem(
  *    resolves the capability.
  * 2. It renders the shared components and tokens. Screens use [WeftText], [WeftAnnotatedText],
  *    [WeftButton], [WeftTextField], [WeftSwitch], [WeftCard], [WeftTopBar], [WeftDivider],
- *    [WeftSurface], [WeftListItem], [WeftChip], [WeftSkeleton], [WeftStateView], and
- *    [WeftBottomNavigation] from this package instead of a provider's composables, and the installed
- *    implementation draws them with its own library.
+ *    [WeftSurface], [WeftListItem], [WeftChip], [WeftSkeleton], [WeftStateView],
+ *    [WeftBottomNavigation], and [WeftSegmentedControl] from this package instead of a provider's
+ *    composables, and the installed implementation draws them with its own library.
  *
  * An implementation lives in `:weft-designsystem:<id>` and is the only module allowed to depend on
  * its underlying UI library. Implementations are not written by apps.
@@ -403,5 +403,27 @@ public interface WeftDesignSystem {
         selectedIndex: Int,
         onSelect: (Int) -> Unit,
         modifier: Modifier,
+    )
+
+    /**
+     * Draws two to five mutually exclusive [options] as one control, with [selectedIndex] current.
+     *
+     * The titles are data rather than a composable slot because a platform's own control draws one
+     * title per segment and nothing else — `UISegmentedControl` accepts a title or an image for a
+     * segment and never both — so an implementation can draw the whole control from the same values.
+     * The caller owns the selection: a tap reports its index through [onSelect] and the drawn index
+     * is the one passed back.
+     *
+     * An implementation on a system whose own control is the design language may draw that control
+     * instead of its Compose shape; whether it does is the platform's choice, and
+     * [WeftSegmentedControl]'s KDoc states what the current leaves do.
+     */
+    @Composable
+    public fun segmentedControl(
+        options: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
     )
 }

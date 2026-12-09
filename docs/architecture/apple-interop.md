@@ -157,6 +157,26 @@ reserve the box, and lays the UIKit button over exactly that box with `placedAsO
 shapers' disagreement), and the Dynamic Type ceiling live in `WeftGlassButtonMetrics`, so `swift
 test` covers them on the macOS host.
 
+### The iOS 26 segmented control, built in `iosMain`
+
+`WeftSegmentedControl` is the one system control the Kotlin side creates itself, and the reason is
+the absence of an Apple symbol rather than its presence: `UISegmentedControl.h` carries no iOS 26
+API at all, so the Liquid Glass is what the SDK paints on a recompiled app and there is nothing to
+guard. Kotlin naming `UISegmentedControl` is therefore safe on iOS 16.1 (the class has existed since
+iOS 2), unlike `UIGlassEffect`, which is why the hint above applies to 26-only symbols and not to
+this control. The system version is still the gate, and it is a design choice: on iOS 16 to 25 the
+same control would draw the pre-glass shape, which is not Montage's, so `WeftNativeSegmentedControl`
+returns `false` below 26 and the leaf draws its own pill. The version check uses
+`NSProcessInfo.isOperatingSystemAtLeastVersion` with a `cValue<NSOperatingSystemVersion>`, the same
+shape `weft-webview` uses, because Kotlin/Native has no `@available`.
+
+A tap arrives through a `UIAction` handler added with `addAction:forControlEvents:` (iOS 14 and
+newer), so the callback stays a Kotlin lambda: no selector string, no exported Objective-C class,
+and no façade in `WeftGlassKit`. The control is created once per composition and re-described from
+the update block, because a control rebuilt on every recomposition would drop the tap under the
+finger. It sizes itself, so the adapter hands it the 32 dp height the Compose pill reserves and the
+width the caller gave the modifier; a screen's content does not move when the two paths swap.
+
 The variant is for one or two controls floating over content, never a bar, a sheet, another glass
 element, or a list row: the material belongs to a small control layer above content, and an overlay
 per scrolling row would be re-placed every frame.
