@@ -23,10 +23,21 @@ version is `0`, a minor or patch release may still change behavior — every suc
   icons and accessibility elements, under a Compose gradient that stands in for the scroll edge
   effect a `UIScrollView` would drive. iOS 16 to 25, Android, Desktop and Web draw the same bar as
   the Compose row from the same items.
+- **`weft-designsystem-montage`** — on iOS 26 `WeftBottomSheet` presents the sheet as a
+  `UISheetPresentationController` page sheet: its content runs in a nested `ComposeUIViewController`
+  that the runtime and theme are re-provided into, and the height that scene measures drives one
+  custom detent (the sheet opens at half the screen until the first measure). The
+  `WeftGlassSheetPresenter` façade reports the grabber's and a swipe's dismissals back through
+  `onDismissRequest`, and reports the keyboard's overlap in points without moving the content.
 
 ### Changed
 
-
+- **`weft-designsystem-montage`** — on iOS 26 the bottom sheet is a system page sheet: it spans the
+  window width, its material and dismissal animation are UIKit's, and the user dismisses it with the
+  grabber or a downward swipe. **A tap outside the sheet no longer dismisses it**: a page sheet has
+  no public tap-outside dismissal, so a screen that must keep one stays on the Compose sheet, and
+  the Montage leaf rolls the native path back with one line in its `WeftGlassSheet` iOS actual. iOS
+  16 to 25, and every other platform, keep today's Compose sheet unchanged.
 - **`weft-designsystem-montage`** — the Montage scaffold is edge to edge at the top as well as the
   bottom: `WeftTopBar` spans the window's top edge with the status-bar inset inside its material, and
   `WeftScaffold` hands the content the measured bar height as top padding while the content subtree

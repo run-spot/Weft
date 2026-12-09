@@ -103,7 +103,14 @@ public interface WeftDesignSystem {
         content: @Composable (PaddingValues) -> Unit,
     )
 
-    /** Draws a modal bottom sheet, or nothing when [visible] is false. */
+    /**
+     * Draws a modal bottom sheet, or nothing when [visible] is false.
+     *
+     * A platform may present its own modal sheet instead of drawing one in the Compose tree (Montage
+     * does on iOS 26). [visible] and [onDismissRequest] are therefore the whole contract an
+     * implementation owes a caller; whether a tap outside dismisses is the platform's choice, and
+     * [WeftBottomSheet]'s KDoc states what the current leaves do.
+     */
     @Composable
     public fun bottomSheet(
         visible: Boolean,

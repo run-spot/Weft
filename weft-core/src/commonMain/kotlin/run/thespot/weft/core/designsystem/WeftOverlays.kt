@@ -18,6 +18,21 @@ import kotlinx.coroutines.delay
  * a column above the bottom safe area, so a screen that opens a sheet from inside `WeftScaffold`
  * keeps its controls clear of the gesture bar.
  *
+ * **On iOS 26 and newer with the Montage design system** the sheet is the system's page sheet: its
+ * material and dismissal animation are UIKit's, it spans the window width, and it sizes itself to
+ * the content it is given. What differs from the sheet described above:
+ *
+ * - **A tap outside does not dismiss it.** A page sheet has no public tap-outside dismissal, so only
+ *   the grabber and a downward swipe dismiss, and both call [onDismissRequest]. A screen that must
+ *   keep tap-outside has no native equivalent and stays on the Compose sheet.
+ * - **The keyboard moves a field through Compose only.** The system's sheet reports the keyboard's
+ *   overlap; the sheet does not move its content itself, so a field does not shift twice.
+ *
+ * [visible] and [onDismissRequest] stay the whole contract on that path: a swipe arrives at
+ * [onDismissRequest] the way a scrim tap does, and setting `visible = false` still dismisses the
+ * sheet. The native path is a build-level choice in the Montage leaf, not a per-screen switch;
+ * rolling it back is a one-line change to that leaf and leaves app code untouched.
+ *
  * ```kotlin
  * var filtersOpen by remember { mutableStateOf(false) }
  * WeftBottomSheet(visible = filtersOpen, onDismissRequest = { filtersOpen = false }) {
@@ -26,8 +41,9 @@ import kotlinx.coroutines.delay
  * }
  * ```
  *
- * @param visible whether the sheet is shown; changing it to `false` dismisses it.
- * @param onDismissRequest called when the user dismisses the sheet.
+ * @param visible whether the sheet is shown; changing it to `false` dismisses it on every platform.
+ * @param onDismissRequest called when the user dismisses the sheet: a scrim tap, Android back, or
+ *   the system sheet's grabber or downward swipe.
  * @param content sheet content, laid out in a column.
  */
 @Composable

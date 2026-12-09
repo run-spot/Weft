@@ -82,6 +82,38 @@ Before integrating an SDK, validate:
 
 Keep the package dependency, `.swiftpm-locks/default/swiftImport/Package.resolved`, and generated linkage package with the KMP bridge source. Kakao's package contains SDK assets; verify the generated `KakaoMapsSDK-SPM_KakaoMapsSDK-SPM.bundle/assets/KakaoMapsSDKBundle.plist` in the built app. The consuming application depends on the approved Weft bridge artifact, not directly on the vendor SDK package. For Gradle/KMP consumers, verify that the selected Kotlin Gradle Plugin propagates and resolves the bridge's transitive SwiftPM dependency when linking the consumer's native framework.
 
+## The iOS 26 bottom sheet
+
+`:weft-designsystem:montage` also takes the bottom sheet from UIKit on iOS 26: `WeftBottomSheet`
+presents a `UISheetPresentationController` page sheet instead of drawing the Compose sheet, so the
+system supplies the sheet's material, corner radius, grabber, and dismissal animation. The same
+`WeftGlassKit` package owns the presentation in `WeftGlassSheetPresenter`; the Kotlin `iosMain`
+adapter asks it for `hasGlass` and, before iOS 26, keeps the Compose sheet rather than changing how
+a screen dismisses.
+
+Three constraints shaped the design:
+
+- **The content is a nested Compose scene.** The presenter presents a `ComposeUIViewController` that
+  Kotlin created, so the sheet's content is a second composition: it re-provides the runtime and
+  theme through `WeftApp`, and the content lambda is read through a state so a screen's
+  recomposition reaches it.
+- **The detent comes from Kotlin's measurement.** A Compose scene does not update the controller's
+  `preferredContentSize`, so the one custom detent is resolved from the height the nested scene
+  reports; the sheet opens at half the screen until the first measurement, and content that fills
+  the height it is given reaches the maximum detent and must scroll inside the sheet.
+- **Tap-outside dismissal is gone.** A page sheet has no public tap-outside dismissal — UIKit owns
+  the dimming view — so the grabber and a downward swipe are the only user dismissals, and both
+  report through `onDismissRequest`. This is documented on `WeftBottomSheet` and in the Montage
+  leaf's `AGENTS.md`; a screen that cannot lose tap-outside stays on the Compose sheet. The native
+  path is a build-level choice in the leaf, and one line in `WeftGlassSheet.ios.kt` rolls it back.
+
+The keyboard is reported, not moved: the presenter sends the overlap in points through
+`onKeyboardOverlap`, and the adapter leaves the scene alone because the nested composition already
+receives Compose's IME insets and a second move would shift a focused field twice. That decision
+needs device evidence to change, so a simulator result is not enough to revisit it. As with the bar,
+`swift test` covers the UIKit-free metrics on the macOS host while the sheet itself compiles only
+for iOS, which makes the `--triple …-simulator` build compile the only local compile of that code.
+
 ## Weft Live Activity façade
 
 The live-activity candidate keeps its SwiftPM package at
