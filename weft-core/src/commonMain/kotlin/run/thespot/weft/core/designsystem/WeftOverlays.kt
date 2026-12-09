@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import kotlinx.coroutines.delay
 
 /**
@@ -58,6 +59,108 @@ public fun WeftBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         content = content,
+    )
+}
+
+/**
+ * One choice in a [WeftActionSheet].
+ *
+ * An action sheet's rows are text, a destructiveness, an enabled flag, and a handler, because that is
+ * all a system action sheet draws: `UIAlertAction` has a title, a style, and an enabled flag and no
+ * image at all, so an icon here would be silently dropped on iOS. An action that needs a glyph, a
+ * subtitle, or a toggle belongs in a [WeftBottomSheet] built from [WeftListItem].
+ *
+ * @param label the row's text; the caller supplies it in the app's language.
+ * @param destructive `true` draws the row in the error colour, the way a delete or a remove reads.
+ * @param enabled `false` draws the row in the disabled colour and ignores taps.
+ * @param onClick invoked when the row is chosen. Choosing a row does not dismiss the sheet by
+ *   itself: the screen decides, by setting `visible = false` in the handler or leaving it open.
+ */
+public class WeftActionSheetItem(
+    public val label: String,
+    public val destructive: Boolean = false,
+    public val enabled: Boolean = true,
+    public val onClick: () -> Unit,
+)
+
+/**
+ * Draws a modal action sheet: a short list of choices for the current context.
+ *
+ * An action sheet ends in a choice or a cancel. Content, inputs, and anything that needs more than a
+ * line belong in [WeftBottomSheet], and a two-button decision belongs in [WeftDialog].
+ *
+ * **On iOS with the Montage design system** the sheet is the system's own `UIAlertController`, from
+ * iOS 16.1 up: what a screen gains is the system presentation, not a material, so every supported iOS
+ * version shows it. Its shape depends on [anchor]:
+ *
+ * - **With an [anchor]** it opens as a popover pointing at that rectangle. UIKit does not draw the
+ *   cancel row in a popover — a tap anywhere outside has the same effect as cancel — so the cancel
+ *   row can disappear there while every action and the cancel still report what they promise.
+ * - **Without an anchor** the system draws a centred sheet that keeps the cancel row. iOS 26 centres
+ *   this sheet instead of sliding it up from the bottom edge.
+ *
+ * On every other platform, and on iOS when the screen is not in a window yet, the sheet is the design
+ * system's own bottom sheet with the same rows: a title, an optional message, the actions, and the
+ * cancel row last. The differences a screen can observe:
+ *
+ * - a tap outside dismisses both, and both report it through [onDismissRequest] exactly once;
+ * - choosing an action runs only that action's [WeftActionSheetItem.onClick];
+ * - setting [visible] to `false` dismisses the sheet without reporting a dismissal.
+ *
+ * ```kotlin
+ * var actionsOpen by remember { mutableStateOf(false) }
+ * var anchor by remember { mutableStateOf<Rect?>(null) }
+ * WeftButton("More", modifier = Modifier.onGloballyPositioned { anchor = it.boundsInWindow() }) {
+ *     actionsOpen = true
+ * }
+ * WeftActionSheet(
+ *     visible = actionsOpen,
+ *     onDismissRequest = { actionsOpen = false },
+ *     actions = listOf(
+ *         WeftActionSheetItem("Change provider") { openChooser(); actionsOpen = false },
+ *         WeftActionSheetItem("Remove provider", destructive = true) { confirmRemove = true },
+ *     ),
+ *     cancelLabel = "Cancel",
+ *     anchor = anchor,
+ * )
+ * ```
+ *
+ * @param visible whether the sheet is shown; changing it to `false` dismisses it on every platform.
+ * @param onDismissRequest called when the user cancels: the cancel row, a tap outside on a platform
+ *   where that cancels, or Android back. It is not called when an action is chosen.
+ * @param actions the choices, in display order. At least one is required.
+ * @param cancelLabel the cancel row's label; the caller supplies it in the app's language.
+ * @param title an optional heading above the message, for example the object the actions apply to.
+ * @param message an optional sentence of explanation under the title.
+ * @param anchor the window rectangle the sheet should point at, normally the control that opened it,
+ *   or `null` for a centred sheet. Take it from `Modifier.onGloballyPositioned { it.boundsInWindow() }`;
+ *   the value is in window pixels and is converted to the platform's points for you.
+ */
+@Composable
+public fun WeftActionSheet(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    actions: List<WeftActionSheetItem>,
+    cancelLabel: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    message: String? = null,
+    anchor: Rect? = null,
+) {
+    require(actions.isNotEmpty()) { "A Weft action sheet needs at least one action." }
+    require(cancelLabel.isNotBlank()) { "A Weft action sheet needs a cancel label." }
+    require(actions.all { item -> item.label.isNotBlank() }) {
+        "A Weft action sheet action needs a label."
+    }
+    designSystem().actionSheet(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        title = title,
+        message = message,
+        actions = actions,
+        cancelLabel = cancelLabel,
+        anchor = anchor,
+        modifier = modifier,
     )
 }
 

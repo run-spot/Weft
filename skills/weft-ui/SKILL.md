@@ -66,6 +66,7 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Bottom navigation | `WeftBottomNavigation(items: List<WeftNavItem>, selectedIndex, onSelect)`; two to five items, and `WeftNavItem(label, icon)` takes the app's own `ImageVector` |
 | Screen frame | `WeftScaffold(topBar, bottomBar, snackbarHost, contentWindowInsets) { innerPadding -> ... }` |
 | Modal sheet | `WeftBottomSheet(visible, onDismissRequest) { ... }` |
+| Action sheet | `WeftActionSheet(visible, onDismissRequest, actions: List<WeftActionSheetItem>, cancelLabel, title, message, anchor)`; a row is `WeftActionSheetItem(label, destructive, enabled, onClick)` |
 | Persistent sheet | `WeftPersistentSheet(expanded, onExpandedChange, peekHeight = 96.dp) { ... }` over a map or a game surface: no scrim and no back interception |
 | Dialog | `WeftDialog(visible, onDismissRequest, title, text, confirmButton, dismissButton)` |
 | Feedback bar | `WeftSnackbarHost(rememberWeftSnackbarState())` + `state.show(...)` |
@@ -90,11 +91,20 @@ the `Secondary` look, so a screen must read correctly without the material.
 
 ## Overlays and feedback
 
-A sheet, a dialog, and a snackbar are part of the design-system contract, so they look and behave
-like the rest of the screen on every leaf and on both platforms.
+A sheet, an action sheet, a dialog, and a snackbar are part of the design-system contract, so they
+look and behave like the rest of the screen on every leaf and on both platforms.
 
 - **Bottom sheet:** `WeftBottomSheet(visible = ..., onDismissRequest = ...) { ... }` dims the screen,
 dismisses on a tap outside or back, and lays its content out above the bottom safe area.
+- **Action sheet:** `WeftActionSheet(visible, onDismissRequest, actions, cancelLabel, anchor = ...)`
+for a short list of choices: change this, remove that, cancel. Rows are data, not a slot, because a
+system action sheet draws text-only rows — an action that needs an icon or a subtitle belongs in a
+bottom sheet of `WeftListItem`s, and a two-button decision belongs in a dialog. Pass `anchor` (the
+opening control's `Modifier.onGloballyPositioned { it.boundsInWindow() }` rectangle) and iOS shows a
+popover pointing at that control with no cancel row, because a tap outside is the cancel; omit it and
+iOS shows a centred sheet with the cancel row. Every platform reports a cancel through
+`onDismissRequest` exactly once, and choosing a row runs only that row's `onClick`, so a screen closes
+the sheet itself by setting `visible = false`.
 - **Dialog:** `WeftDialog(visible, onDismissRequest, title, text = ..., confirmButton = { WeftButton(...) }, dismissButton = { WeftButton(variant = WeftButtonVariant.Text) { ... } })`
 for a confirmation or a short decision. Pass `content` instead of `text` for a custom body.
 - **Snackbar:** keep one `val snackbar = rememberWeftSnackbarState()`, pass

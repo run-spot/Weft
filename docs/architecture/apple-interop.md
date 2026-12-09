@@ -136,6 +136,41 @@ needs device evidence to change, so a simulator result is not enough to revisit 
 `swift test` covers the UIKit-free metrics on the macOS host while the sheet itself compiles only
 for iOS, which makes the `--triple …-simulator` build compile the only local compile of that code.
 
+## The iOS action sheet
+
+`:weft-designsystem:montage` takes the action sheet from UIKit on every supported iOS version, not
+only iOS 26: `WeftActionSheet` presents a `UIAlertController` with `preferredStyle: .actionSheet`, so
+the sheet's material, dimming, voice-over grouping, destructive colour, and dismissal animation are
+the system's. What a screen gains here is the system presentation rather than a material, which is why
+there is no `hasGlass` gate to stand in for one — unlike the bar and the sheet, an older iOS loses
+nothing by taking this path.
+
+`WeftActionSheetPresenter` in the same `WeftGlassKit` package owns three decisions, and each one is
+recorded as arithmetic in `WeftActionSheetMetrics` so `swift test` can pin it on a macOS host:
+
+- **An anchor makes a popover.** The contract's `anchor: Rect?` is the control's window rectangle,
+  which a screen takes from `Modifier.onGloballyPositioned { it.boundsInWindow() }`. `iosMain` turns
+  those window pixels into points with the Compose density, and the presenter moves them into the
+  source view's coordinates and clips them to it. With an anchor the sheet is a popover pointing at
+  the control.
+- **A popover has no cancel row.** UIKit removes an action with `UIAlertAction.Style.cancel` when it
+  presents the sheet as a popover, because a tap anywhere outside runs that handler. The contract
+  therefore promises a cancel *outcome*, never a cancel *row*: `onDismissRequest` is called once,
+  whether the user tapped the row (centred sheet) or outside the popover.
+- **No anchor never means a synthesised anchor on iPhone.** Without an anchor the presenter leaves the
+  popover unconfigured, so UIKit draws its centred sheet with the cancel row — on iOS 26 that sheet is
+  centred rather than sliding up from the edge. A 1×1 rectangle in the middle of the screen with an
+  empty arrow set is the shape that produces a narrow, cancel-less popover instead, so the centre
+  rectangle is used on iPad alone, where a popover is the only shape an action sheet has.
+
+The rows cross the bridge one at a time (`resetActions`, then
+`appendActionWithLabel:destructive:isEnabled:`) rather than as an array, the way the glass bar takes
+its items: an array of `Bool`s arrives as `NSArray<NSNumber *>`, and a row is cheaper to describe than
+to unwrap. A chosen action reports only its own handler, so a screen closes the sheet the same way it
+does on the Compose path, by setting `visible = false`; the presenter's `didReportDismiss` flag keeps
+a cancel from being reported twice, and its `sessionClosed` flag keeps a recomposition from presenting
+a second sheet between a choice and the screen's reaction to it.
+
 ## Weft Live Activity façade
 
 The live-activity candidate keeps its SwiftPM package at

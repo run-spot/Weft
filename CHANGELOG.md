@@ -23,6 +23,32 @@ version is `0`, a minor or patch release may still change behavior — every suc
   label reserves, so the material never changes the layout; its label keeps the token's size under
   Dynamic Type up to 1.4x. The demo's map screen draws one `Recenter` control this way and hides it
   while its sheet is expanded, the way Apple's own map removes floating buttons for a grown sheet.
+- **`weft-core` / `weft-designsystem`** — `WeftActionSheet` draws a short list of choices for the
+  current context, with its rows as data: `WeftActionSheetItem(label, destructive, enabled, onClick)`
+  plus `actionSheet(visible, onDismissRequest, title, message, actions, cancelLabel, anchor, modifier)`,
+  implemented by Montage, Material 3 and MIUIX. The rows are data rather than a
+  composable slot because a system action sheet draws text-only rows (`UIAlertAction` carries no
+  image at all), so a platform can draw the whole sheet from the same values. Content, inputs, and
+  long forms stay in `WeftBottomSheet`; a two-button decision stays in `WeftDialog`. **Contract
+  addition: minor (0.7.0).**
+- **`weft-designsystem-montage`** — on iOS the action sheet is the system's `UIAlertController` on
+  every supported version, not only iOS 26: what a screen gains is the system presentation, not a
+  material. `WeftActionSheetPresenter` in the `WeftGlassKit` façade takes the rows one at a time,
+  maps `destructive` to `UIAlertAction.Style.destructive` and `enabled` to `isEnabled`, and points a
+  popover at the caller's `anchor` — the window rectangle a control reports through
+  `Modifier.onGloballyPositioned { it.boundsInWindow() }`. Android, Desktop and Web draw the same rows
+  in the leaf's own modal sheet, with the cancel row last.
+
+### Changed
+
+- **`weft-designsystem-montage`** — on iOS the action sheet's shape and cancel row are the system's.
+  With an `anchor` the sheet is a popover and **UIKit does not draw the cancel row**, because a tap
+  anywhere outside the popover runs the cancel handler; without an anchor the system draws a centred
+  sheet that keeps the row, and on iOS 26 that sheet is centred on the screen instead of sliding up
+  from the bottom edge. Choosing an action reports only that action; the cancel row and a tap outside
+  a popover report `onDismissRequest` exactly once, and setting `visible = false` reports nothing.
+  The Compose sheet is what Android, Desktop, Web and an iOS composition that is not in a window yet
+  draw.
 
 ## [0.6.0] - 2026-12-09 · `weft-bom:2026.12.7`
 
@@ -52,6 +78,14 @@ also carry the published SwiftPM reference fix that `0.5.1` shipped broken.
 
 ### Changed
 
+- **`weft-designsystem-montage`** — on iOS the action sheet's shape and cancel row are the system's.
+  With an `anchor` the sheet is a popover and **UIKit does not draw the cancel row**, because a tap
+  anywhere outside the popover runs the cancel handler; without an anchor the system draws a centred
+  sheet that keeps the row, and on iOS 26 that sheet is centred on the screen instead of sliding up
+  from the bottom edge. Choosing an action reports only that action; the cancel row and a tap outside
+  a popover report `onDismissRequest` exactly once, and setting `visible = false` reports nothing.
+  The Compose sheet is what Android, Desktop, Web and an iOS composition that is not in a window yet
+  draw.
 - **`weft-designsystem-montage`** — on iOS 26 the bottom sheet is a system page sheet: it spans the
   window width, its material and dismissal animation are UIKit's, and the user dismisses it with the
   grabber or a downward swipe. **A tap outside the sheet no longer dismisses it**: a page sheet has

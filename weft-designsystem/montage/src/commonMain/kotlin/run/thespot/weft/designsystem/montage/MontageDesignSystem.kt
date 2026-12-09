@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
@@ -76,6 +77,7 @@ import com.wanted.android.wanted.design.theme.WantedTypography as MontageTypogra
 import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftHealthCheck
 import run.thespot.weft.core.WeftPlugin
+import run.thespot.weft.core.designsystem.WeftActionSheetItem
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
@@ -312,6 +314,32 @@ private class MontageWeftDesignSystem(
                     .padding(20.dp),
                 content = content,
             )
+        }
+    }
+
+    @Composable
+    override fun actionSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String?,
+        message: String?,
+        actions: List<WeftActionSheetItem>,
+        cancelLabel: String,
+        anchor: Rect?,
+        modifier: Modifier,
+    ) {
+        // The native path runs before the visibility check for the same reason the sheet hook does:
+        // UIKit animates the dismissal a caller starts by setting `visible = false`, so the presenter
+        // has to see that state while it is still composed.
+        if (WeftNativeActionSheet(visible, onDismissRequest, title, message, actions, cancelLabel, anchor)) {
+            return
+        }
+        if (!visible) return
+        // No native action sheet on this platform: this leaf's own modal sheet, carrying the action
+        // sheet's rows, so a screen keeps the dimming, back handling, and tap-outside dismissal it
+        // already knows from `WeftBottomSheet`.
+        bottomSheet(visible = true, onDismissRequest = onDismissRequest, modifier = modifier) {
+            MontageActionSheetRows(title, message, actions, cancelLabel, onDismissRequest)
         }
     }
 

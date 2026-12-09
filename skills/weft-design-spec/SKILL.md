@@ -208,9 +208,9 @@ define.
 
 Map the components onto the `:weft-core` primitives (`WeftText`, `WeftButton` with
 `WeftButtonVariant.Primary`/`Secondary`/`Text`/`Glass`, `WeftTextField`, `WeftSwitch`, `WeftCard`,
-`WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftScaffold`, `WeftBottomSheet`, `WeftDialog`, and
-`WeftSnackbarHost(rememberWeftSnackbarState())` with `state.show(...)`) and record these pattern
-rules in prose:
+`WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftScaffold`, `WeftBottomSheet`, `WeftActionSheet`,
+`WeftDialog`, and `WeftSnackbarHost(rememberWeftSnackbarState())` with `state.show(...)`) and record
+these pattern rules in prose:
 
 - **Primary CTA:** place a screen's primary action in `WeftScaffold(bottomBar = { ... })` with a
   `WeftButtonVariant.Primary` `WeftButton`, not as a floating button inside scrolling content. A
@@ -220,7 +220,10 @@ rules in prose:
 - **Transient confirmation:** emit short confirmations through `WeftSnackbarHost` wired into
   `WeftScaffold`'s `snackbarHost` slot.
 - **Interruptions and choices:** use `WeftDialog` for a short decision that blocks the screen; use
-  `WeftBottomSheet` for a longer form or list-shaped choice.
+  `WeftBottomSheet` for a longer form or list-shaped choice, and `WeftActionSheet` for a short list of
+  commands on one object (change, remove, cancel), passing the opening control's window rectangle as
+  `anchor` so iOS shows the popover the platform expects. A destructive choice is
+  `WeftActionSheetItem(destructive = true)`, never a red-styled button of your own.
 - **Empty, loading, and error states:** define one presentation for each state, naming the colour
   role that paints it and the recovery action it offers. An error state must never reuse `surface`
   alone without the `error` role, because silent neutral errors blend into normal cards.
