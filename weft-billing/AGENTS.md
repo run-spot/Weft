@@ -49,8 +49,10 @@ an app-supplied catalog, not a process-wide capability.
 This leaf depends on `:weft-core` for its Compose dependencies, and adds Compose runtime, ui,
 foundation, and the tooling-preview annotation; `kotlinx-coroutines-core` is an `api` dependency
 because the manager exposes `StateFlow`. Android adds `com.android.billingclient:billing`.
-iOS imports the local `WeftBillingKit` Swift package through `swiftPMDependencies`; the root
-`Package.swift` catalog carries the same sources for remote consumers at the release tag. No other
+iOS imports the `WeftBillingKit` Swift package through `swiftPMDependencies` — the checked-in
+package under `iosInterop/WeftBillingKit` during in-repository builds (a `-SNAPSHOT`
+`VERSION_NAME`) and `https://github.com/run-spot/Weft.git` at the release tag for release builds —
+and the root `Package.swift` catalog carries the same sources for remote consumers. No other
 Weft leaf depends on this module. It sits under [the repository guide](../AGENTS.md) and is aligned
 by `:weft-bom` in the coordinated release.
 
@@ -71,6 +73,8 @@ by `:weft-bom` in the coordinated release.
 
 ## Rules
 
+- Keep the module inside its release gate: publish only with a remote SwiftPM source, and keep the
+  root `Package.swift` product current when the façade changes.
 - Keep vendor types out of `commonMain`; only a platform source set may import them.
 - Never hard-code a store account, product id, vendor key, or checkout endpoint. The app supplies
   its catalog, its product ids, and its server-built checkout URL.

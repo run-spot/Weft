@@ -45,6 +45,17 @@ version is `0`, a minor or patch release may still change behavior — every suc
   the bar; a list that takes it as content padding scrolls behind it; a scaffold without a top bar
   keeps the whole inset. No contract change.
 
+### Fixed
+
+- **`weft-billing` / `weft-biometrics`** — the published `swiftpm-metadata.json` named the release
+  runner's absolute path (`/Users/runner/work/Weft/Weft/weft-billing/iosInterop/WeftBillingKit`) as
+  a local Swift package, so a remote Maven consumer could not link `WeftBillingKit` or
+  `WeftBiometricsKit` on iOS; the same regression shipped in `0.5.1`. Each leaf now declares
+  `https://github.com/run-spot/Weft.git` at the release tag whenever `VERSION_NAME` is not a
+  `-SNAPSHOT`, the switch `:weft-live` and `:weft-designsystem:montage` already use, and
+  `scripts/verify.sh` fails a module that would publish a build-machine path, a product missing from
+  the root `Package.swift` catalog, or a catalog target path that does not exist.
+
 ## [0.5.1] - 2026-12-09 · `weft-bom:2026.12.6`
 
 ### Added
