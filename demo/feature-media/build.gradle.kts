@@ -39,7 +39,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":demo-core"))
-            implementation("run.thespot.weft:weft-media:0.5.1")
+            implementation("run.thespot.weft:weft-media:0.6.0")
         }
     }
 }

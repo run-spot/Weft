@@ -29,9 +29,9 @@ android {
         // Montage, the default demo design system, declares Android minSdk 26.
         minSdk = 26
         targetSdk = 37
-        versionCode = 51
+        versionCode = 60
         // The demo APK ships with the library release it exercises.
-        versionName = "0.5.1"
+        versionName = "0.6.0"
 
         ndk {
             // The only native library here is the Bevy runtime, and it is built for arm64.
@@ -58,13 +58,13 @@ dependencies {
     implementation(project(":composeApp"))
     // The activity initializes the adapters it installs: the two sensors and the notification
     // service that presents local push notifications.
-    implementation("run.thespot.weft:weft-ads:0.5.1")
-    implementation("run.thespot.weft:weft-billing:0.5.1")
+    implementation("run.thespot.weft:weft-ads:0.6.0")
+    implementation("run.thespot.weft:weft-billing:0.6.0")
     // The Activity initializes the biometric runtime and attaches itself for the prompt.
-    implementation("run.thespot.weft:weft-biometrics:0.5.1")
-    implementation("run.thespot.weft:weft-gps:0.5.1")
-    implementation("run.thespot.weft:weft-bluetooth:0.5.1")
-    implementation("run.thespot.weft:weft-push:0.5.1")
+    implementation("run.thespot.weft:weft-biometrics:0.6.0")
+    implementation("run.thespot.weft:weft-gps:0.6.0")
+    implementation("run.thespot.weft:weft-bluetooth:0.6.0")
+    implementation("run.thespot.weft:weft-push:0.6.0")
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
     // Fragments are not used by the demo itself: BiometricPrompt requires a FragmentActivity host.
