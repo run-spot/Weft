@@ -12,9 +12,19 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push of the same ref supersedes an unfinished run, so an Apple leg that is still linking
+# cannot hold a later commit behind it. Only pull requests cancel: a main or tag run is never undone
+# by the next push.
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # A normal run takes about 3 minutes; the cap keeps a wedged Gradle or SDK step from holding a
+    # runner for GitHub's 360-minute default.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -33,11 +43,113 @@ jobs:
       - name: Verify library builds and publication metadata
         run: ./gradlew verify
 
-  verify-apple:
-    # Apple framework links take ~20 minutes on macOS runners, so pull requests gate on
-    # the Linux verify job only; main pushes, release tags, and manual runs cover Apple.
+  verify-apple-swiftpm:
+    # The four SwiftPM façades are dependency-free pure Swift, so they need neither the Android SDK
+    # nor Gradle. They keep their own job because one `swift test` invocation once sat here for six
+    # hours (run 47866919059, cancelled at the 360-minute default) and held the whole run open.
     if: github.event_name != 'pull_request'
     runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26.2 for Firebase SwiftPM
+        run: sudo xcode-select --switch /Applications/Xcode_26.2.app
+      - name: Verify SwiftPM façades
+        run: |
+          swift test --package-path weft-live/iosInterop/WeftLiveKit
+          swift test --package-path weft-billing/iosInterop/WeftBillingKit
+          swift test --package-path weft-biometrics/iosInterop/WeftBiometricsKit
+          swift test --package-path weft-designsystem/montage/iosInterop/WeftGlassKit
+
+  verify-apple:
+    # Apple framework links take ~20 minutes on macOS runners, so pull requests gate on the Linux
+    # verify job only; main pushes, release tags, and manual runs cover Apple. The work is split
+    # across matrix legs so one slow or wedged leg neither blocks the others nor doubles the
+    # wall-clock time of a job that now covers every published Apple target.
+    #
+    # A leg that carries an iOS test target asks Gradle to compile and link the test binary
+    # (`compileTestKotlin…`, `linkDebugTest…`) but not to boot a simulator and run it
+    # (`iosSimulatorArm64Test`): the device that task picks is the runner image's inventory, and a
+    # missing simulator would fail the run for a reason unrelated to the commit. Add the run task to
+    # the media or biometrics leg when that device is pinned.
+    if: github.event_name != 'pull_request'
+    name: verify-apple (${{ matrix.leg }})
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg: map
+            tasks: >-
+              :weft-map:kakaomap:linkDebugFrameworkIosArm64
+              :weft-map:kakaomap:linkDebugFrameworkIosSimulatorArm64
+              :weft-map:kakaomap:compileTestKotlinIosSimulatorArm64
+              :weft-map:navermap:linkDebugFrameworkIosArm64
+              :weft-map:navermap:linkDebugFrameworkIosSimulatorArm64
+              :weft-map:navermap:compileTestKotlinIosSimulatorArm64
+          - leg: purchases-messaging
+            tasks: >-
+              :weft-billing:linkDebugFrameworkIosArm64
+              :weft-billing:linkDebugFrameworkIosSimulatorArm64
+              :weft-billing:compileTestKotlinIosSimulatorArm64
+              :weft-push:linkDebugFrameworkIosArm64
+              :weft-push:linkDebugFrameworkIosSimulatorArm64
+              :weft-live:linkDebugFrameworkIosArm64
+              :weft-live:linkDebugFrameworkIosSimulatorArm64
+              :weft-live:compileTestKotlinIosSimulatorArm64
+              :weft-ads:linkDebugFrameworkIosArm64
+              :weft-ads:linkDebugFrameworkIosSimulatorArm64
+              :weft-ads:compileTestKotlinIosSimulatorArm64
+          - leg: media-biometrics-share-analytics
+            tasks: >-
+              :weft-media:linkDebugFrameworkIosArm64
+              :weft-media:linkDebugFrameworkIosSimulatorArm64
+              :weft-media:compileTestKotlinIosSimulatorArm64
+              :weft-media:linkDebugTestIosSimulatorArm64
+              :weft-biometrics:linkDebugFrameworkIosArm64
+              :weft-biometrics:linkDebugFrameworkIosSimulatorArm64
+              :weft-biometrics:compileTestKotlinIosSimulatorArm64
+              :weft-biometrics:linkDebugTestIosSimulatorArm64
+              :weft-share:linkDebugFrameworkIosArm64
+              :weft-share:linkDebugFrameworkIosSimulatorArm64
+              :weft-share:compileTestKotlinIosSimulatorArm64
+              :weft-analytics:linkDebugFrameworkIosArm64
+              :weft-analytics:linkDebugFrameworkIosSimulatorArm64
+              :weft-analytics:compileTestKotlinIosSimulatorArm64
+          - leg: interop
+            tasks: >-
+              :weft-core:compileKotlinIosArm64
+              :weft-core:compileKotlinIosSimulatorArm64
+              :weft-core:compileTestKotlinIosSimulatorArm64
+              :weft-login:compileKotlinIosArm64
+              :weft-login:compileKotlinIosSimulatorArm64
+              :weft-login:compileTestKotlinIosSimulatorArm64
+              :weft-sensor:gps:compileKotlinIosArm64
+              :weft-sensor:gps:compileKotlinIosSimulatorArm64
+              :weft-sensor:gps:compileTestKotlinIosSimulatorArm64
+              :weft-game:unity:compileKotlinIosArm64
+              :weft-game:unity:compileKotlinIosSimulatorArm64
+              :weft-game:unity:compileTestKotlinIosSimulatorArm64
+              :weft-game:bevy:compileKotlinIosArm64
+              :weft-game:bevy:compileKotlinIosSimulatorArm64
+              :weft-game:bevy:compileTestKotlinIosSimulatorArm64
+              :weft-bluetooth:compileKotlinIosArm64
+              :weft-bluetooth:compileKotlinIosSimulatorArm64
+              :weft-navigation:compileKotlinIosArm64
+              :weft-navigation:compileKotlinIosSimulatorArm64
+              :weft-navigation:compileTestKotlinIosSimulatorArm64
+              :weft-webview:compileKotlinIosArm64
+              :weft-webview:compileKotlinIosSimulatorArm64
+              :weft-webview:compileTestKotlinIosSimulatorArm64
+              :weft-designsystem:montage:compileKotlinIosArm64
+              :weft-designsystem:montage:compileKotlinIosSimulatorArm64
+              :weft-designsystem:montage:linkDebugFrameworkIosArm64
+              :weft-designsystem:montage:linkDebugFrameworkIosSimulatorArm64
+              :weft-designsystem:material3:compileKotlinIosArm64
+              :weft-designsystem:material3:compileKotlinIosSimulatorArm64
+              :weft-designsystem:miuix:compileKotlinIosArm64
+              :weft-designsystem:miuix:compileKotlinIosSimulatorArm64
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 26.2 for Firebase SwiftPM
@@ -50,34 +162,7 @@ jobs:
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-37.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Verify SwiftPM façades
-        run: |
-          swift test --package-path weft-live/iosInterop/WeftLiveKit
-          swift test --package-path weft-billing/iosInterop/WeftBillingKit
       - name: Verify Apple frameworks and Kotlin interop builds
         run: >-
           ./gradlew
-          :weft-map:kakaomap:linkDebugFrameworkIosArm64
-          :weft-map:kakaomap:linkDebugFrameworkIosSimulatorArm64
-          :weft-login:compileKotlinIosArm64
-          :weft-login:compileKotlinIosSimulatorArm64
-          :weft-sensor:gps:compileKotlinIosArm64
-          :weft-sensor:gps:compileKotlinIosSimulatorArm64
-          :weft-game:unity:compileKotlinIosArm64
-          :weft-game:unity:compileKotlinIosSimulatorArm64
-          :weft-game:bevy:compileKotlinIosArm64
-          :weft-game:bevy:compileKotlinIosSimulatorArm64
-          :weft-bluetooth:compileKotlinIosArm64
-          :weft-bluetooth:compileKotlinIosSimulatorArm64
-          :weft-navigation:compileKotlinIosArm64
-          :weft-navigation:compileKotlinIosSimulatorArm64
-          :weft-webview:compileKotlinIosArm64
-          :weft-webview:compileKotlinIosSimulatorArm64
-          :weft-billing:linkDebugFrameworkIosArm64
-          :weft-billing:linkDebugFrameworkIosSimulatorArm64
-          :weft-billing:compileTestKotlinIosSimulatorArm64
-          :weft-push:linkDebugFrameworkIosArm64
-          :weft-push:linkDebugFrameworkIosSimulatorArm64
-          :weft-live:linkDebugFrameworkIosArm64
-          :weft-live:linkDebugFrameworkIosSimulatorArm64
-          :weft-live:compileTestKotlinIosSimulatorArm64
+          ${{ matrix.tasks }}
