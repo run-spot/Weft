@@ -46,6 +46,12 @@ object the app installs.
   list whose action is a button or nothing at all, and the confirmation a step that cannot be undone
   asks first.
 - `formatBytes`, `formatPixels`, `formatClockUtc` - the number and clock formats the value rows print.
+- `DemoMediaStore` - the media tour's app-level state: the last `MaxImages` `WeftPickedImage` values
+  newest first, their `totalBytes`, and `clear()`; memory only.
+- `DemoMediaExport` - `rememberDemoMediaExporter()`, the platform file writer the media page exports
+  the kept bytes through, and `WeftPickedImage.exportFileName(position)`. Android writes into the
+  app's external files directory, iOS into `Documents/media-export`, the browser build reports that
+  it has no app files.
 - `DemoPreview` - the `@Preview` runtime wrapper.
 
 ## Dependencies

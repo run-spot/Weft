@@ -8,13 +8,17 @@ Read the build map in [../AGENTS.md](../AGENTS.md) first; this file is the landm
 This module demonstrates `weft-media`: one system photo picker and one system camera launcher whose
 selection count, longest side, encoder quality, and format are chosen on the page, the state machine
 each launcher reports, and the images the library returned with their name, MIME type, pixel size,
-and encoded size. The page keeps the last images in `DemoMediaStore` (app state in `:demo-core`) and
-says plainly that nothing is uploaded and nothing is written to disk.
+and encoded size. The page keeps the last images in `DemoMediaStore` (app state in `:demo-core`),
+says plainly that nothing is uploaded, and exports the kept bytes to the app's own directory only
+when the export button is pressed.
 
 ## Entry points
 
 - `MediaDemoEntry` - `@Single(binds = [WeftDemoEntry::class])`, `order = 80`, badge `MEDIA`.
-- `MediaDemoScreen` - request card, pick/capture card, result card, app-state card, event log.
+- `MediaDemoScreen` - request card, pick/capture card, result card, app-state card, export card,
+  event log.
+- `DemoMediaExport` in `:demo-core` - `rememberDemoMediaExporter()`, the one place the demo writes
+  media bytes to a file the platform (not the photo library) owns.
 - `MediaDemoKoinModule` - `@Module @ComponentScan @Configuration`.
 
 ## Dependencies
@@ -31,6 +35,8 @@ activity-result contract, so the host must be a `ComponentActivity` (the demo's 
   page shows the returned size and, separately, the size the transform expects from a known input.
 - Show `Cancelled` as a decision and `Failed` with its `WeftMediaFailureReason`; a partial
   multi-selection is `Failed` and carries no images.
+- Export writes the kept bytes into the app's own directory and nowhere else: never into the photo
+  library, never to a shared volume. The page states the directory the platform chose.
 - Do not decode a thumbnail here: `ByteArray` to `ImageBitmap` has no precedent in this repository
   and needs a platform decoder decision.
 - Keep the `@Preview`; it renders against `DemoPreview`, where no launcher can present a sheet.

@@ -20,6 +20,17 @@
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
 
+    <!-- Android 11+ hides an app unless something makes it visible. `weft-media` starts the camera
+         through ACTION_IMAGE_CAPTURE, so the demo declares that intent as a query: without it the
+         capture can fail on a device whose camera app the package-visibility rules filter out, and
+         the library reports a platform failure that reads like a capture error. Nothing else is
+         queried, and the demo still declares no CAMERA permission. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:label="Weft Demo"

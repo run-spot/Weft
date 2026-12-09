@@ -35,8 +35,10 @@ import run.thespot.weft.demo.core.DemoPreview
 import run.thespot.weft.demo.core.DemoStatusRow
 import run.thespot.weft.demo.core.DemoTone
 import run.thespot.weft.demo.core.DemoValueRow
+import run.thespot.weft.demo.core.exportFileName
 import run.thespot.weft.demo.core.formatBytes
 import run.thespot.weft.demo.core.formatPixels
+import run.thespot.weft.demo.core.rememberDemoMediaExporter
 import run.thespot.weft.media.WeftCameraRequest
 import run.thespot.weft.media.WeftImageFormat
 import run.thespot.weft.media.WeftImageTransform
@@ -48,14 +50,25 @@ import run.thespot.weft.media.WeftPickedImage
 import run.thespot.weft.media.rememberWeftCamera
 import run.thespot.weft.media.rememberWeftPhotoPicker
 
-/** How many selection counts the request card offers. */
-private val demoSelectionCounts = listOf(1, 3)
+/** The selection counts the request card offers; 100 is the system picker's own ceiling test. */
+private val demoSelectionCounts = listOf(1, 3, 100)
 
-/** The longest sides the request card offers, in pixels. */
-private val demoDimensionOptions = listOf(512, 1024, 2048)
+/**
+ * The longest sides the request card offers, in pixels.
+ *
+ * 512 and 2048 bracket the usual phone screen and chat bubble; 1024 sits between them; 4032 leaves a
+ * 12 MP camera original untouched, so the "the transform only shrinks" rule is visible on the
+ * expected-size row instead of being inferred from it.
+ */
+private val demoDimensionOptions = listOf(512, 1024, 2048, 4032)
 
-/** The encoder qualities the request card offers. */
-private val demoQualityOptions = listOf(60, 85, 100)
+/**
+ * The encoder qualities the request card offers.
+ *
+ * 1 and 100 are the ends of the range `WeftImageTransform` accepts, so a run can compare the
+ * smallest and the largest file the same photo produces instead of two middle settings.
+ */
+private val demoQualityOptions = listOf(1, 60, 85, 100)
 
 /** The formats the request card offers; a platform that cannot write one reports it. */
 private val demoFormats = listOf(WeftImageFormat.Jpeg, WeftImageFormat.Png, WeftImageFormat.WebP)
@@ -103,6 +116,11 @@ internal fun MediaDemoScreen(
         events.add(0, line)
         while (events.size > EventLogLimit) events.removeAt(events.lastIndex)
     }
+
+    // The library hands this app bytes and no file, so a run that has to look at the file itself
+    // writes one here. The directory the platform chose is stated on the app-state card.
+    val exporter = rememberDemoMediaExporter()
+    var lastExport by remember { mutableStateOf<String?>(null) }
 
     var lastImages by remember { mutableStateOf<List<WeftPickedImage>>(emptyList()) }
 
@@ -188,6 +206,8 @@ internal fun MediaDemoScreen(
             } else {
                 lastImages.forEach { image ->
                     WeftText(image.describeTitle(), role = WeftTextRole.Label)
+                    Spacer(Modifier.height(4.dp))
+                    DemoValueRow("file name", image.fileName ?: "not reported")
                     Spacer(Modifier.height(4.dp))
                     DemoValueRow("source", image.source.name)
                     Spacer(Modifier.height(4.dp))
@@ -276,8 +296,8 @@ internal fun MediaDemoScreen(
             title = "App state",
             caption = "DemoMediaStore keeps the last ${DemoMediaStore.MaxImages} images in memory so a " +
                 "later screen can export them.",
-            details = "Nothing is uploaded and nothing is written to disk: the store lives as long as " +
-                "this process.",
+            details = "Nothing is uploaded. The store writes nothing by itself: only the export " +
+                "button below writes the kept bytes, and only into this app's own directory.",
         ) {
             val kept = store.assets
             DemoStatusRow(
@@ -286,6 +306,8 @@ internal fun MediaDemoScreen(
                 tone = if (kept.isEmpty()) DemoTone.Neutral else DemoTone.Success,
             )
             if (kept.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                DemoValueRow("total bytes", formatBytes(store.totalBytes))
                 Spacer(Modifier.height(8.dp))
                 kept.forEach { image ->
                     DemoValueRow(
@@ -304,6 +326,46 @@ internal fun MediaDemoScreen(
                 enabled = kept.isNotEmpty(),
                 variant = WeftButtonVariant.Secondary,
             )
+        }
+
+        DemoCard(
+            title = "Export",
+            caption = "Writes the kept bytes to this app's own directory so a device session can read " +
+                "the file the library produced: pixels, EXIF orientation and encoded size.",
+            details = "weft-media returns bytes and no path, and this page never writes them on its " +
+                "own. The directory below is the app's, not the photo library's: `adb pull` reads the " +
+                "Android one without a permission, and `simctl get_app_container` names the iOS one.",
+        ) {
+            WeftButton(
+                text = "Export kept images",
+                onClick = {
+                    val images = store.assets
+                    val written = images.mapIndexed { position, image ->
+                        exporter.export(image.exportFileName(position), image)
+                    }.filterNotNull()
+                    lastExport = "${written.size} of ${images.size} file(s) written"
+                    record(
+                        if (written.isEmpty()) {
+                            "export · nothing written"
+                        } else {
+                            "export · ${written.size} file(s) · ${written.first()}"
+                        },
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = store.assets.isNotEmpty() && exporter.isAvailable,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (exporter.isAvailable) {
+                DemoValueRow("files", lastExport ?: "none yet")
+                Spacer(Modifier.height(6.dp))
+                WeftText(exporter.directory.orEmpty(), role = WeftTextRole.Caption)
+            } else {
+                WeftText(
+                    text = exporter.unsupportedReason ?: "This platform has no app files to write to.",
+                    role = WeftTextRole.Caption,
+                )
+            }
         }
 
         DemoCard(
@@ -326,8 +388,9 @@ internal fun MediaDemoScreen(
     DemoDestructiveDialog(
         visible = confirmingClear,
         title = "Clear the app state?",
-        text = "The ${store.assets.size} kept image(s) leave this process. They were never written " +
-            "to disk, so this cannot be undone - pick or take a photo again to get one back.",
+        text = "The ${store.assets.size} kept image(s) leave this process. A file already exported " +
+            "stays in the app's directory; the bytes held here cannot be recovered, so pick or take " +
+            "a photo again to get one back.",
         confirmLabel = "Clear app state",
         onConfirm = {
             store.clear()
