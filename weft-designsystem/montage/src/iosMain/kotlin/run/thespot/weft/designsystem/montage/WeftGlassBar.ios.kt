@@ -69,11 +69,12 @@ internal actual fun WeftGlassBottomBar(
             .fillMaxWidth()
             .height(bar.heightWithBottomInset(bottomInset.value.toDouble()).toFloat().dp),
         update = { view ->
-            // The badge's fill and text are the leaf's error tokens: the mark says how much is
-            // waiting, which is the one thing a bar ever draws in red.
+            // The badge's fill and text are the leaf's negative tokens — Montage's colour scheme
+            // names the error colour `statusNegative` and its content `staticWhite`: the mark says
+            // how much is waiting, which is the one thing a bar ever draws in red.
             view.updateBadgeWithContainerColor(
-                colors.error.toUiColor(),
-                colors.onError.toUiColor(),
+                colors.statusNegative.toUiColor(),
+                colors.staticWhite.toUiColor(),
             )
             view.resetItems()
             items.forEachIndexed { index, item ->

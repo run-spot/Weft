@@ -22,7 +22,6 @@ version is `0`, a minor or patch release may still change behavior — every suc
   leaf's error colour, and the iOS 26 glass bar draws the same pill in `WeftGlassKit`. **Contract
   change: minor (0.8.0), source compatible and binary incompatible** — the added default widens
   `copy` and `componentN` without breaking a source that builds the item.
-
 - **`weft-core` / `weft-designsystem`** — `WeftAlertDialog` draws a modal alert with its content as
   data: `WeftAlertActionKind` (`Default`/`Cancel`/`Destructive`),
   `WeftAlertAction(label, onClick, kind, enabled, preferred)`,

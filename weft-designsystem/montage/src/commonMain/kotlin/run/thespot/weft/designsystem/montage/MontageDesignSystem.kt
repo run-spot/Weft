@@ -979,8 +979,8 @@ private fun MontageBottomBar(
                     if (badge != null) {
                         MontageNavBadge(
                             text = badge,
-                            containerColor = colors.error,
-                            contentColor = colors.onError,
+                            containerColor = colors.statusNegative,
+                            contentColor = colors.staticWhite,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .offset(x = 8.dp, y = (-6).dp),
@@ -1001,8 +1001,10 @@ private fun MontageBottomBar(
 }
 
 /**
- * The mark a destination's badge draws on its icon: a pill of the leaf's error colour that grows
+ * The mark a destination's badge draws on its icon: a pill of the leaf's negative colour that grows
  * with its text and keeps a 16 dp floor, so a single digit still reads as a mark rather than a dot.
+ * Montage's colour scheme is Wanted's, so the pill takes `statusNegative` on `staticWhite` — the
+ * same pair a destructive action uses — rather than a colour this leaf would invent.
  *
  * The pill is decoration for a screen reader: the tab it sits on carries the badge text as its state
  * description, so announcing the pill too would say the count twice.
