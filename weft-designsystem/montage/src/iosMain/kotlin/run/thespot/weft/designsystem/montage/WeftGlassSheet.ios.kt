@@ -128,8 +128,8 @@ private const val MontageSheetInitialHeightFraction = 0.5
  * The controller a sheet is presented from: the topmost one of the key window, so a screen that
  * already has a dialog or another sheet on top still opens this one above it.
  *
- * Shared with the action sheet's iOS actual, which presents from the same controller for the same
- * reason.
+ * Shared with the action sheet's and the alert's iOS actuals, which present from the same
+ * controller for the same reason.
  */
 internal fun topWeftViewController(): UIViewController? {
     val scenes = UIApplication.sharedApplication.connectedScenes

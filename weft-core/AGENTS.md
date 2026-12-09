@@ -40,8 +40,11 @@ Three pieces of the contract reach beyond installation:
   applies a leaf's theme, and the `WeftText`, `WeftAnnotatedText`, `WeftButton`, `WeftTextField`,
   `WeftSwitch`, `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftListItem`,
   `WeftChip`, `WeftSkeleton`, `WeftStateView`, `WeftBottomNavigation`, `WeftScaffold`,
-  `WeftBottomSheet`, `WeftDialog`, and `WeftSnackbar`/`WeftSnackbarHost` components that delegate
-  to the installed leaf. `WeftAnnotatedText` keeps an `AnnotatedString`'s spans and inline content
+  `WeftBottomSheet`, `WeftDialog`, `WeftAlertDialog`/`WeftConfirmDialog`, and
+  `WeftSnackbar`/`WeftSnackbarHost` components that delegate
+  to the installed leaf. `WeftAlertDialog` is the data alert (`WeftAlertAction`,
+  `WeftAlertTextField`), because a platform that presents its own alert can draw it only from
+  values; `WeftDialog` stays the dialog whose body is a composable slot. `WeftAnnotatedText` keeps an `AnnotatedString`'s spans and inline content
   and applies a paragraph line-break policy, and `WeftTextRole.Amount` is the body style with
   tabular figures for prices and balances. `WeftListItem` is one list row (headline, supporting
   text, side slots, chevron, separator, optional click), `WeftChip` selects one filter value,

@@ -146,7 +146,13 @@ public interface WeftDesignSystem {
         modifier: Modifier,
     )
 
-    /** Draws a modal confirmation dialog, or nothing when [visible] is false. */
+    /**
+     * Draws a modal confirmation dialog, or nothing when [visible] is false.
+     *
+     * The body is a composable slot, so this dialog draws whatever a screen composes into it. A dialog
+     * whose content is only a title, a message, plain fields, and a few actions is a data alert and
+     * takes [alertDialog] instead, which a platform can present as its own.
+     */
     @Composable
     public fun dialog(
         visible: Boolean,
@@ -156,6 +162,30 @@ public interface WeftDesignSystem {
         confirmButton: (@Composable () -> Unit)?,
         dismissButton: (@Composable () -> Unit)?,
         content: (@Composable ColumnScope.() -> Unit)?,
+        modifier: Modifier,
+    )
+
+    /**
+     * Draws a modal alert, or nothing when [visible] is false.
+     *
+     * The alert is data ([WeftAlertAction], [WeftAlertTextField]) rather than a composable slot,
+     * because a system alert draws titles, styles, and plain fields: a platform that presents its own
+     * alert (Montage does on every supported iOS version) can then draw the whole alert from the same
+     * values, and a platform without one draws this leaf's dialog with the same content.
+     *
+     * [visible], [onDismissRequest], and each action's handler are the whole contract an implementation
+     * owes a caller; whether a cancel action, a preferred action, or text fields are drawn differently,
+     * and whether [onDismissRequest] is ever called, is the platform's choice, and [WeftAlertDialog]'s
+     * KDoc states what the current leaves do.
+     */
+    @Composable
+    public fun alertDialog(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String?,
+        message: String?,
+        textFields: List<WeftAlertTextField>,
+        actions: List<WeftAlertAction>,
         modifier: Modifier,
     )
 

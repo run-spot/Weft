@@ -27,10 +27,13 @@ import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftActionSheet
 import run.thespot.weft.core.designsystem.WeftActionSheetItem
+import run.thespot.weft.core.designsystem.WeftAlertAction
+import run.thespot.weft.core.designsystem.WeftAlertActionKind
+import run.thespot.weft.core.designsystem.WeftAlertDialog
+import run.thespot.weft.core.designsystem.WeftAlertTextField
 import run.thespot.weft.core.designsystem.WeftBottomSheet
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
-import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
@@ -91,6 +94,8 @@ internal fun MapDemoScreen(
 ) {
     val mapPlugin = LocalWeft.current.getOrNull<MapPlugin>()
     var confirmRemove by remember { mutableStateOf(false) }
+    var renameOpen by remember { mutableStateOf(false) }
+    var driveName by remember { mutableStateOf("Untitled drive") }
     var providerActions by remember { mutableStateOf(false) }
     var providerActionsAnchor by remember { mutableStateOf<Rect?>(null) }
     var sheetExpanded by remember { mutableStateOf(false) }
@@ -175,6 +180,12 @@ internal fun MapDemoScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        WeftButton(
+            text = "Name this drive",
+            onClick = { renameOpen = true },
+            modifier = Modifier.fillMaxWidth(),
+            variant = WeftButtonVariant.Text,
+        )
         MapSummaryRow(session = session, state = mapState, hasMap = mapPlugin != null)
     }
 
@@ -212,28 +223,48 @@ internal fun MapDemoScreen(
         anchor = providerActionsAnchor,
     )
 
-    WeftDialog(
+    // The data alert, twice: the confirmation this screen used to draw with `WeftDialog`, and a form
+    // with a text field. On iOS both are the system's `UIAlertController`: the confirmation shows the
+    // destructive style and the form shows the system keyboard, Dynamic Type, and a Return key that
+    // fires the preferred action.
+    WeftConfirmDialog(
         visible = confirmRemove,
         onDismissRequest = { confirmRemove = false },
         title = "Remove the map provider?",
         text = "The provider key is cleared from memory.",
-        confirmButton = {
-            WeftButton(
-                text = "Remove",
+        confirmLabel = "Remove",
+        onConfirm = {
+            session.removeMapProvider()
+            confirmRemove = false
+            session.snackbar.show("Map provider removed")
+        },
+        dismissLabel = "Cancel",
+        destructive = true,
+    )
+
+    WeftAlertDialog(
+        visible = renameOpen,
+        onDismissRequest = { renameOpen = false },
+        title = "Name this drive",
+        message = "The name is only shown to you.",
+        textFields = listOf(
+            WeftAlertTextField(
+                value = driveName,
+                onValueChange = { driveName = it },
+                placeholder = "Name",
+            ),
+        ),
+        actions = listOf(
+            WeftAlertAction("Cancel", { renameOpen = false }, WeftAlertActionKind.Cancel),
+            WeftAlertAction(
+                label = "Save",
                 onClick = {
-                    session.removeMapProvider()
-                    confirmRemove = false
-                    session.snackbar.show("Map provider removed")
+                    renameOpen = false
+                    session.snackbar.show("Drive renamed to $driveName")
                 },
-            )
-        },
-        dismissButton = {
-            WeftButton(
-                text = "Cancel",
-                onClick = { confirmRemove = false },
-                variant = WeftButtonVariant.Text,
-            )
-        },
+                preferred = true,
+            ),
+        ),
     )
 }
 

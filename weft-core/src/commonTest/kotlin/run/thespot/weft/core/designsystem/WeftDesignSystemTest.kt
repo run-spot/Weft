@@ -333,6 +333,158 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun weftAlertDialogDelegatesItsData() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.alertDialogCalls = 0
+        var saved = false
+        var typed = ""
+
+        compose {
+            WeftApp(weft) {
+                WeftAlertDialog(
+                    visible = true,
+                    onDismissRequest = {},
+                    title = "Rename this drive",
+                    message = "The name is only shown to you.",
+                    textFields = listOf(
+                        WeftAlertTextField(
+                            value = "Untitled",
+                            onValueChange = { typed = it },
+                            placeholder = "Name",
+                        ),
+                    ),
+                    actions = listOf(
+                        WeftAlertAction("Cancel", {}, WeftAlertActionKind.Cancel),
+                        WeftAlertAction("Save", { saved = true }, preferred = true),
+                    ),
+                )
+            }
+        }
+
+        assertEquals(1, textSink.alertDialogCalls)
+        assertEquals("Rename this drive", textSink.lastAlertTitle)
+        assertEquals("The name is only shown to you.", textSink.lastAlertMessage)
+        assertEquals(listOf("Name"), textSink.lastAlertTextFields?.map { it.placeholder })
+        assertEquals(listOf("Untitled"), textSink.lastAlertTextFields?.map { it.value })
+        val actions = textSink.lastAlertActions.orEmpty()
+        assertEquals(listOf("Cancel", "Save"), actions.map { it.label })
+        assertEquals(listOf(WeftAlertActionKind.Cancel, WeftAlertActionKind.Default), actions.map { it.kind })
+        assertEquals(listOf(false, true), actions.map { it.preferred })
+        // The leaf receives the caller's own handlers: choosing an action is the caller's action, and
+        // the alert does not wrap or replace it.
+        actions.last().onClick()
+        assertTrue(saved)
+        textSink.lastAlertTextFields?.last()?.onValueChange?.invoke("Trip")
+        assertEquals("Trip", typed)
+    }
+
+    @Test
+    fun weftConfirmDialogBuildsACancelAndAPreferredConfirmAction() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.alertDialogCalls = 0
+        var dismissed = false
+        var confirmed = false
+
+        compose {
+            WeftApp(weft) {
+                WeftConfirmDialog(
+                    visible = true,
+                    onDismissRequest = { dismissed = true },
+                    title = "Remove provider?",
+                    confirmLabel = "Remove",
+                    onConfirm = { confirmed = true },
+                    dismissLabel = "Cancel",
+                    text = "The map keeps its place.",
+                )
+            }
+        }
+
+        val actions = textSink.lastAlertActions.orEmpty()
+        assertEquals(listOf("Cancel", "Remove"), actions.map { it.label })
+        assertEquals(WeftAlertActionKind.Cancel, actions.first().kind)
+        assertEquals(true, actions.last().preferred)
+        // The cancel action is the wrapper's whole point: it reports the dismissal, because the system
+        // alert on iOS has no other way to leave.
+        actions.first().onClick()
+        assertTrue(dismissed)
+        actions.last().onClick()
+        assertTrue(confirmed)
+    }
+
+    @Test
+    fun weftConfirmDialogDropsThePreferenceForADestructiveAction() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        compose {
+            WeftApp(weft) {
+                WeftConfirmDialog(
+                    visible = true,
+                    onDismissRequest = {},
+                    title = "Delete this drive?",
+                    confirmLabel = "Delete",
+                    onConfirm = {},
+                    dismissLabel = "Cancel",
+                    destructive = true,
+                )
+            }
+        }
+
+        val actions = textSink.lastAlertActions.orEmpty()
+        assertEquals(WeftAlertActionKind.Destructive, actions.last().kind)
+        assertEquals(false, actions.last().preferred)
+    }
+
+    @Test
+    fun alertRequiresAWellFormedSetOfActionsAndContent() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        fun rejects(
+            actions: List<WeftAlertAction>,
+            title: String? = "Title",
+            message: String? = null,
+        ) {
+            assertFailsWith<IllegalArgumentException> {
+                compose {
+                    WeftApp(weft) {
+                        WeftAlertDialog(
+                            visible = true,
+                            onDismissRequest = {},
+                            title = title,
+                            message = message,
+                            actions = actions,
+                        )
+                    }
+                }
+            }
+        }
+
+        // No action at all: UIKit refuses to present an alert without one.
+        rejects(emptyList())
+        // A blank label reads as an empty row.
+        rejects(listOf(WeftAlertAction(" ", {})))
+        // UIKit keeps at most one cancel action and quietly drops the other.
+        rejects(
+            listOf(
+                WeftAlertAction("Cancel", {}, WeftAlertActionKind.Cancel),
+                WeftAlertAction("Later", {}, WeftAlertActionKind.Cancel),
+            ),
+        )
+        // Only one action can be the emphasised one.
+        rejects(
+            listOf(
+                WeftAlertAction("Save", {}, preferred = true),
+                WeftAlertAction("Discard", {}, preferred = true),
+            ),
+        )
+        // UIKit emphasises the preferred action instead of the cancel one, so the pair is meaningless.
+        rejects(
+            listOf(WeftAlertAction("Cancel", {}, WeftAlertActionKind.Cancel, preferred = true)),
+        )
+        // An alert with no heading and no message is an empty card.
+        rejects(listOf(WeftAlertAction("OK", {})), title = null, message = null)
+    }
+
+    @Test
     fun readingTheThemeWithoutAProviderFails() {
         val thrown = assertFailsWith<IllegalStateException> {
             compose {
@@ -720,6 +872,11 @@ private class RecordingTextSink {
     var dialogCalls: Int = 0
     var lastDialogTitle: String? = null
     var bottomSheetCalls: Int = 0
+    var alertDialogCalls: Int = 0
+    var lastAlertTitle: String? = null
+    var lastAlertMessage: String? = null
+    var lastAlertTextFields: List<WeftAlertTextField>? = null
+    var lastAlertActions: List<WeftAlertAction>? = null
     var actionSheetCalls: Int = 0
     var lastActionSheetTitle: String? = null
     var lastActionSheetMessage: String? = null
@@ -816,6 +973,23 @@ private class FakeDesignSystem(
         textSink.lastActionSheetActions = actions
         textSink.lastActionSheetCancelLabel = cancelLabel
         textSink.lastActionSheetAnchor = anchor
+    }
+
+    @Composable
+    override fun alertDialog(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String?,
+        message: String?,
+        textFields: List<WeftAlertTextField>,
+        actions: List<WeftAlertAction>,
+        modifier: Modifier,
+    ) {
+        textSink.alertDialogCalls += 1
+        textSink.lastAlertTitle = title
+        textSink.lastAlertMessage = message
+        textSink.lastAlertTextFields = textFields
+        textSink.lastAlertActions = actions
     }
 
     @Composable
