@@ -70,7 +70,6 @@ version is `0`, a minor or patch release may still change behavior — every suc
   capsule, its gap and the reserved box stay one calculation. The Compose bar on iOS 16 to 25 and on
   every other platform is unchanged, and the `bottomNavigation` contract and its two-to-five-item
   rule are unchanged: patch release.
-
 - **`weft-designsystem-montage`** — on iOS the action sheet's shape and cancel row are the system's.
   With an `anchor` the sheet is a popover and **UIKit does not draw the cancel row**, because a tap
   anywhere outside the popover runs the cancel handler; without an anchor the system draws a centred
