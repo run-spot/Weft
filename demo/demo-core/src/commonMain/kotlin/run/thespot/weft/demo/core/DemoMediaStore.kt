@@ -13,8 +13,9 @@ import run.thespot.weft.media.WeftPickedImage
  * [DemoSession] lives above the navigation host.
  *
  * The store is memory only: it holds the encoded bytes the library produced, keeps at most
- * [MaxImages] of them newest first, writes nothing to disk, and uploads nothing. It is not a cache
- * of the photo library.
+ * [MaxImages] of them newest first, writes nothing on its own, and uploads nothing. It is not a
+ * cache of the photo library. The bytes stay in memory so a screen can still read them back - the
+ * media page exports them through [DemoMediaExporter] when a run has to compare the file itself.
  */
 @Single
 public class DemoMediaStore {
@@ -36,6 +37,10 @@ public class DemoMediaStore {
         }
         return mutableAssets.size
     }
+
+    /** The encoded size of every kept image, which the app-state card shows as one figure. */
+    public val totalBytes: Long
+        get() = mutableAssets.sumOf { image -> image.sizeBytes }
 
     /** Drops every kept image. */
     public fun clear() {
