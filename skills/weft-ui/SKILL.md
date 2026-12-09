@@ -69,6 +69,7 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Action sheet | `WeftActionSheet(visible, onDismissRequest, actions: List<WeftActionSheetItem>, cancelLabel, title, message, anchor)`; a row is `WeftActionSheetItem(label, destructive, enabled, onClick)` |
 | Persistent sheet | `WeftPersistentSheet(expanded, onExpandedChange, peekHeight = 96.dp) { ... }` over a map or a game surface: no scrim and no back interception |
 | Dialog | `WeftDialog(visible, onDismissRequest, title, text, confirmButton, dismissButton)` |
+| Alert | `WeftAlertDialog(visible, onDismissRequest, actions, title, message, textFields)` for a title, a message, plain fields, and a few actions; `WeftConfirmDialog(visible, onDismissRequest, title, confirmLabel, onConfirm, dismissLabel)` for two buttons |
 | Feedback bar | `WeftSnackbarHost(rememberWeftSnackbarState())` + `state.show(...)` |
 
 The rows above are the design-system contract of the published release plus the core-only
@@ -105,6 +106,12 @@ popover pointing at that control with no cancel row, because a tap outside is th
 iOS shows a centred sheet with the cancel row. Every platform reports a cancel through
 `onDismissRequest` exactly once, and choosing a row runs only that row's `onClick`, so a screen closes
 the sheet itself by setting `visible = false`.
+- **Alert:** `WeftAlertDialog(visible, onDismissRequest, actions = listOf(WeftAlertAction("Cancel", { close() }, WeftAlertActionKind.Cancel), WeftAlertAction("Save", { save() }, preferred = true)), title = ..., message = ..., textFields = listOf(WeftAlertTextField(value, onValueChange, placeholder)))` for a question whose
+body is text, plain fields, and a few actions. On iOS with Montage it is the system alert, which
+**cannot be dismissed by tapping outside**: a cancel action is the way out, and `onDismissRequest` is
+never called there. `WeftConfirmDialog` wires its cancel action to `onDismissRequest`, so a two-button
+confirmation written with it behaves the same on both paths. A dialog with an arbitrary Compose body
+stays `WeftDialog`.
 - **Dialog:** `WeftDialog(visible, onDismissRequest, title, text = ..., confirmButton = { WeftButton(...) }, dismissButton = { WeftButton(variant = WeftButtonVariant.Text) { ... } })`
 for a confirmation or a short decision. Pass `content` instead of `text` for a custom body.
 - **Snackbar:** keep one `val snackbar = rememberWeftSnackbarState()`, pass

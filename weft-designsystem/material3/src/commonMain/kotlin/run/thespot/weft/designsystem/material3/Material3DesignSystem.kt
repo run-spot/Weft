@@ -75,6 +75,8 @@ import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftHealthCheck
 import run.thespot.weft.core.WeftPlugin
 import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftAlertAction
+import run.thespot.weft.core.designsystem.WeftAlertTextField
 import run.thespot.weft.core.designsystem.WeftActionSheetItem
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
@@ -221,6 +223,19 @@ private class Material3WeftDesignSystem(
                 content()
             }
         }
+    }
+
+    @Composable
+    override fun alertDialog(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String?,
+        message: String?,
+        textFields: List<WeftAlertTextField>,
+        actions: List<WeftAlertAction>,
+        modifier: Modifier,
+    ) {
+        Material3AlertBody(visible, onDismissRequest, title, message, textFields, actions, modifier)
     }
 
     @Composable

@@ -12,6 +12,27 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ### Added
 
+- **`weft-core` / `weft-designsystem`** — `WeftAlertDialog` draws a modal alert with its content as
+  data: `WeftAlertActionKind` (`Default`/`Cancel`/`Destructive`),
+  `WeftAlertAction(label, onClick, kind, enabled, preferred)`,
+  `WeftAlertTextField(value, onValueChange, placeholder, secure)`, and
+  `alertDialog(visible, onDismissRequest, title, message, textFields, actions, modifier)`,
+  implemented by Montage, Material 3 and MIUIX in this release. `WeftConfirmDialog(visible,
+  onDismissRequest, title, confirmLabel, onConfirm, dismissLabel, text, destructive)` is a
+  commonMain wrapper for the two-button decision, not a second contract member. The alert is data
+  rather than a composable slot because a system alert draws titles, styles and plain fields
+  (`UIAlertAction` carries no image at all), so a platform can draw the whole alert from the same
+  values; a dialog whose body is arbitrary Compose stays in `WeftDialog`. **Contract addition: minor
+  (0.7.0).**
+- **`weft-designsystem-montage`** — on iOS the alert is the system's `UIAlertController` in its
+  `.alert` style on every supported version, not only iOS 26: what a screen gains is the system
+  presentation, its text fields, its Dynamic Type and its VoiceOver order, not a material. iOS 26
+  draws that alert with the system glass because the app is recompiled against the SDK;
+  `UIAlertController.h` carries no iOS 26 API, so there is nothing to gate. `WeftAlertPresenter` in
+  the `WeftGlassKit` façade takes actions one at a time, maps the kind to `UIAlertAction.Style`,
+  sets `preferredAction` after the actions are added, and reports every edit of an alert text field
+  back to the caller's state. Android, Desktop and Web draw the same content in the leaf's own
+  dialog.
 - **`weft-core` / `weft-designsystem`** — `WeftButtonVariant.Glass` asks the platform for its own
   glass material for a control that floats over content — a map, a camera preview, a media surface.
   Montage draws it with the system's Liquid Glass button (`UIButton.Configuration.glass()`) on iOS 26
@@ -49,6 +70,15 @@ version is `0`, a minor or patch release may still change behavior — every suc
   a popover report `onDismissRequest` exactly once, and setting `visible = false` reports nothing.
   The Compose sheet is what Android, Desktop, Web and an iOS composition that is not in a window yet
   draw.
+
+### Changed
+
+- **`weft-designsystem-montage`** — on iOS the alert cannot be dismissed without answering it.
+  Tapping outside a system alert does nothing, so `onDismissRequest` is **never called there** and a
+  cancel action is the way out; `WeftConfirmDialog` wires its cancel action to `onDismissRequest` so
+  a screen that only reads the dismissal behaves the same on both paths. Choosing an action reports
+  only that action, and setting `visible = false` reports nothing. `WeftDialog` is unchanged: it is
+  still the dialog whose body is a composable slot, on every platform.
 
 ## [0.6.0] - 2026-12-09 · `weft-bom:2026.12.7`
 

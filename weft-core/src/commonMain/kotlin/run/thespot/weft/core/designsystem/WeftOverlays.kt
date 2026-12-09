@@ -165,7 +165,214 @@ public fun WeftActionSheet(
 }
 
 /**
+ * What a [WeftAlertAction] reads as in a system alert.
+ */
+public enum class WeftAlertActionKind {
+    /** An ordinary action. */
+    Default,
+
+    /**
+     * The alert's cancel action. UIKit draws it differently and keeps at most one.
+     *
+     * An alert cannot be dismissed without an action (tapping outside does nothing), so a cancel
+     * action is the only way for a person to walk away: include one whenever the alert offers a
+     * choice, and always beside a destructive action, as the guidelines ask.
+     */
+    Cancel,
+
+    /** An action that deletes or removes something people did not deliberately choose. */
+    Destructive,
+}
+
+/**
+ * One action in a [WeftAlertDialog].
+ *
+ * The action carries a label, a kind, an enabled flag, a preferred flag, and a handler, because that
+ * is all a system alert draws: `UIAlertAction` has a title, a style, and an enabled flag and no image
+ * at all, so an icon here would be silently dropped on iOS. An action that needs a glyph or a
+ * subtitle belongs in a [WeftBottomSheet].
+ *
+ * @param label the action's text; the caller supplies it in the app's language.
+ * @param onClick invoked when the action is chosen. Choosing an action is not a dismissal: the screen
+ *   closes the alert by setting `visible = false` in the handler, the same way it does on the Compose
+ *   path.
+ * @param kind how the action reads: ordinary, the cancel action, or destructive.
+ * @param enabled `false` greys the action and ignores taps.
+ * @param preferred `true` marks this action as the one the system emphasises. At most one action may
+ *   be preferred, and a cancel action cannot be: UIKit highlights the preferred action instead of the
+ *   cancel one, and a hardware Return key triggers it.
+ */
+public class WeftAlertAction(
+    public val label: String,
+    public val onClick: () -> Unit,
+    public val kind: WeftAlertActionKind = WeftAlertActionKind.Default,
+    public val enabled: Boolean = true,
+    public val preferred: Boolean = false,
+)
+
+/**
+ * One editable field in a [WeftAlertDialog].
+ *
+ * The value is the caller's state, like [WeftTextField]: every keystroke is reported through
+ * [onValueChange] on every platform, so an action's handler can read the current text from the state
+ * it already owns. Values are pushed into the system alert only when it is presented, so a
+ * recomposition cannot overwrite what someone is typing.
+ *
+ * An alert stacks its fields in the order given. A system alert accepts fields only in its alert
+ * style — which is the only style this component presents.
+ *
+ * @param value the field's current text.
+ * @param onValueChange called with the new text on every edit.
+ * @param placeholder the hint shown while the field is empty; the caller supplies it in the app's
+ *   language.
+ * @param secure `true` masks the text, the way a password field does.
+ */
+public class WeftAlertTextField(
+    public val value: String,
+    public val onValueChange: (String) -> Unit,
+    public val placeholder: String = "",
+    public val secure: Boolean = false,
+)
+
+/**
+ * Draws a modal alert: a title, an optional message, optional fields, and up to a few actions.
+ *
+ * An alert interrupts and asks for one answer. A list of choices for the current context belongs in
+ * [WeftActionSheet]; content, inputs with a life of their own, and anything taller than a few lines
+ * belong in [WeftBottomSheet]; a dialog whose body is arbitrary Compose stays in [WeftDialog].
+ *
+ * **On iOS with the Montage design system** the alert is the system's own `UIAlertController`
+ * (`.alert` style) from iOS 16.1 up. iOS 26 draws it with the system's glass material and its own
+ * layout; earlier versions draw the same alert without the material. Either way the alert's
+ * presentation, its text fields, its Dynamic Type, and its VoiceOver order are the system's, and an
+ * app cannot restyle them.
+ *
+ * **The system alert cannot be dismissed without answering.** Tapping outside does nothing, so a
+ * cancel action is the only way out: give one whenever the alert offers a choice, and always beside a
+ * destructive action. On every other platform the alert is this leaf's dialog, which also closes on
+ * Android back and reports it through [onDismissRequest].
+ *
+ * An action's [WeftAlertAction.onClick] runs only that action: choosing an action is not a dismissal,
+ * and the screen closes the alert by setting [visible] to `false`. Setting [visible] to `false`
+ * dismisses without reporting anything.
+ *
+ * ```kotlin
+ * var renameOpen by remember { mutableStateOf(false) }
+ * var name by remember { mutableStateOf("Untitled") }
+ * WeftAlertDialog(
+ *     visible = renameOpen,
+ *     onDismissRequest = { renameOpen = false },
+ *     title = "Rename this drive",
+ *     message = "The name is only shown to you.",
+ *     textFields = listOf(
+ *         WeftAlertTextField(value = name, onValueChange = { name = it }, placeholder = "Name"),
+ *     ),
+ *     actions = listOf(
+ *         WeftAlertAction("Cancel", { renameOpen = false }, WeftAlertActionKind.Cancel),
+ *         WeftAlertAction("Save", { save(name); renameOpen = false }, preferred = true),
+ *     ),
+ * )
+ * ```
+ *
+ * @param visible whether the alert is shown; changing it to `false` dismisses it on every platform.
+ * @param onDismissRequest called when the alert is dismissed without an action: Android back, a tap
+ *   outside on a platform where that dismisses, or a programmatic dismissal the platform reports. The
+ *   system alert on iOS never calls it — see above.
+ * @param actions the actions, in display order. At least one is required, at most one may be a
+ *   [WeftAlertActionKind.Cancel], and at most one may be preferred.
+ * @param title the alert's heading; at least one of [title] and [message] is required.
+ * @param message an optional sentence of explanation under the title.
+ * @param textFields fields stacked under the message, in order; empty for a plain confirmation.
+ */
+@Composable
+public fun WeftAlertDialog(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    actions: List<WeftAlertAction>,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    message: String? = null,
+    textFields: List<WeftAlertTextField> = emptyList(),
+) {
+    require(actions.isNotEmpty()) { "A Weft alert needs at least one action." }
+    require(actions.all { it.label.isNotBlank() }) { "A Weft alert action needs a label." }
+    require(actions.count { it.kind == WeftAlertActionKind.Cancel } <= 1) {
+        "A Weft alert takes at most one cancel action."
+    }
+    require(actions.count { it.preferred } <= 1) { "A Weft alert takes at most one preferred action." }
+    require(actions.none { it.preferred && it.kind == WeftAlertActionKind.Cancel }) {
+        "A Weft alert cannot prefer its cancel action: the system emphasises the preferred action " +
+            "instead of it."
+    }
+    require(title != null || message != null) { "A Weft alert needs a title or a message." }
+    designSystem().alertDialog(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        title = title,
+        message = message,
+        textFields = textFields,
+        actions = actions,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Asks for one decision: a confirm action and a cancel action.
+ *
+ * This is the shape most screens need, so it is a function rather than a second contract member: it
+ * builds a [WeftAlertDialog] with the cancel action first and the confirm action preferred. Use
+ * [WeftAlertDialog] directly for three actions, for text fields, or for a different emphasis.
+ *
+ * The cancel action's handler is [onDismissRequest], which is what makes this wrapper the way to
+ * migrate a two-button [WeftDialog]: the system alert on iOS never dismisses without an action, so a
+ * screen that only reads [onDismissRequest] would otherwise never hear about a cancel there.
+ *
+ * @param confirmLabel the confirming action's text ("Delete", "Sign out"); prefer a verb over "OK".
+ * @param onConfirm invoked when the confirm action is chosen.
+ * @param dismissLabel the cancel action's text; the caller supplies it in the app's language
+ *   ("Cancel").
+ * @param destructive `true` draws the confirm action in the error colour and does not mark it as
+ *   preferred, because the guidelines ask a destructive action not to be the one a Return key fires.
+ */
+@Composable
+public fun WeftConfirmDialog(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    title: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    dismissLabel: String,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    destructive: Boolean = false,
+) {
+    WeftAlertDialog(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        title = title,
+        message = text,
+        actions = listOf(
+            WeftAlertAction(dismissLabel, onDismissRequest, WeftAlertActionKind.Cancel),
+            WeftAlertAction(
+                label = confirmLabel,
+                onClick = onConfirm,
+                kind = if (destructive) {
+                    WeftAlertActionKind.Destructive
+                } else {
+                    WeftAlertActionKind.Default
+                },
+                preferred = !destructive,
+            ),
+        ),
+    )
+}
+
+/**
  * Draws a modal dialog for a confirmation or a short decision.
+ *
+ * The body is a composable slot. For a title, a message, plain fields, and a few actions, use
+ * [WeftAlertDialog], which a platform can present as its own system alert.
  *
  * ```kotlin
  * WeftDialog(

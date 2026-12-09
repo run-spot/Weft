@@ -25,7 +25,8 @@ every other platform and every earlier iOS version keeps the Compose component i
   (`WantedListCell`), chips (`WantedChip`), skeletons (`WantedSkeletonRectangle`), the empty-state
   view (`WantedFallbackView`), the bottom navigation (a 56 dp strip over
   `WantedBottomAppBarDefaults.windowInsets`, icons drawn with `rememberVectorPainter`, or the iOS
-  glass bar), the scaffold, the bottom sheet, the action sheet, the dialog, and the snackbar.
+  glass bar), the scaffold, the bottom sheet, the action sheet, the dialog, the alert
+  (`MontageAlertBody`), and the snackbar.
 - The scaffold keeps the window safe area on its own container and hands the content each filled
   bar's measured height as padding on that side, so a top bar sits on the window's top edge over the
   status bar and a bottom bar on its bottom edge over the gesture bar, and content can run behind
@@ -73,6 +74,10 @@ every other platform and every earlier iOS version keeps the Compose component i
   the message, the cancel label, the anchor as four points plus a flag, and the controller to present
   from, and it reports a cancel or a tap outside once. `WeftActionSheetMetrics` holds the row height,
   the popover-versus-centred-sheet decision, and the anchor-to-source-rectangle arithmetic.
+  `WeftAlertPresenter` presents `UIAlertController` in its `.alert` style on every supported iOS
+  version, adds actions in order, sets `preferredAction` after them, stacks text fields, and
+  reports each field's edit; its layout constants and rules live in `WeftAlertMetrics`, and the
+  dismissal accounting it shares with the action sheet lives in `WeftAlertPresentation`.
 - `koin/MontageDesignSystemWeftContribution.kt` installs the plugin without configuration so an app
   can collect it with `getAll<WeftContribution>()`.
 - `koin/MontageDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.

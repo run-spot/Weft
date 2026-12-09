@@ -171,6 +171,38 @@ does on the Compose path, by setting `visible = false`; the presenter's `didRepo
 a cancel from being reported twice, and its `sessionClosed` flag keeps a recomposition from presenting
 a second sheet between a choice and the screen's reaction to it.
 
+## The iOS alert
+
+`:weft-designsystem:montage` takes the data alert from UIKit as well, and here the choice is not
+gated on iOS 26 at all. `WeftAlertDialog` is `UIAlertController` in its `.alert` style from iOS 16.1
+up, because what a screen gains is the system presentation — hardware Return on the preferred
+action, the system keyboard and password manager in a text field, Dynamic Type, and a VoiceOver
+order it does not have to build — and `UIAlertController` has existed since iOS 8. iOS 26 gives the
+alert its glass material automatically once the app is recompiled against the SDK;
+`UIAlertController.h` contains no iOS 26 symbol, so there is no capability to ask for and none to
+gate.
+
+The system's rules shape the contract rather than being discovered later:
+
+- **The class must not be subclassed and its view hierarchy must not be modified**, so an alert
+  cannot host Compose and the alert's data cannot be a composable slot. That is why `WeftDialog`
+  keeps its slot body and `WeftAlertDialog` takes `WeftAlertAction` and `WeftAlertTextField`.
+- **An alert is dismissed by choosing an action**, not by tapping outside, so `onDismissRequest` is
+  never called on this path and a cancel action is the only way out. `WeftConfirmDialog` wires its
+  cancel action to `onDismissRequest` for screens that only read the dismissal.
+- **A text field is legal only in the alert style**, which is the only style this component
+  presents, and repeated `addTextField` calls stack the fields in order. Values travel one way: the
+  caller's state is pushed in when the alert is presented and every edit is reported back through
+  `editingChanged`, so a recomposition cannot overwrite what somebody is typing.
+- **`preferredAction` must be set after the actions are added**, highlights that action instead of
+  the cancel one, and makes a hardware Return key fire it.
+
+`WeftAlertPresenter` in `WeftGlassKit` owns the presentation and `WeftAlertPresentation` holds the
+`didReportDismiss`/`sessionClosed` pair that keeps one outcome from being reported twice and one
+alert from being presented twice; `WeftAlertMetrics` keeps the UIKit-free numbers and layout rules.
+The Compose leaves draw the same content in their own dialog, so Android, Desktop, Web, and an iOS
+composition that is not in a window yet keep the alert's question.
+
 ## Weft Live Activity façade
 
 The live-activity candidate keeps its SwiftPM package at

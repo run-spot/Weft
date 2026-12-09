@@ -30,6 +30,7 @@ Korean product is Korean of the same shape.
 | `WeftSurface` | `(modifier, color, shape, content: @Composable () -> Unit)` | clip to shape (default 16dp) + background |
 | `WeftBottomSheet` | `(visible, onDismissRequest, modifier, content: ColumnScope.() -> Unit)` | **Montage**: scrim + outside-tap dismiss, `navigationBarsPadding`, 20dp padding, 20dp top corners, **no `BackHandler`** (system back does not dismiss). **Material3**: `ModalBottomSheet` (back and drag). **MIUIX**: `OverlayBottomSheet` |
 | `WeftDialog` | `(visible, onDismissRequest, title, modifier, text, confirmButton, dismissButton, content)` | 20dp radius, width ≤560dp, dismiss then confirm, end-aligned |
+| `WeftAlertDialog` / `WeftConfirmDialog` | `(visible, onDismissRequest, actions, modifier, title, message, textFields)` / `(visible, onDismissRequest, title, confirmLabel, onConfirm, dismissLabel, modifier, text, destructive)` | two actions or fewer sit in a row with the cancel first, three or more stack; `preferred` is filled, `Destructive` uses the error colour; on iOS with Montage this is the system alert, where a tap outside does nothing and `onDismissRequest` is never called |
 | `WeftSnackbar` / `WeftSnackbarHost` / `rememberWeftSnackbarState` | `state.show(message, actionLabel, duration, action)` | 3 lines max, one action, 4s/10s/indefinite |
 | `WeftListItem` | `(headline, modifier, supporting, leading, trailing, showsChevron, divider, onClick)` | Montage's `WantedListCell` at full width: its own 20dp content inset, chevron, separator, and a click that stays `null` (and silent) on a static row; headline is the body role, one line |
 | `WeftChip` | `(label, selected, onClick, modifier, enabled)` | Montage's `WantedChip`: solid when selected, outlined when not, and `selected` is also the accessibility state |
@@ -260,6 +261,23 @@ WeftDialog(
 confirm sits on the right — the Korean convention. For a destructive confirm, the primary colour is
 the design system's; if it is not the error colour, use `variant = Primary` plus a critical label
 rather than inventing a colour.
+
+When the body is only a title, a message, plain fields, and two actions, `WeftConfirmDialog` is the
+shorter route and behaves the same on iOS, where the system alert has no tap-outside dismissal and
+so never calls `onDismissRequest`: the wrapper's cancel action is what reports it.
+
+```kotlin
+WeftConfirmDialog(
+    visible = confirming,
+    onDismissRequest = { confirming = false },
+    title = "Remove this provider?",
+    text = "The map stops drawing, and saved routes stay.",
+    confirmLabel = "Remove",
+    onConfirm = { remove(); confirming = false },
+    dismissLabel = "Cancel",
+    destructive = true,
+)
+```
 
 ### 2.10 Snackbar with undo
 
