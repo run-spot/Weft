@@ -536,6 +536,8 @@ private class MiuixWeftDesignSystem(
                 MiuixText(text = text, style = MiuixTheme.textStyles.button)
             }
 
+            // Miuix has no glass material for a button, so the request draws the secondary look.
+            WeftButtonVariant.Glass,
             WeftButtonVariant.Secondary -> MiuixButton(
                 onClick = onClick,
                 modifier = modifier,

@@ -511,6 +511,8 @@ private class Material3WeftDesignSystem(
                 Text(text = text)
             }
 
+            // Material has no glass material for a button, so the request draws the secondary look.
+            WeftButtonVariant.Glass,
             WeftButtonVariant.Secondary -> OutlinedButton(
                 onClick = onClick,
                 modifier = modifier,

@@ -52,7 +52,7 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Text | `WeftText(text, role = WeftTextRole.Title/Body/Label/Caption/Headline/Display/Amount, color, maxLines, overflow, textAlign)` |
 | Rich text | `WeftAnnotatedText(text: AnnotatedString, role, color, inlineContent, lineBreak)` for spans, inline content, and Korean particles or links |
 | Amount | `WeftText(text, role = WeftTextRole.Amount)` for a price, a quantity, or a balance: tabular figures on every leaf, never a hand-set `fontFeatureSettings` |
-| Action | `WeftButton(text, onClick, enabled, variant = Primary/Secondary/Text)` |
+| Action | `WeftButton(text, onClick, enabled, variant = Primary/Secondary/Text/Glass)`; `Glass` is a request for the platform's own glass material, drawn on iOS 26 and newer and falling back to the `Secondary` look everywhere else |
 | Input | `WeftTextField(value, onValueChange, placeholder, enabled, singleLine)` |
 | Toggle | `WeftSwitch(checked, onCheckedChange, enabled)` |
 | Container | `WeftCard(onClick = ...) { ... }` |
@@ -82,6 +82,11 @@ Spacing, layout, scrolling, and alignment come from Compose foundation (`Column`
 `LazyColumn`, `Modifier.verticalScroll`, `Modifier.padding`), which is an approved foundation. If a
 component is missing, add it to `:weft-core` and every design-system leaf through a policy change;
 do not import a provider component into the screen.
+
+`WeftButtonVariant.Glass` is for one or two controls floating over content - a map, a camera
+preview, a media surface - never a bar, a sheet, another glass element, or a list row, and never a
+screen's primary call to action. Treat it as a request: iOS 16 to 25 and every non-Apple leaf draw
+the `Secondary` look, so a screen must read correctly without the material.
 
 ## Overlays and feedback
 

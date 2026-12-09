@@ -60,7 +60,9 @@ Three pieces of the contract reach beyond installation:
   `WeftTopBarItem` list so a platform can draw the whole bar — the iOS 26 glass bar needs its
   content inside the material, above the Compose canvas. Both are contract members, so every leaf
   implements both in the release that adds one; the slot version stays for a bar that needs an
-  arbitrary composable.
+  arbitrary composable. `WeftButtonVariant.Glass` is a request rather than a guarantee: a leaf with
+  a glass material draws one, and every other leaf and system version draws the `Secondary` look,
+  so a screen may ask for the material but never depend on how it looks.
 
 ## Game contract
 

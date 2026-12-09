@@ -20,7 +20,7 @@ Korean product is Korean of the same shape.
 | Component | Signature (as declared) | Rendering today (Montage leaf) |
 | --- | --- | --- |
 | `WeftText` | `(text: String, modifier, role, color, maxLines, overflow, textAlign)` | `BasicText`, role → Montage type style, colour defaults to `labelNormal` |
-| `WeftButton` | `(text, onClick, modifier, enabled, variant: Primary/Secondary/Text)` | Montage solid / outlined / text button |
+| `WeftButton` | `(text, onClick, modifier, enabled, variant: Primary/Secondary/Text/Glass)` | Montage solid / outlined / text button; `Glass` is the system Liquid Glass button on iOS 26 and newer, the outlined button on every other platform and system version |
 | `WeftTextField` | `(value, onValueChange, modifier, placeholder, enabled, singleLine)` | Montage text field, `maxLines` 1 or unbounded |
 | `WeftSwitch` | `(checked, onCheckedChange, modifier, enabled)` | drawn with foundation (44×26dp) |
 | `WeftCard` | `(modifier, onClick: (() -> Unit)?, content: ColumnScope.() -> Unit)` | 16dp radius, `backgroundElevatedNormal`, 16dp padding |

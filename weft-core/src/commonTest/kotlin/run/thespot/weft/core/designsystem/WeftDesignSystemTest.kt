@@ -105,6 +105,32 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun weftButtonPassesItsVariantThroughToTheDesignSystem() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.buttonCalls = 0
+        textSink.lastButtonVariant = null
+
+        var clicks = 0
+        compose {
+            WeftApp(weft) {
+                WeftButton(
+                    text = "Recenter",
+                    variant = WeftButtonVariant.Glass,
+                    onClick = { clicks += 1 },
+                )
+            }
+        }
+
+        assertEquals(1, textSink.buttonCalls)
+        assertEquals("Recenter", textSink.lastButtonText)
+        assertEquals(true, textSink.lastButtonEnabled)
+        // A glass button is a request the leaf may decline; the variant itself still reaches it.
+        assertEquals(WeftButtonVariant.Glass, textSink.lastButtonVariant)
+        textSink.lastButtonOnClick?.invoke()
+        assertEquals(1, clicks)
+    }
+
+    @Test
     fun themeProviderHonoursTheConfiguredPreference() {
         val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
 
@@ -635,6 +661,11 @@ private class RecordingTextSink {
     var lastBottomNavigationItems: List<WeftNavItem>? = null
     var lastBottomNavigationSelectedIndex: Int? = null
     var lastBottomNavigationOnSelect: ((Int) -> Unit)? = null
+    var buttonCalls: Int = 0
+    var lastButtonText: String? = null
+    var lastButtonEnabled: Boolean? = null
+    var lastButtonVariant: WeftButtonVariant? = null
+    var lastButtonOnClick: (() -> Unit)? = null
 }
 
 private val textSink: RecordingTextSink = RecordingTextSink()
@@ -818,7 +849,13 @@ private class FakeDesignSystem(
         modifier: Modifier,
         enabled: Boolean,
         variant: WeftButtonVariant,
-    ): Unit = Unit
+    ) {
+        textSink.buttonCalls += 1
+        textSink.lastButtonText = text
+        textSink.lastButtonEnabled = enabled
+        textSink.lastButtonVariant = variant
+        textSink.lastButtonOnClick = onClick
+    }
 
     @Composable
     override fun textField(
