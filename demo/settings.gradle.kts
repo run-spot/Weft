@@ -86,4 +86,4 @@ include(":composeApp", ":androidApp", ":iosApp")
 
 // Option B (measured 2026-12-09): this build consumes the released Weft libraries from Maven Central
 // instead of substituting the checkout next door, so the Web deployment build uses the same artifacts
-// a real consumer resolves. The version comes from weft-bom:2026.12.7 (see :demo-core).
+// a real consumer resolves. The version comes from weft-bom:2026.12.8 (see :demo-core).
