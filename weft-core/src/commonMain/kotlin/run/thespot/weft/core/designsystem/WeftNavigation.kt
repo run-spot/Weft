@@ -12,15 +12,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * MIUIX — both take an icon, so an icon-less destination is not something the contract could draw
  * the same way on every leaf.
  *
+ * A destination may also carry a [badge]: a short mark drawn on its icon, which a Korean app uses
+ * for a count it already knows — orders waiting, messages unread, items in a cart. The mark is
+ * display text, not a number, because the two native bars take it as text: UIKit's `badgeValue` is
+ * a `String` it draws as given, and the Korean guidance that caps a count ("99+") and allows a
+ * mark on at most two destinations belongs to the screen that knows the count. The bar never
+ * parses, rounds, or limits the string.
+ *
  * @param label the destination's name, drawn under the icon and announced by a screen reader.
  * @param icon the destination's mark, drawn above the label in the leaf's tint.
  * @param enabled whether the destination reacts to input; a disabled item stays visible and keeps
  *   its selected state.
+ * @param badge a short mark drawn on the icon — a count, a capped count, or one word — or `null`
+ *   for no mark. A screen reader announces it together with [label], so it must not repeat the
+ *   label's own words; the screen keeps any wording, cap, or rounding.
  */
 public data class WeftNavItem(
     public val label: String,
     public val icon: ImageVector,
     public val enabled: Boolean = true,
+    public val badge: String? = null,
 )
 
 /**
@@ -47,6 +58,8 @@ public data class WeftNavItem(
  *
  * Icons are `ImageVector`s the app supplies: Weft has no icon set yet, so a screen builds or imports
  * its own vectors. When `WeftIcon` lands, this contract is expected to take that type instead.
+ * A [WeftNavItem.badge] travels with its item: the leaf draws it on the icon and announces it with
+ * the label, and a bar that cannot draw one still switches destinations exactly the same way.
  *
  * @param items the destinations, left to right, two to five of them.
  * @param selectedIndex the index of the drawn selection.

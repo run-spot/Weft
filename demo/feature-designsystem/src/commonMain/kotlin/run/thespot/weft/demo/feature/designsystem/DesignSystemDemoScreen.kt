@@ -107,7 +107,9 @@ internal fun DesignSystemDemoScreen(
         listOf(
             WeftNavItem(label = "Home", icon = DemoIcons.Home),
             WeftNavItem(label = "Search", icon = DemoIcons.Search),
-            WeftNavItem(label = "My", icon = DemoIcons.Profile),
+            // A badge says how much is waiting on a destination; the screen owns the string, so a
+            // count that would not fit is the caller's "99+" and never the bar's rounding.
+            WeftNavItem(label = "My", icon = DemoIcons.Profile, badge = "3"),
         )
     }
     // The action sheet points at the control that opened it: the trigger reports its window

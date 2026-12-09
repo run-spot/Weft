@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
@@ -69,6 +71,7 @@ import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBarItem
 import run.thespot.weft.core.designsystem.WeftTheme
 import run.thespot.weft.core.designsystem.WeftTypography
+import top.yukonga.miuix.kmp.basic.Badge as MiuixBadge
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -546,12 +549,23 @@ private class MiuixWeftDesignSystem(
         // label as values. Its own selected tint and press feedback therefore apply unchanged.
         MiuixNavigationBar(modifier = modifier) {
             items.forEachIndexed { index, item ->
+                val badge = item.badge
                 MiuixNavigationBarItem(
                     selected = index == selectedIndex,
                     onClick = { onSelect(index) },
                     icon = item.icon,
                     label = item.label,
                     enabled = item.enabled,
+                    // MIUIX anchors a badge slot to the item's icon, so the mark is its own Badge
+                    // instead of a pill this leaf would have to place.
+                    badge = if (badge == null) {
+                        null
+                    } else {
+                        { MiuixBadge { MiuixText(text = badge, style = MiuixTheme.textStyles.footnote1) } }
+                    },
+                    modifier = Modifier.semantics {
+                        badge?.let { text -> stateDescription = text }
+                    },
                 )
             }
         }

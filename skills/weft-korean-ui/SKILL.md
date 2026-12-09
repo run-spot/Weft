@@ -116,8 +116,10 @@ Full detail, layout skeletons, and Weft code shapes:
   badges on 3+ tabs, fill-style icons (SEED `bottom-navigation` guidelines). More than 5 → top
   `Tabs`, not a sixth tab.
 - **Bottom navigation is `WeftBottomNavigation(items = 2..5, selectedIndex, onSelect)`** from
-  `:weft-core` (PR #79; on `main` and in 0.5.0). Each destination is a `WeftNavItem(label, icon)`,
-  the bar checks the 2..5 range and the index itself, and it draws its own navigation-bar inset.
+  `:weft-core` (PR #79; on `main` and in 0.5.0). Each destination is a
+  `WeftNavItem(label, icon, enabled, badge)`, where `badge` is a short display string ("3", "99+")
+  the screen owns — the bar draws it on the icon and announces it with the label; the bar checks the
+  2..5 range and the index itself, and it draws its own navigation-bar inset.
   The icon is an `ImageVector` the app supplies, because Weft ships no icon set — the one gap the
   bar does not close (see [references/weft-mapping.md](references/weft-mapping.md)). Do not ship a
   Material `NavigationBar`.

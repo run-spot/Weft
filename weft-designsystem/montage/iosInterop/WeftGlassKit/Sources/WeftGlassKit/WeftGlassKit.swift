@@ -139,6 +139,10 @@ public enum WeftGlassBarMetrics {
 private final class WeftGlassBarItemView: UIControl {
     let iconView = UIImageView()
     let label = UILabel()
+    /// The short mark drawn on the icon's top-trailing corner: a count, a capped count, or one word.
+    /// Hidden when the destination has no badge, and never an accessibility element of its own — the
+    /// item carries the text as its accessibility value so the mark is not announced twice.
+    let badgeLabel = UILabel()
 
     /// Invoked on a tap or an assistive-technology activation.
     var onActivate: (() -> Void)?
@@ -152,8 +156,16 @@ private final class WeftGlassBarItemView: UIControl {
         label.numberOfLines = 1
         label.lineBreakMode = .byTruncatingTail
         label.isAccessibilityElement = false
+        badgeLabel.textAlignment = .center
+        badgeLabel.numberOfLines = 1
+        badgeLabel.clipsToBounds = true
+        badgeLabel.layer.cornerCurve = .continuous
+        badgeLabel.layer.cornerRadius = WeftGlassBarBadgeMetrics.cornerRadius
+        badgeLabel.isAccessibilityElement = false
+        badgeLabel.isHidden = true
         addSubview(iconView)
         addSubview(label)
+        addSubview(badgeLabel)
         addTarget(self, action: #selector(activate), for: .touchUpInside)
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -202,6 +214,15 @@ private final class WeftGlassBarItemView: UIControl {
             width: max(0, bounds.width - inset * 2),
             height: labelHeight
         )
+        guard !badgeLabel.isHidden else { return }
+        badgeLabel.font = WeftGlassBarBadgeMetrics.font
+        let badgeFrame = WeftGlassBarBadgeMetrics.frame(
+            iconFrame: iconView.frame,
+            textWidth: badgeLabel.intrinsicContentSize.width,
+            bounds: bounds
+        )
+        badgeLabel.frame = badgeFrame
+        badgeLabel.layer.cornerRadius = badgeFrame.height / 2
     }
 }
 
@@ -230,11 +251,15 @@ public final class WeftGlassBar: UIView {
     private var itemViews: [WeftGlassBarItemView] = []
     private var labels: [String] = []
     private var icons: [UIImage] = []
+    /// The display string of each destination's badge, `nil` where the destination has none.
+    private var badges: [String?] = []
     private var itemEnabled: [Bool] = []
     private var selectedIndex: Int32 = 0
     private var unselectedColor: UIColor = .secondaryLabel
     private var selectedColor: UIColor = .label
     private var disabledColor: UIColor = .tertiaryLabel
+    private var badgeContainerColor: UIColor = .systemRed
+    private var badgeContentColor: UIColor = .white
     private var labelFont: UIFont = .systemFont(ofSize: 12)
     private var bottomInset: CGFloat = 0
 
@@ -294,6 +319,7 @@ public final class WeftGlassBar: UIView {
     public func resetItems() {
         labels.removeAll()
         icons.removeAll()
+        badges.removeAll()
         itemEnabled.removeAll()
         itemViews.forEach { $0.removeFromSuperview() }
         itemViews.removeAll()
@@ -301,8 +327,11 @@ public final class WeftGlassBar: UIView {
     }
 
     /// Appends one destination. Icons arrive as template images, so the bar owns their tint.
-    @objc(appendItemWithLabel:icon:isEnabled:)
-    public func appendItem(label: String, icon: UIImage, isEnabled: Bool) {
+    ///
+    /// `badge` is drawn as given: the bar does not parse it, round it, or cap it, because the screen
+    /// that owns the count also owns how it reads ("3", "99+", "N"); `nil` draws no mark.
+    @objc(appendItemWithLabel:icon:isEnabled:badge:)
+    public func appendItem(label: String, icon: UIImage, isEnabled: Bool, badge: String?) {
         let index = Int32(itemViews.count)
         let item = WeftGlassBarItemView(frame: .zero)
         item.onActivate = { [weak self] in self?.select(index) }
@@ -310,11 +339,23 @@ public final class WeftGlassBar: UIView {
         item.accessibilityLabel = label
         labels.append(label)
         icons.append(icon)
+        badges.append(badge)
         itemEnabled.append(isEnabled)
         itemViews.append(item)
         addSubview(item)
         applySelection(item: item, at: Int(index))
         setNeedsLayout()
+    }
+
+    /// Applies the badge's fill and text colours, so the mark follows the leaf's error tokens
+    /// instead of a UIKit colour the design system does not name.
+    @objc(updateBadgeWithContainerColor:contentColor:)
+    public func updateBadge(containerColor: UIColor, contentColor: UIColor) {
+        badgeContainerColor = containerColor
+        badgeContentColor = contentColor
+        for (position, item) in itemViews.enumerated() {
+            applySelection(item: item, at: position)
+        }
     }
 
     /// Applies the selected destination, the token colours, the label size, and the safe-area inset.
@@ -342,6 +383,7 @@ public final class WeftGlassBar: UIView {
     private func applySelection(item: WeftGlassBarItemView, at position: Int) {
         guard labels.indices.contains(position),
               icons.indices.contains(position),
+              badges.indices.contains(position),
               itemEnabled.indices.contains(position)
         else { return }
         let selected = Int32(position) == selectedIndex
@@ -353,6 +395,14 @@ public final class WeftGlassBar: UIView {
         item.iconView.image = icons[position].withRenderingMode(.alwaysTemplate)
         item.iconView.tintColor = color
         item.isUserInteractionEnabled = enabled
+        let badge = badges[position]
+        item.badgeLabel.text = badge
+        item.badgeLabel.backgroundColor = badgeContainerColor
+        item.badgeLabel.textColor = badgeContentColor
+        item.badgeLabel.isHidden = badge == nil
+        // The mark is spoken with the label it sits on, not instead of it: a destination with three
+        // orders waiting announces as "Orders, 3" and keeps its selected and enabled traits.
+        item.accessibilityValue = badge
         var traits: UIAccessibilityTraits = .button
         if selected { traits.insert(.selected) }
         if !enabled { traits.insert(.notEnabled) }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -50,12 +51,16 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.animation.core.animateDpAsState
 import com.wanted.android.wanted.design.actions.button.WantedOutlinedButton
@@ -954,16 +959,34 @@ private fun MontageBottomBar(
                         enabled = item.enabled,
                         role = Role.Tab,
                         onClick = { onSelect(index) },
-                    ),
+                    )
+                    .semantics {
+                        // Compose has no accessibility value: a state description is the only channel
+                        // that says something about a tab besides its name and its selection.
+                        item.badge?.let { badge -> stateDescription = badge }
+                    },
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Image(
-                    painter = rememberVectorPainter(item.icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    colorFilter = ColorFilter.tint(contentColor),
-                )
+                Box(modifier = Modifier.size(24.dp)) {
+                    Image(
+                        painter = rememberVectorPainter(item.icon),
+                        contentDescription = null,
+                        modifier = Modifier.matchParentSize(),
+                        colorFilter = ColorFilter.tint(contentColor),
+                    )
+                    val badge = item.badge
+                    if (badge != null) {
+                        MontageNavBadge(
+                            text = badge,
+                            containerColor = colors.statusNegative,
+                            contentColor = colors.staticWhite,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 8.dp, y = (-6).dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(2.dp))
                 BasicText(
                     text = item.label,
@@ -974,5 +997,44 @@ private fun MontageBottomBar(
                 )
             }
         }
+    }
+}
+
+/**
+ * The mark a destination's badge draws on its icon: a pill of the leaf's negative colour that grows
+ * with its text and keeps a 16 dp floor, so a single digit still reads as a mark rather than a dot.
+ * Montage's colour scheme is Wanted's, so the pill takes `statusNegative` on `staticWhite` — the
+ * same pair a destructive action uses — rather than a colour this leaf would invent.
+ *
+ * The pill is decoration for a screen reader: the tab it sits on carries the badge text as its state
+ * description, so announcing the pill too would say the count twice.
+ */
+@Composable
+private fun MontageNavBadge(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 16.dp)
+            .widthIn(min = 16.dp)
+            .clip(CircleShape)
+            .background(containerColor)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = text,
+            modifier = Modifier.padding(horizontal = 4.dp),
+            style = DesignSystemTheme.typography.caption1Regular.copy(
+                color = contentColor,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

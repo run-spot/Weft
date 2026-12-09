@@ -121,7 +121,11 @@ that flag, draws its Compose bar when it is false, and otherwise composes the fa
 `UIKitView(placedAsOverlay = true)`, which is the only placement that lets the material sit above
 the Compose canvas and refract the screen behind it. The bar therefore draws its own icons, labels,
 taps, and accessibility elements; `WeftBottomNavigation` still owns the items, the selection, and
-the two-to-five-item rule. Like `WeftLiveKit`, the package declares `.iOS("16.1")`, appears in the
+the two-to-five-item rule. A destination's badge is drawn by the same view — a 16 pt pill anchored
+to the icon's top-trailing corner and pulled back inside the item when it would be clipped — and
+reaches VoiceOver as the item's accessibility value, so the mark is spoken with the label while the
+item keeps its selected and enabled traits. The Compose bar draws the same pill from the leaf's
+error colour and carries the badge text as the tab's state description. Like `WeftLiveKit`, the package declares `.iOS("16.1")`, appears in the
 root `Package.swift` catalog, and is resolved locally in this repository and by release tag for a
 published artifact. `swift test` runs the package's UIKit-free layout tests on the macOS host; the
 view itself compiles only for iOS, so the Apple verify job is its first real compile.
