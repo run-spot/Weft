@@ -13,8 +13,9 @@ components with Montage's buttons and text field plus Compose foundation for the
 On iOS 26 and newer the bottom navigation and the data top bar are drawn as the system's own glass
 material instead of a Compose strip, a button can be drawn as the system's Liquid Glass button, and
 the bottom sheet is a system page sheet, through the checked-in `WeftGlassKit` Swift package under
-`iosInterop/`. Those are the only platform-native components in this leaf, and every other platform
-and every earlier iOS version keeps the Compose component.
+`iosInterop/`. The action sheet is the system's `UIAlertController` on every supported iOS version,
+presented from the same package. Those are the only platform-native components in this leaf, and
+every other platform and every earlier iOS version keeps the Compose component it had.
 
 ## Entry points
 
@@ -24,7 +25,7 @@ and every earlier iOS version keeps the Compose component.
   (`WantedListCell`), chips (`WantedChip`), skeletons (`WantedSkeletonRectangle`), the empty-state
   view (`WantedFallbackView`), the bottom navigation (a 56 dp strip over
   `WantedBottomAppBarDefaults.windowInsets`, icons drawn with `rememberVectorPainter`, or the iOS
-  glass bar), the scaffold, the bottom sheet, the dialog, and the snackbar.
+  glass bar), the scaffold, the bottom sheet, the action sheet, the dialog, and the snackbar.
 - The scaffold keeps the window safe area on its own container and hands the content each filled
   bar's measured height as padding on that side, so a top bar sits on the window's top edge over the
   status bar and a bottom bar on its bottom edge over the gesture bar, and content can run behind
@@ -45,6 +46,12 @@ and every earlier iOS version keeps the Compose component.
   padding and the 44 pt floor beside it. `WeftGlassButton.ios.kt` reserves the label's box with a
   transparent `BasicText` twin and lays the façade's button over exactly that box; the three other
   actuals answer `false` and the caller draws its `WantedOutlinedButton`.
+- `WeftNativeActionSheet.kt` (`commonMain`) declares the action sheet's hook, which is not a glass
+  hook: it answers `true` on every iOS version and `false` on Android, Desktop and Web, and the iOS
+  actual also answers `false` when the composition is not in a window yet. It receives the rows as
+  `WeftActionSheetItem` values and converts the anchor from window pixels to points in that one
+  place. `MontageActionSheetRows.kt` draws the Compose fallback: the same rows, 52 dp each, the
+  actions in order, a divider, and the cancel row last.
 - `iosInterop/WeftGlassKit` is the Objective-C-visible Swift façade. `WeftGlassBar` owns the
   `UIGlassEffect` material, the destination views, their taps, and their accessibility elements, and
   exposes `hasGlass`, `resetItems`, `appendItemWithLabel:icon:isEnabled:`, and
@@ -61,6 +68,11 @@ and every earlier iOS version keeps the Compose component.
   iOS 26, exposes `hasGlass` and `updateText:fontSize:enabled:titleColor:disabledColor:`, and never
   sizes itself — Compose reserves the box, and the padding, the 44 pt floor, and the Dynamic Type
   ceiling live in the UIKit-free `WeftGlassButtonMetrics`.
+  `WeftActionSheetPresenter` presents `UIAlertController(.actionSheet)`: rows arrive one at a time
+  (`resetActions`, then `appendActionWithLabel:destructive:isEnabled:`), `present` takes the title,
+  the message, the cancel label, the anchor as four points plus a flag, and the controller to present
+  from, and it reports a cancel or a tap outside once. `WeftActionSheetMetrics` holds the row height,
+  the popover-versus-centred-sheet decision, and the anchor-to-source-rectangle arithmetic.
 - `koin/MontageDesignSystemWeftContribution.kt` installs the plugin without configuration so an app
   can collect it with `getAll<WeftContribution>()`.
 - `koin/MontageDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
@@ -115,6 +127,19 @@ and every earlier iOS version keeps the Compose component.
   put, not a guess from a simulator.
 - Rolling the native sheet back is one line: make `WeftGlassSheet.ios.kt` return `false` before it
   asks the façade. Every iOS version then draws the Compose sheet again, and no app code changes.
+- The action sheet's rows are data, not a composable slot: `UIAlertAction` has a title, a style and
+  an enabled flag and no image, so a `WeftActionSheetItem` that wanted an icon would be silently
+  dropped on iOS. An action that needs a glyph belongs in a `WeftBottomSheet` built from list rows.
+- A cancel is not an action. The cancel row and a tap outside a popover both reach
+  `onDismissRequest`, and the presenter's `didReportDismiss` flag makes that once; a chosen action
+  reports only its own handler, and a screen closes the sheet by setting `visible = false`.
+- Never synthesise a centre anchor on iPhone. An `anchor` the caller did not give means the system's
+  centred sheet with its cancel row; a 1×1 rectangle in the middle of the screen only produces the
+  narrow arrow-less popover with no visible cancel. It is used on iPad alone, where a popover is the
+  only shape an action sheet has, and with an empty arrow direction set.
+- The anchor crosses the bridge as numbers. Kotlin divides window pixels by the Compose density, and
+  the presenter compares the result with the source view's own bounds; do not add a second
+  conversion in Swift, which would move the arrow by the view's origin twice.
 
 ## Verification
 

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
@@ -51,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftHealthCheck
 import run.thespot.weft.core.WeftPlugin
+import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftActionSheetItem
 import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
@@ -223,6 +227,26 @@ private class MiuixWeftDesignSystem(
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
                 content()
             }
+        }
+    }
+
+    @Composable
+    override fun actionSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String?,
+        message: String?,
+        actions: List<WeftActionSheetItem>,
+        cancelLabel: String,
+        anchor: Rect?,
+        modifier: Modifier,
+    ) {
+        if (!visible) return
+        // This leaf has no native action sheet, so every platform sees its own overlay bottom sheet
+        // with the action sheet's rows in it. `anchor` is the platform's shape hint and has no meaning
+        // here: an overlay sheet always comes from the bottom edge.
+        bottomSheet(visible = true, onDismissRequest = onDismissRequest, modifier = modifier) {
+            MiuixActionSheetRows(title, message, actions, cancelLabel, onDismissRequest)
         }
     }
 
@@ -782,4 +806,97 @@ private fun SkeletonRectangle(modifier: Modifier, shape: Shape, color: Color) {
         label = "weft-skeleton-alpha",
     )
     Box(modifier = modifier.clip(shape).background(color.copy(alpha = alpha)))
+}
+
+/**
+ * The rows of the Compose action sheet: an optional title and message, the actions in order, a
+ * divider, and the cancel row last.
+ *
+ * The rows read the semantic tokens of the installed design system, so they keep this leaf's
+ * typography and colours while saying the same thing the native sheet says. 52 dp is the system
+ * action sheet's row height, so the fallback does not look lighter than the sheet it stands in for.
+ */
+@Composable
+private fun MiuixActionSheetRows(
+    title: String?,
+    message: String?,
+    actions: List<WeftActionSheetItem>,
+    cancelLabel: String,
+    onDismissRequest: () -> Unit,
+) {
+    val colors = LocalWeftTheme.current.colors
+    val typography = LocalWeftTheme.current.typography
+    if (title != null) {
+        BasicText(
+            text = title,
+            modifier = Modifier.fillMaxWidth(),
+            style = typography.title.copy(color = colors.onSurface),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (message != null) {
+        Spacer(Modifier.height(4.dp))
+        BasicText(
+            text = message,
+            modifier = Modifier.fillMaxWidth(),
+            style = typography.caption.copy(color = colors.onSurfaceVariant),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    actions.forEach { item ->
+        MiuixActionSheetRow(
+            label = item.label,
+            enabled = item.enabled,
+            color = when {
+                !item.enabled -> colors.onDisabled
+                item.destructive -> colors.error
+                else -> colors.onSurface
+            },
+            textStyle = typography.body,
+            onClick = item.onClick,
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(colors.outline),
+    )
+    // The cancel row reports the dismissal rather than choosing anything: it is the same outcome as
+    // tapping outside the sheet, and a screen closes the sheet from `onDismissRequest`.
+    MiuixActionSheetRow(
+        label = cancelLabel,
+        enabled = true,
+        color = colors.primary,
+        textStyle = typography.label,
+        onClick = onDismissRequest,
+    )
+}
+
+@Composable
+private fun MiuixActionSheetRow(
+    label: String,
+    enabled: Boolean,
+    color: Color,
+    textStyle: TextStyle,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicText(
+            text = label,
+            style = textStyle.copy(color = color),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

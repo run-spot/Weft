@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -246,6 +247,89 @@ class WeftDesignSystemTest {
         assertEquals(1, textSink.bottomSheetCalls)
         assertEquals(1, textSink.dialogCalls)
         assertEquals("Delete?", textSink.lastDialogTitle)
+    }
+
+    @Test
+    fun weftActionSheetDelegatesItsRowsAndAnchor() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.actionSheetCalls = 0
+        val anchor = Rect(left = 12f, top = 24f, right = 60f, bottom = 68f)
+        var removed = false
+
+        compose {
+            WeftApp(weft) {
+                WeftActionSheet(
+                    visible = true,
+                    onDismissRequest = {},
+                    actions = listOf(
+                        WeftActionSheetItem("Change provider") {},
+                        WeftActionSheetItem("Remove provider", destructive = true, enabled = false) {
+                            removed = true
+                        },
+                    ),
+                    cancelLabel = "Cancel",
+                    title = "Map provider",
+                    message = "One provider at a time.",
+                    anchor = anchor,
+                )
+            }
+        }
+
+        assertEquals(1, textSink.actionSheetCalls)
+        assertEquals("Map provider", textSink.lastActionSheetTitle)
+        assertEquals("One provider at a time.", textSink.lastActionSheetMessage)
+        assertEquals("Cancel", textSink.lastActionSheetCancelLabel)
+        assertEquals(anchor, textSink.lastActionSheetAnchor)
+        val actions = textSink.lastActionSheetActions.orEmpty()
+        assertEquals(listOf("Change provider", "Remove provider"), actions.map { it.label })
+        assertEquals(listOf(false, true), actions.map { it.destructive })
+        assertEquals(listOf(true, false), actions.map { it.enabled })
+        // The leaf receives the caller's own handlers: choosing a row is the caller's action, and the
+        // sheet does not wrap or replace it.
+        actions.last().onClick()
+        assertTrue(removed)
+    }
+
+    @Test
+    fun actionSheetRequiresAnActionAndACancelLabel() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftActionSheet(
+                        visible = true,
+                        onDismissRequest = {},
+                        actions = emptyList(),
+                        cancelLabel = "Cancel",
+                    )
+                }
+            }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftActionSheet(
+                        visible = true,
+                        onDismissRequest = {},
+                        actions = listOf(WeftActionSheetItem("Remove") {}),
+                        cancelLabel = " ",
+                    )
+                }
+            }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftActionSheet(
+                        visible = true,
+                        onDismissRequest = {},
+                        actions = listOf(WeftActionSheetItem(" ") {}),
+                        cancelLabel = "Cancel",
+                    )
+                }
+            }
+        }
     }
 
     @Test
@@ -636,6 +720,12 @@ private class RecordingTextSink {
     var dialogCalls: Int = 0
     var lastDialogTitle: String? = null
     var bottomSheetCalls: Int = 0
+    var actionSheetCalls: Int = 0
+    var lastActionSheetTitle: String? = null
+    var lastActionSheetMessage: String? = null
+    var lastActionSheetActions: List<WeftActionSheetItem>? = null
+    var lastActionSheetCancelLabel: String? = null
+    var lastActionSheetAnchor: Rect? = null
     var listItemCalls: Int = 0
     var lastListItemHeadline: String? = null
     var lastListItemSupporting: String? = null
@@ -707,6 +797,25 @@ private class FakeDesignSystem(
         content: @Composable ColumnScope.() -> Unit,
     ) {
         textSink.bottomSheetCalls += 1
+    }
+
+    @Composable
+    override fun actionSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String?,
+        message: String?,
+        actions: List<WeftActionSheetItem>,
+        cancelLabel: String,
+        anchor: Rect?,
+        modifier: Modifier,
+    ) {
+        textSink.actionSheetCalls += 1
+        textSink.lastActionSheetTitle = title
+        textSink.lastActionSheetMessage = message
+        textSink.lastActionSheetActions = actions
+        textSink.lastActionSheetCancelLabel = cancelLabel
+        textSink.lastActionSheetAnchor = anchor
     }
 
     @Composable

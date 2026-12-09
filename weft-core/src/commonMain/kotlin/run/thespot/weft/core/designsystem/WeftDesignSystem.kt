@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -117,6 +118,32 @@ public interface WeftDesignSystem {
         onDismissRequest: () -> Unit,
         modifier: Modifier,
         content: @Composable ColumnScope.() -> Unit,
+    )
+
+    /**
+     * Draws a modal action sheet, or nothing when [visible] is false.
+     *
+     * The rows are data ([WeftActionSheetItem]) rather than a composable slot, because a system action
+     * sheet draws text-only rows: a platform that presents its own sheet (Montage does on every
+     * supported iOS version) can then draw the whole sheet from the same values. An implementation
+     * without a native sheet draws its own bottom sheet with those rows and the cancel row last.
+     *
+     * [visible], [onDismissRequest], and each action's handler are the whole contract an implementation
+     * owes a caller; whether a cancel row is drawn, and whether [anchor] changes the shape, is the
+     * platform's choice, and [WeftActionSheet]'s KDoc states what the current leaves do.
+     *
+     * @param anchor the window rectangle the sheet should point at, or `null` for a centred sheet.
+     */
+    @Composable
+    public fun actionSheet(
+        visible: Boolean,
+        onDismissRequest: () -> Unit,
+        title: String?,
+        message: String?,
+        actions: List<WeftActionSheetItem>,
+        cancelLabel: String,
+        anchor: Rect?,
+        modifier: Modifier,
     )
 
     /** Draws a modal confirmation dialog, or nothing when [visible] is false. */

@@ -17,11 +17,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftActionSheet
+import run.thespot.weft.core.designsystem.WeftActionSheetItem
 import run.thespot.weft.core.designsystem.WeftBottomSheet
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
@@ -86,6 +91,8 @@ internal fun MapDemoScreen(
 ) {
     val mapPlugin = LocalWeft.current.getOrNull<MapPlugin>()
     var confirmRemove by remember { mutableStateOf(false) }
+    var providerActions by remember { mutableStateOf(false) }
+    var providerActionsAnchor by remember { mutableStateOf<Rect?>(null) }
     var sheetExpanded by remember { mutableStateOf(false) }
     val mapState = rememberWeftMapState(initialCamera)
     var choosingProvider by remember { mutableStateOf(session.mapProvider == null) }
@@ -101,11 +108,25 @@ internal fun MapDemoScreen(
                 MapPlaceholder()
             } else {
                 MapViewport(state = mapState, onError = session::reportMapError)
-                // One floating control over the content, which is what the glass material is for.
-                // The expanded sheet covers the map's lower half, and Apple's own map removes its
-                // floating buttons when the sheet grows instead of stacking controls over it, so
-                // this demo does the same (`WeftButtonVariant.Glass` is not for bars or sheets).
+                // Two floating controls over the content, which is what the glass material is for.
+                // The `⋯` opens the sheet's provider commands again as an action sheet anchored on
+                // this button, which iOS presents as a popover pointing here (where the system drops
+                // the cancel row and treats a tap outside as the cancel: the shape `anchor` asks
+                // for). The expanded sheet covers the map's lower half, and Apple's own map removes
+                // its floating buttons when the sheet grows instead of stacking controls over it,
+                // so this demo does the same (`WeftButtonVariant.Glass` is not for bars or sheets).
                 if (!sheetExpanded) {
+                    WeftButton(
+                        text = "\u22EF",
+                        onClick = { providerActions = true },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(16.dp)
+                            .onGloballyPositioned { coordinates ->
+                                providerActionsAnchor = coordinates.boundsInWindow()
+                            },
+                        variant = WeftButtonVariant.Secondary,
+                    )
                     WeftButton(
                         text = "Recenter",
                         onClick = { mapState.animateCamera(initialCamera) },
@@ -171,6 +192,25 @@ internal fun MapDemoScreen(
             },
         )
     }
+
+    WeftActionSheet(
+        visible = providerActions,
+        onDismissRequest = { providerActions = false },
+        actions = listOf(
+            WeftActionSheetItem("Change provider") {
+                providerActions = false
+                choosingProvider = true
+            },
+            WeftActionSheetItem("Remove provider", destructive = true) {
+                providerActions = false
+                confirmRemove = true
+            },
+        ),
+        cancelLabel = "Cancel",
+        title = "Map provider",
+        message = "One provider draws the map at a time.",
+        anchor = providerActionsAnchor,
+    )
 
     WeftDialog(
         visible = confirmRemove,
