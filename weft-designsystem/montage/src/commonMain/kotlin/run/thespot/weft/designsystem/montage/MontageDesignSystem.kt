@@ -3,6 +3,7 @@ package run.thespot.weft.designsystem.montage
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,11 +40,13 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -63,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.animation.core.animateDpAsState
 import com.wanted.android.wanted.design.actions.button.WantedOutlinedButton
 import com.wanted.android.wanted.design.actions.button.WantedSolidButton
@@ -90,6 +95,7 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
+import run.thespot.weft.core.designsystem.WeftMenuItem
 import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
@@ -850,25 +856,123 @@ private fun MontageTopBarRow(
 /**
  * One [WeftTopBarItem] as the Compose row draws it: the item's tinted glyph in a 44 dp hit target,
  * the same target the glass bar gives it, so a bar looks the same on every platform.
+ *
+ * A control that carries a menu opens it here: on a tap when the control runs no action of its own,
+ * and on a long press when it runs one — the shape a system bar button has with a primary action and
+ * a menu. The menu is a popup of the bar's own rows, anchored to the control's trailing edge; the iOS
+ * glass bar draws its menu with UIKit, and both present the same [WeftMenuItem] values.
  */
 @Composable
 private fun MontageTopBarItemButton(item: WeftTopBarItem) {
     val colors = DesignSystemTheme.colors
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(enabled = item.enabled, onClick = item.onClick),
-        contentAlignment = Alignment.Center,
+    var menuOpen by remember { mutableStateOf(false) }
+    val menu = item.menu
+    Box {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .combinedClickable(
+                    enabled = item.enabled,
+                    onLongClick = if (menu == null) null else ({ menuOpen = true }),
+                    onClick = {
+                        val action = item.onClick
+                        if (action != null) action() else menuOpen = true
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = rememberVectorPainter(item.icon),
+                contentDescription = item.contentDescription,
+                modifier = Modifier.size(24.dp),
+                colorFilter = ColorFilter.tint(
+                    if (item.enabled) colors.labelNormal else colors.labelDisable,
+                ),
+            )
+        }
+        if (menu != null) {
+            MontageTopBarMenu(
+                menu = menu,
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            )
+        }
+    }
+}
+
+/**
+ * The bar's menu: a popup of [WeftMenuItem] rows under the control that opened it.
+ *
+ * It is a popup rather than a sheet because a menu is the short list that belongs to a control: it
+ * points at the control, one row is one line, and choosing a row closes it. The rows carry the same
+ * states a system menu draws — the disabled colour, the error colour for a destructive row, and a
+ * check beside the current choice.
+ */
+@Composable
+private fun MontageTopBarMenu(
+    menu: List<WeftMenuItem>,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+) {
+    if (!expanded) return
+    val colors = DesignSystemTheme.colors
+    val shape = RoundedCornerShape(12.dp)
+    Popup(
+        alignment = Alignment.TopEnd,
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(focusable = true),
     ) {
-        Image(
-            painter = rememberVectorPainter(item.icon),
-            contentDescription = item.contentDescription,
-            modifier = Modifier.size(24.dp),
-            colorFilter = ColorFilter.tint(
-                if (item.enabled) colors.labelNormal else colors.labelDisable,
-            ),
-        )
+        Column(
+            modifier = Modifier
+                .widthIn(min = 180.dp, max = 280.dp)
+                .shadow(elevation = 12.dp, shape = shape)
+                .clip(shape)
+                .background(colors.backgroundElevatedNormal)
+                .padding(vertical = 6.dp),
+        ) {
+            menu.forEach { row ->
+                val rowColor = when {
+                    !row.enabled -> colors.labelDisable
+                    row.destructive -> colors.statusNegative
+                    else -> colors.labelNormal
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = row.enabled) {
+                            onDismissRequest()
+                            row.onClick()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    row.icon?.let { icon ->
+                        Image(
+                            painter = rememberVectorPainter(icon),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            colorFilter = ColorFilter.tint(rowColor),
+                        )
+                    }
+                    BasicText(
+                        text = row.label,
+                        modifier = Modifier.weight(1f),
+                        style = DesignSystemTheme.typography.body1ReadingRegular.copy(color = rowColor),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (row.selected) {
+                        BasicText(
+                            text = "\u2713",
+                            style = DesignSystemTheme.typography.body1ReadingRegular.copy(color = rowColor),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

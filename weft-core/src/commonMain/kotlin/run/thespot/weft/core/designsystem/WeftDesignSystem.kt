@@ -20,23 +20,55 @@ import androidx.compose.ui.text.style.TextOverflow
  * One leading or trailing control on a [WeftDesignSystem.topBar].
  *
  * The bar describes its controls as data — an icon, a label an assistive technology reads, an
- * enabled flag, and the handler — rather than as composable slots. A platform that can draw the
- * bar's material itself (iOS 26's Liquid Glass) draws the whole bar, and the content of a glass
- * material cannot be a Compose slot because the material has to sit above the Compose canvas. The
- * slot-based `topBar` stays for the bars a screen composes itself; a bar that wants the platform's
- * own chrome takes this one.
+ * enabled flag, and the handler or the menu — rather than as composable slots. A platform that can
+ * draw the bar's material itself (iOS 26's Liquid Glass) draws the whole bar, and the content of a
+ * glass material cannot be a Compose slot because the material has to sit above the Compose canvas.
+ * The slot-based `topBar` stays for the bars a screen composes itself; a bar that wants the
+ * platform's own chrome takes this one.
+ *
+ * A control either runs something when it is tapped ([onClick]), opens a short list of actions
+ * ([menu]), or does both: a tapped action and a menu reached by a long press is the shape iOS gives a
+ * bar button with a `primaryAction` and a `menu`, and the shape the Compose row draws as well. The
+ * overflow — the `⋯` a header puts on its trailing end — is a control whose whole [menu] is its
+ * purpose, with no [onClick] of its own.
+ *
+ * ```kotlin
+ * WeftTopBarItem(DemoIcons.Back, "Back", onClick = onBack)
+ * WeftTopBarItem(
+ *     icon = DemoIcons.More,
+ *     contentDescription = "More",
+ *     menu = listOf(WeftMenuItem("Rename", onClick = { renameOpen = true })),
+ * )
+ * ```
  *
  * @param icon the control's glyph, drawn at 24 dp.
  * @param contentDescription what an assistive technology announces for the control.
  * @param enabled `false` draws the control in the disabled colour and ignores taps.
- * @param onClick invoked when the control is activated.
+ * @param onClick invoked when the control is activated, or `null` for a control that only opens its
+ *   [menu]. With both, a long press opens the [menu].
+ * @param menu the menu the control opens, or `null` for a control with none. A menu with no [onClick]
+ *   opens on a tap; a menu beside an [onClick] opens on a long press, which is what a system bar
+ *   button does with a primary action and a menu.
  */
 public class WeftTopBarItem(
     public val icon: ImageVector,
     public val contentDescription: String,
     public val enabled: Boolean = true,
-    public val onClick: () -> Unit,
-)
+    public val onClick: (() -> Unit)? = null,
+    public val menu: List<WeftMenuItem>? = null,
+) {
+    init {
+        require(onClick != null || menu != null) {
+            "A Weft top bar item needs an onClick, a menu, or both."
+        }
+        require(menu == null || menu.isNotEmpty()) {
+            "A Weft top bar item's menu needs a row; pass null for a control without a menu."
+        }
+        require(menu == null || menu.all { row -> row.label.isNotBlank() }) {
+            "A Weft menu row needs a label."
+        }
+    }
+}
 
 /**
  * Provider-neutral design-system capability exposed through the Weft plugin registry.
@@ -264,6 +296,11 @@ public interface WeftDesignSystem {
      * native bar draws the same row the slot version draws, from [WeftTopBarItem] values. A screen
      * that needs an arbitrary composable in the bar keeps using the slot version, and that screen
      * keeps the design system's own bar rather than the platform's.
+     *
+     * A control that carries a [WeftTopBarItem.menu] is drawn from that menu: the row opens it on a
+     * tap when the control has no [WeftTopBarItem.onClick], and on a long press when it has both. The
+     * menu is the design system's own popup on every platform whose bar is Compose, and a `UIMenu`
+     * on the iOS glass bar, whose controls UIKit draws.
      *
      * @param leading the leading control, normally back, or `null` for none.
      * @param actions trailing controls, laid out from the trailing end in the order given.

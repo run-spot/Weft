@@ -76,12 +76,17 @@ import run.thespot.weft.core.designsystem.WeftTopBarItem
  * and draws the rows and bars through [DemoSection], keeping the rest of its controls in a
  * [DemoInset]: a list row carries its own inset and separator, so a page inset around it would
  * indent it twice.
+ *
+ * A screen whose bar holds actions passes [topBarActions]: the items are the bar's trailing controls,
+ * and an item with a `menu` is the bar's overflow — the `⋯` a Korean app puts on a header, which iOS
+ * 26 draws as a system menu.
  */
 @Composable
 public fun DemoPage(
     title: String,
     subtitle: String? = null,
     onBack: () -> Unit,
+    topBarActions: List<WeftTopBarItem> = emptyList(),
     modifier: Modifier = Modifier,
     viewport: (@Composable BoxScope.() -> Unit)? = null,
     viewportShare: Float = DefaultViewportShare,
@@ -98,6 +103,7 @@ public fun DemoPage(
             WeftTopBar(
                 title = title,
                 leading = WeftTopBarItem(DemoIcons.Back, "Back", onClick = onBack),
+                actions = topBarActions,
             )
         },
         bottomBar = bottomBar,
@@ -478,7 +484,7 @@ private fun DemoSectionPreview() {
                 )
                 WeftListItem(
                     headline = "Version",
-                    trailing = { WeftText("0.5.1", role = WeftTextRole.Amount) },
+                    trailing = { WeftText("0.8.0", role = WeftTextRole.Amount) },
                 )
             }
         }

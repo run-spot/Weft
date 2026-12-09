@@ -34,7 +34,9 @@ every other platform and every earlier iOS version keeps the Compose component i
 - The top bar spans the window's top edge and carries the status-bar inset inside its own material
   (`WantedTopAppBarDefaults.windowInsets`), the way the bottom bar carries the gesture-bar inset.
   Both top-bar paths share `MontageTopBarRow`, so the slot version and the data version differ only
-  in where the controls come from.
+  in where the controls come from. A data control that carries a `WeftTopBarItem.menu` opens
+  `MontageTopBarMenu` — a popup of the bar's own rows under the control — on a tap when it runs no
+  action and on a long press when it runs one; the iOS glass bar hands the same rows to `UIMenu`.
 - `WeftGlassBar.kt` (`commonMain`) declares the `WeftGlassBottomBar` hook, which answers `true` when
   the platform drew the bar and `false` when the Compose bar must draw it. `WeftGlassBar.android.kt`,
   `.jvm.kt`, and `.wasmJs.kt` answer `false`; `WeftGlassBar.ios.kt` asks the `WeftGlassKit` façade.
@@ -65,8 +67,10 @@ every other platform and every earlier iOS version keeps the Compose component i
   numbers. The Compose bar keeps its own 56 dp strip; the two heights differ on purpose.
   `WeftGlassTopBarView` owns the same material for the data top bar and exposes `hasGlass`,
   `updateTextWithTitle:fontSize:topInset:titleColor:`, `updateLeadingWithIcon:label:isEnabled:`,
-  `resetActions`, and `appendActionWithIcon:label:isEnabled:`; its geometry lives in the UIKit-free
-  `WeftGlassTopBarMetrics` so `swift test` runs it on a macOS host.
+  `resetActions`, `appendActionWithIcon:label:isEnabled:`,
+  `appendMenuActionWithIcon:label:isEnabled:opensMenuOnTap:`, and
+  `appendMenuRowForAction:label:isEnabled:isDestructive:isSelected:image:`; its geometry lives in the
+  UIKit-free `WeftGlassTopBarMetrics` so `swift test` runs it on a macOS host.
   `WeftGlassSheetPresenter` presents a `UISheetPresentationController` page sheet around a controller
   Kotlin owns, sizes one custom detent from the content height Kotlin reports, reports a user
   dismissal through `presentationControllerDidDismiss`, and exposes the keyboard's overlap; its
@@ -141,6 +145,13 @@ every other platform and every earlier iOS version keeps the Compose component i
 - The action sheet's rows are data, not a composable slot: `UIAlertAction` has a title, a style and
   an enabled flag and no image, so a `WeftActionSheetItem` that wanted an icon would be silently
   dropped on iOS. An action that needs a glyph belongs in a `WeftBottomSheet` built from list rows.
+- A bar control's menu is a `UIMenu`, not a synthesised popover: the control is a `UIControl` whose
+  `contextMenuInteraction(_:configurationForMenuAtLocation:)` returns the rows, with
+  `isContextMenuInteractionEnabled` on and `showsMenuAsPrimaryAction` set only for an overflow whose
+  tap is the menu. `UIMenuElement` carries `image`, `attributes` and `state`, so a `WeftMenuItem`
+  keeps its icon, its destructive colour, and its check mark — unlike an action sheet row. Do not try
+  to present a `UIMenu` from code at a point: UIKit presents it from a control, and the only
+  programmatic trigger (`performPrimaryAction()`) is iOS 17.4 and newer.
 - A cancel is not an action. The cancel row and a tap outside a popover both reach
   `onDismissRequest`, and the presenter's `didReportDismiss` flag makes that once; a chosen action
   reports only its own handler, and a screen closes the sheet by setting `visible = false`.

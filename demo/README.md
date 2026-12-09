@@ -67,12 +67,12 @@ start from; the map screen is the one that floats a control over live content.
 | bar menu | Design systems — the overflow in the top bar | a `UIMenu` of the control that opened it, with the rows' icons and destructive colour | 0.8.0 |
 | navigation badge | Design systems — the `My` destination in that bar | the bar's own pill on the destination's icon, announced with the label | 0.8.0 |
 | segmented control | Design systems — `Segmented control` | the system's `UISegmentedControl` in its glass shape | 0.8.0 |
-| slider | Design systems — `Range` | the system's `UISlider`, whose knob turns to glass under the finger | 0.8.0 |
+| slider | Design systems — `Range` | the system's `UISlider`, whose knob turns to glass under the finger | 0.9.0 |
 
 The last column is the release whose `weft-bom` first carries the API a row calls, under the plan
-that tags the main line as 0.7.0 and the four contract additions — the bar menu, the navigation
-badge, the segmented control and the slider — as 0.8.0. Roll the two into one release and every row
-moves up by one; what does not change is the rule below.
+that tags the main line as 0.7.0 and the three contract additions — the bar menu, the navigation
+badge and the segmented control — as 0.8.0, with the slider a release later in 0.9.0. Roll the
+releases into one and every row moves up; what does not change is the rule below.
 
 That column decides whether the catalog builds at all: the demo resolves the published artifacts
 through `:demo-core`'s BOM pin and substitutes nothing from the checkout, so a section written

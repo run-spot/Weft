@@ -119,16 +119,45 @@ public enum WeftGlassTopBarMetrics {
 
 #if canImport(UIKit) && os(iOS)
 
+/// One row of a bar control's menu, as the bar receives it from Kotlin.
+///
+/// The row carries what a `UIMenu` draws: a title, a template image, and the two attributes and the
+/// state UIKit renders as a greyed row, a red row, and a check mark. A row is one call from Kotlin,
+/// the way the bar's controls are, because an array of mixed values would cross the bridge as an
+/// `NSArray` of untyped objects.
+private struct WeftGlassTopBarMenuRow {
+    var label: String
+    var isEnabled: Bool
+    var isDestructive: Bool
+    var isSelected: Bool
+    var icon: UIImage?
+}
+
 /// One leading or trailing control: a tinted template icon in a 44 pt hit target.
 ///
 /// The icon is drawn by UIKit because the bar sits above the Compose canvas as a glass material:
 /// the contract hands the bar data (an icon, a label, an enabled flag, a callback) rather than a
 /// composable slot, so everything inside the material can be drawn here.
+///
+/// A control that carries a menu opens it with the interaction `UIControl` builds for its subclass:
+/// the delegate method below is the one UIKit asks for the menu, `isContextMenuInteractionEnabled`
+/// turns the interaction on, and `showsMenuAsPrimaryAction` makes a tap on the control open the menu
+/// instead of waiting for a long press. That is the whole reason the control is a `UIControl` rather
+/// than a plain view: a `UIMenu` is presented by UIKit from a control, not by code at a point.
 private final class WeftGlassTopBarControl: UIControl {
     let iconView = UIImageView()
 
     /// Invoked on a tap or an assistive-technology activation.
     var onActivate: (() -> Void)?
+
+    /// The menu rows this control opens, in display order; empty for a control with no menu.
+    var menuRows: [WeftGlassTopBarMenuRow] = []
+
+    /// Invoked with a row's index when the menu reports a choice.
+    var onMenuRow: ((Int32) -> Void)?
+
+    /// Whether a tap opens the menu instead of running `onActivate`.
+    var opensMenuOnTap = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -149,6 +178,48 @@ private final class WeftGlassTopBarControl: UIControl {
         onActivate?()
     }
 
+    /// Turns the control's menu on once its rows are described.
+    ///
+    /// Both flags are off by default, and a control with no rows keeps the interaction off, so a
+    /// plain action control behaves exactly as it did before menus existed.
+    func applyMenu() {
+        let hasMenu = !menuRows.isEmpty
+        isContextMenuInteractionEnabled = hasMenu
+        showsMenuAsPrimaryAction = hasMenu && opensMenuOnTap
+    }
+
+    /// Builds the menu UIKit presents, one `UIAction` per row.
+    private func menu() -> UIMenu? {
+        guard !menuRows.isEmpty else { return nil }
+        let children: [UIAction] = menuRows.enumerated().map { index, row in
+            var attributes: UIMenuElement.Attributes = []
+            if !row.isEnabled { attributes.insert(.disabled) }
+            if row.isDestructive { attributes.insert(.destructive) }
+            return UIAction(
+                title: row.label,
+                image: row.icon?.withRenderingMode(.alwaysTemplate),
+                identifier: UIAction.Identifier("weft.topBar.row.\(index)"),
+                attributes: attributes,
+                state: row.isSelected ? .on : .off
+            ) { [weak self] _ in
+                self?.onMenuRow?(Int32(index))
+            }
+        }
+        return UIMenu(title: "", children: children)
+    }
+
+    /// Returns the menu's rows to UIKit. A control with no rows returns nil, which leaves its taps
+    /// and its long press alone.
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard !menuRows.isEmpty else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            self?.menu()
+        }
+    }
+
     override var isHighlighted: Bool {
         didSet {
             alpha = isHighlighted ? 0.55 : 1.0
@@ -156,6 +227,17 @@ private final class WeftGlassTopBarControl: UIControl {
     }
 
     override func accessibilityActivate() -> Bool {
+        // A control whose menu is its primary action opens that menu, which is what a VoiceOver tap
+        // on a popup button does. The API that opens it without a touch is `performPrimaryAction()`,
+        // iOS 17.4 and newer; the native bar only exists on iOS 26 and newer, so that floor is
+        // already cleared, and a system without it falls back to the control's action.
+        if opensMenuOnTap, !menuRows.isEmpty {
+            if #available(iOS 17.4, *) {
+                performPrimaryAction()
+                return true
+            }
+            return false
+        }
         onActivate?()
         return true
     }
@@ -183,10 +265,15 @@ private final class WeftGlassTopBarControl: UIControl {
 /// The bar is deliberately non-interactive as a material (`isInteractive = false`): it is not a
 /// target, and a control drawn inside the bar uses a plain hit target rather than a second glass
 /// material, which HIG forbids inside a toolbar's shared background.
+///
+/// A trailing control can carry a menu. The bar is a `UIView` rather than a `UINavigationBar`, so
+/// there is no `UIBarButtonItem` to give a `menu` to; the control is a `UIControl` and UIKit presents
+/// the `UIMenu` from it, which keeps the menu's rows, material and dismissal the system's.
 @objc(WeftGlassTopBarView)
 public final class WeftGlassTopBarView: UIView {
     private let onLeading: () -> Void
     private let onAction: (Int32) -> Void
+    private let onMenuRow: (Int32, Int32) -> Void
     private let glassView: UIVisualEffectView?
     private let leadingControl = WeftGlassTopBarControl(frame: .zero)
     private let titleLabel = UILabel(frame: .zero)
@@ -203,10 +290,15 @@ public final class WeftGlassTopBarView: UIView {
     /// Whether this bar draws the iOS 26 glass material. False on every earlier system.
     @objc public let hasGlass: Bool
 
-    @objc(initWithOnLeading:onAction:)
-    public init(onLeading: @escaping () -> Void, onAction: @escaping (Int32) -> Void) {
+    @objc(initWithOnLeading:onAction:onMenuRow:)
+    public init(
+        onLeading: @escaping () -> Void,
+        onAction: @escaping (Int32) -> Void,
+        onMenuRow: @escaping (Int32, Int32) -> Void
+    ) {
         self.onLeading = onLeading
         self.onAction = onAction
+        self.onMenuRow = onMenuRow
         if #available(iOS 26.0, *) {
             let effect = UIGlassEffect(style: .regular)
             // A bar is a surface, not a control: an interactive material would react to every tap
@@ -301,9 +393,54 @@ public final class WeftGlassTopBarView: UIView {
     /// Appends one trailing control. Icons arrive as template images, so the bar owns their tint.
     @objc(appendActionWithIcon:label:isEnabled:)
     public func appendAction(icon: UIImage, label: String, isEnabled: Bool) {
+        appendControl(icon: icon, label: label, isEnabled: isEnabled, opensMenuOnTap: false)
+    }
+
+    /// Appends one trailing control that opens a menu instead of, or beside, its own action.
+    ///
+    /// `opensMenuOnTap` is the difference between the two shapes a bar button has: true for the
+    /// overflow (`⋯`), whose whole purpose is the menu, and false for a control that runs its action
+    /// on a tap and offers the menu on a long press.
+    @objc(appendMenuActionWithIcon:label:isEnabled:opensMenuOnTap:)
+    public func appendMenuAction(icon: UIImage, label: String, isEnabled: Bool, opensMenuOnTap: Bool) {
+        appendControl(icon: icon, label: label, isEnabled: isEnabled, opensMenuOnTap: opensMenuOnTap)
+    }
+
+    /// Appends one row to the menu of the trailing control at `action`.
+    ///
+    /// The rows of one menu arrive one at a time for the same reason the controls do, and the control
+    /// builds its `UIMenu` from them whenever UIKit asks for it, so a row is never stale between two
+    /// presentations.
+    @objc(appendMenuRowForAction:label:isEnabled:isDestructive:isSelected:image:)
+    public func appendMenuRow(
+        action: Int32,
+        label: String,
+        isEnabled: Bool,
+        isDestructive: Bool,
+        isSelected: Bool,
+        image: UIImage?
+    ) {
+        let position = Int(action)
+        guard actionControls.indices.contains(position) else { return }
+        let control = actionControls[position]
+        control.menuRows.append(
+            WeftGlassTopBarMenuRow(
+                label: label,
+                isEnabled: isEnabled,
+                isDestructive: isDestructive,
+                isSelected: isSelected,
+                icon: image
+            )
+        )
+        control.applyMenu()
+    }
+
+    private func appendControl(icon: UIImage, label: String, isEnabled: Bool, opensMenuOnTap: Bool) {
         let index = Int32(actionControls.count)
         let control = WeftGlassTopBarControl(frame: .zero)
         control.onActivate = { [weak self] in self?.activate(index) }
+        control.onMenuRow = { [weak self] row in self?.onMenuRow(index, row) }
+        control.opensMenuOnTap = opensMenuOnTap
         control.iconView.image = icon.withRenderingMode(.alwaysTemplate)
         control.accessibilityLabel = label
         control.isUserInteractionEnabled = isEnabled

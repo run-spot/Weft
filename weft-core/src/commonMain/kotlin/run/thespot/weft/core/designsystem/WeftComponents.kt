@@ -192,6 +192,9 @@ public fun WeftTopBar(
  * )
  * ```
  *
+ * A trailing control can open a menu instead of running an action: pass [WeftTopBarItem.menu] and the
+ * control is the screen's overflow (`⋯`), which the platform draws as its own menu where it has one.
+ *
  * On iOS 26 the bar is the system's Liquid Glass material; elsewhere it is the design system's own
  * row, drawn from the same items. A screen that needs an arbitrary composable in the bar keeps
  * [WeftTopBar] with slots.

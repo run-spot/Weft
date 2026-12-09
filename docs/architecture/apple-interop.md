@@ -67,16 +67,16 @@ becomes a launch-time failure. The sections after this table record the evidence
 | `WeftNavItem.badge` | the bar's own 16 pt pill on the destination's icon, because the surface is not a `UITabBar` and has no `badgeValue`; the Compose bars draw the same pill on every version | iOS 26 and newer | `WeftGlassKit` — `WeftGlassBarBadgeMetrics` |
 | `WeftButtonVariant.Glass` | `UIButton.Configuration.glass()` over the label's reserved box | iOS 26 and newer | `WeftGlassKit` — `WeftGlassButtonView` |
 | `WeftSegmentedControl` | the system's `UISegmentedControl`, which the SDK paints in the glass shape | iOS 26 and newer | `iosMain`, no façade |
-| `WeftSlider` | the system's `UISlider`, whose knob turns to glass under the finger | iOS 26 and newer | `iosMain`, no façade |
+| `WeftSlider` | the system's `UISlider`, whose knob turns to glass under the finger (arrives with 0.9.0) | iOS 26 and newer | `iosMain`, no façade |
 | `WeftBottomSheet` | a `UISheetPresentationController` page sheet | iOS 26 and newer | `WeftGlassKit` — `WeftGlassSheetPresenter` |
 | `WeftActionSheet` | `UIAlertController` in `.actionSheet`, a popover when the caller passes an `anchor` | every version from iOS 16.1 | `WeftGlassKit` — `WeftActionSheetPresenter` |
 | a `WeftTopBarItem.menu` | a `UIMenu` of the control that opened it | the iOS 26 bar only (the APIs are iOS 14 and newer) | `WeftGlassKit` — `WeftGlassTopBarView` |
 | `WeftAlertDialog`, `WeftConfirmDialog` | `UIAlertController` in `.alert`, with its text fields and preferred action | every version from iOS 16.1 | `WeftGlassKit` — `WeftAlertPresenter` |
 
 Six rows are in 0.7.0 — the data top bar, the tab bar capsule, the Glass button, the page sheet, the
-action sheet and the alert. Four arrive with 0.8.0: `WeftNavItem.badge`, the `WeftTopBarItem` menu,
-`WeftSegmentedControl` and `WeftSlider`. The rows describe the design the release schedule lands in
-that order, and a reader on 0.7.0 should take the four as the next release's plan.
+action sheet and the alert. Three arrive with 0.8.0: `WeftNavItem.badge`, the `WeftTopBarItem` menu
+and `WeftSegmentedControl`. `WeftSlider` follows in 0.9.0. The rows describe the design the release
+schedule lands in that order, and a reader on 0.7.0 should take the later rows as the plan.
 
 Two rules separate the rows. A class that appears only on iOS 26 — `UIGlassEffect` is the only one
 in this set — cannot be named from Kotlin at all, because Kotlin/Native links it strongly and the
@@ -295,6 +295,47 @@ The system's rules shape the contract rather than being discovered later:
 alert from being presented twice; `WeftAlertMetrics` keeps the UIKit-free numbers and layout rules.
 The Compose leaves draw the same content in their own dialog, so Android, Desktop, Web, and an iOS
 composition that is not in a window yet keep the alert's question.
+
+## The iOS top bar menu
+
+A bar control that carries a `WeftTopBarItem.menu` opens a `UIMenu` on the iOS glass bar, and the
+reason is the shape of that bar: `WeftGlassTopBarView` is a `UIView` with a `UIGlassEffect` material
+behind its own control views, not a `UINavigationBar` or a `UIToolbar`. There is no
+`UIBarButtonItem` in it to give a `menu` to, so the route the toolbar API offers — an item's `menu`
+and `showsMenuAsPrimaryAction`, the iOS 26 `hidesSharedBackground`/`sharesBackground` pair, and the
+button-to-overlay morph a glass control gets when its menu opens — is not available without
+rebuilding the bar as a system bar. What is available is the documented `UIControl` route:
+
+- the control implements `contextMenuInteraction(_:configurationForMenuAtLocation:)`, which is the
+  delegate method `UIControl` asks its subclass for, and returns a `UIContextMenuConfiguration` whose
+action provider builds the `UIMenu`;
+- `isContextMenuInteractionEnabled` turns the interaction on once the control has rows, and
+  `showsMenuAsPrimaryAction` makes a tap open the menu for an overflow whose tap *is* the menu (an
+  iOS 14 API, so the deployment floor is clear);
+- the rows are `UIAction`s. `UIMenuElement` carries `image`, `attributes` and `state`, so a
+  `WeftMenuItem` keeps its template icon, its destructive colour, and its check mark — unlike a
+  `WeftActionSheetItem` or a `WeftAlertAction`, whose `UIAlertAction` row has no image at all.
+
+`UIMenu.h` has no appearance API at all: iOS 26 presents the menu with the system material because
+the app is recompiled against the SDK, exactly as it does for the alert. The only iOS 26 symbols in
+that header are reference identifiers (`UIMenuNewItem`, `UIMenuFindPanel`), so there is nothing for
+the façade to gate.
+
+Two consequences are worth recording because they are easy to assume otherwise:
+
+- **The button does not morph into the menu.** Apple's glass button behaviour belongs to a control
+  that is itself a glass button; this one is a plain `UIControl` inside a bar that carries the
+  material, and turning it into a glass button would put glass on glass, which the guidelines
+  forbid inside a bar. The menu is the system's; the control's highlight is the bar's own.
+- **VoiceOver reaches the menu by the 17.4 API, not by a tap.** A tap opens the menu from iOS 14 on,
+  but an assistive-technology activation needs `performPrimaryAction()` (`UIControl`, iOS 17.4).
+  That would be a gap on iOS 16.1 to 17.3 — except that this bar only exists on iOS 26 and newer,
+  and iOS 16 to 25 keep the Compose row, whose popup a VoiceOver tap opens like any other control.
+
+The bar receives a menu the same way it receives its controls: one call per row
+(`appendMenuRowForAction:label:isEnabled:isDestructive:isSelected:image:`), with the icon already
+rasterized to a template image by the Kotlin side, and the chosen row reported back as a pair of
+indices (control, row).
 
 ## Weft Live Activity façade
 

@@ -70,6 +70,16 @@ public object DemoIcons {
         curveTo(5f, 16.13f, 8.13f, 13f, 12f, 13f)
         curveTo(15.87f, 13f, 19f, 16.13f, 19f, 20f)
     }
+
+    /** Three dots: more, the overflow of a bar. */
+    public val More: ImageVector = lineIcon("DemoMore") {
+        moveTo(6f, 11.9f)
+        lineTo(6f, 12.1f)
+        moveTo(12f, 11.9f)
+        lineTo(12f, 12.1f)
+        moveTo(18f, 11.9f)
+        lineTo(18f, 12.1f)
+    }
 }
 
 /** A 24 dp stroked vector; the stroke is what the leaf tints. */
