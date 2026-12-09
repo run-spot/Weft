@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
@@ -554,6 +557,17 @@ private class Material3WeftDesignSystem(
     }
 
     @Composable
+    override fun segmentedControl(
+        options: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        Material3SegmentedControl(options, selectedIndex, onSelect, modifier, enabled)
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,
@@ -725,6 +739,70 @@ private class Material3WeftDesignSystem(
             shape = shape ?: MaterialTheme.shapes.medium,
             content = content,
         )
+    }
+}
+
+/**
+ * Material 3's segmented control: one pill built from `Surface` and a `selectableGroup`.
+ *
+ * Material 3's own `SegmentedButton` is not used because a screen's segments here are short labels
+ * over one value, which is the shape this pill draws: the track in `surfaceVariant`, the selected
+ * segment in `secondaryContainer`, and every segment a radio-role `selectable` so a screen reader
+ * announces the set as a single choice.
+ */
+@Composable
+private fun Material3SegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    val pill = CircleShape
+    Surface(
+        modifier = modifier.height(32.dp),
+        color = colors.surfaceVariant,
+        shape = pill,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEachIndexed { index, title ->
+                val selected = index == selectedIndex
+                val contentColor = when {
+                    !enabled -> colors.onSurface.copy(alpha = 0.38f)
+                    selected -> colors.onSecondaryContainer
+                    else -> colors.onSurfaceVariant
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(2.dp)
+                        .clip(pill)
+                        .background(if (selected) colors.secondaryContainer else Color.Transparent)
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(index) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 

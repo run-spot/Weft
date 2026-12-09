@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -572,6 +574,17 @@ private class MiuixWeftDesignSystem(
     }
 
     @Composable
+    override fun segmentedControl(
+        options: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        MiuixSegmentedControl(options, selectedIndex, onSelect, modifier, enabled)
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,
@@ -722,6 +735,69 @@ private class MiuixWeftDesignSystem(
             color = if (color == Color.Unspecified) MiuixTheme.colorScheme.surface else color,
             content = content,
         )
+    }
+}
+
+/**
+ * MIUIX's segmented control: one pill from `MiuixSurface` and a `selectableGroup`.
+ *
+ * MIUIX has no segmented control of its own, so the shape is the one its surfaces draw: the track in
+ * the container colour, the selected segment in the high surface every MIUIX card and bar uses, and
+ * every segment a radio-role `selectable` so a screen reader announces the set as one choice.
+ */
+@Composable
+private fun MiuixSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+) {
+    val colors = MiuixTheme.colorScheme
+    val pill = CircleShape
+    MiuixSurface(
+        modifier = modifier.height(32.dp),
+        shape = pill,
+        color = colors.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEachIndexed { index, title ->
+                val selected = index == selectedIndex
+                val contentColor = when {
+                    !enabled -> colors.disabledOnSurface
+                    selected -> colors.onSurfaceContainer
+                    else -> colors.onSurfaceContainer.copy(alpha = 0.7f)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(2.dp)
+                        .clip(pill)
+                        .background(if (selected) colors.surfaceContainerHigh else Color.Transparent)
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(index) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MiuixText(
+                        text = title,
+                        style = MiuixTheme.textStyles.button,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 

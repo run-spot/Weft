@@ -42,6 +42,7 @@ Korean product is Korean of the same shape.
 | `WeftSnackbar` / `WeftSnackbarHost` / `rememberWeftSnackbarState` | `state.show(message, actionLabel, duration, action)` | 3 lines max, one action, 4s/10s/indefinite |
 | `WeftListItem` | `(headline, modifier, supporting, leading, trailing, showsChevron, divider, onClick)` | Montage's `WantedListCell` at full width: its own 20dp content inset, chevron, separator, and a click that stays `null` (and silent) on a static row; headline is the body role, one line |
 | `WeftChip` | `(label, selected, onClick, modifier, enabled)` | Montage's `WantedChip`: solid when selected, outlined when not, and `selected` is also the accessibility state |
+| `WeftSegmentedControl` | `(options: List<String>, selectedIndex, onSelect, modifier, enabled)` | Montage draws a 32dp pill of equal segments with the selected one filled (foundation primitives; Montage publishes no segmented control) and, **on iOS 26 and newer, draws the system `UISegmentedControl` instead** in the same Liquid Glass language — the titles, the selection and the tapped index are the contract, and the control keeps the 32dp height the pill reserves. Material 3 draws the pill from `Surface`/`secondaryContainer`; MIUIX from `MiuixSurface`/`surfaceContainerHigh`; every segment is a radio-role `selectable` in a `selectableGroup` |
 | `WeftSkeleton` | `(modifier)` | Montage's `WantedSkeletonRectangle` (shimmer included); the caller sets size, count and layout, and nothing is announced to accessibility services |
 | `WeftStateView` | `(title, modifier, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)` | Montage's `WantedFallbackView`: heading, a description capped at two lines, and one button or two in a row |
 | `WeftAnnotatedText` | `(text: AnnotatedString, modifier, role, color, maxLines, overflow, textAlign, inlineContent, lineBreak)` | the leaf's own text primitive with the spans, inline content and line-break policy of the string |
@@ -55,7 +56,7 @@ Tokens: `LocalWeftTheme.current` → `.colors` (`primary`, `surface`, `surfaceVa
 `.spacing` (`xxs 2, xs 4, sm 8, md 12, lg 16, xl 24, xxl 32`), `.shapes` (`small 4, medium 8,
 large 16, pill`).
 
-Not in the contract: segmented control, tabs, FAB, an icon set, a status badge, a search field,
+Not in the contract: tabs, FAB, an icon set, a status badge, a search field,
 progress, onboarding pager, identity verification. The parts a Korean screen used to compose by
 hand — a list row, a chip, a skeleton, an empty/error state, rich text, a numeric role, bottom
 navigation and a persistent sheet — are components now, and §5 keeps only what is still missing.
@@ -200,9 +201,9 @@ fun FilterChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 `selected` is both the fill and the accessibility state, and the installed leaf draws the press
 state (`WantedChip` on Montage), so a screen passes no colour, role or ripple of its own. A chip
 selects or clears one value; an action that submits or navigates is a `WeftButton`, never a chip.
-There is no `WeftSegmentedControl` in the contract: a 2–4 segment control that must read as one pill
-is still `WeftSurface(shape = shapes.small)` in a `Row` (§5), and chips are the right answer on most
-screens.
+A 2–5 segment control that must read as one pill is `WeftSegmentedControl(options, selectedIndex,
+onSelect, modifier, enabled)` (§1): the segments are titles, one is always selected, and the caller
+owns the index. Chips remain the right answer for a set a screen can leave unset.
 
 ### 2.6 Skeleton
 
@@ -396,7 +397,7 @@ member is a minor release, and no member gets a default implementation.
 | --- | --- | --- |
 | An icon set | nothing (`material.icons` is forbidden); every `WeftNavItem` and row `leading` takes the app's own `ImageVector` | `WeftIcon` — a small named set in `:weft-core`, and `WeftNavItem(icon: WeftIcon)` once it exists |
 | A status badge / pill label | `WeftSurface(shape = pill) + WeftText`; the demo audit found 28 such pills across its screens | `WeftBadge(label, tone)` so a status reads the same on every leaf |
-| A segmented control | chips (`WeftChip`) or buttons cover the choice | `WeftSegmentedControl(options, selectedIndex, onSelect)` once three screens need one pill of 2–4 segments |
+| A segmented control | **`WeftSegmentedControl`** — on `main` since 0.8.0 | — (shipped) |
 | A search field | `WeftSurface(shape = pill)` + `WeftTextField` + a leading glyph | `WeftSearchField` once more than one app composes the same clear button |
 | A three-line list row | `WeftListItem` headline is one line plus an optional supporting line | a second supporting line or a body slot |
 | An icon-led empty state | `WeftStateView` has no leading slot | an `icon`/asset slot on `WeftStateView` |

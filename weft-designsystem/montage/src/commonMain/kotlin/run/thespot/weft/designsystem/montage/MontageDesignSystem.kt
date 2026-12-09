@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -612,6 +613,21 @@ private class MontageWeftDesignSystem(
     }
 
     @Composable
+    override fun segmentedControl(
+        options: List<String>,
+        selectedIndex: Int,
+        onSelect: (Int) -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        // iOS 26 and newer draw the system's own segmented control, whose Liquid Glass arrives with
+        // the recompile; every other platform and system version keeps the pill below, because the
+        // pre-glass system shape is not Montage's.
+        if (WeftNativeSegmentedControl(options, selectedIndex, onSelect, modifier, enabled)) return
+        MontageSegmentedControl(options, selectedIndex, onSelect, modifier, enabled)
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,
@@ -914,6 +930,68 @@ private fun MontageSwitch(
                 .clip(CircleShape)
                 .background(if (enabled) colors.staticWhite else colors.labelDisable),
         )
+    }
+}
+
+/**
+ * The Compose segmented control: one pill with two to five equal segments, the selected one filled.
+ *
+ * Montage publishes no segmented control, so this leaf draws it from foundation primitives the way
+ * the skill's "one pill of 2–4 segments" shape asks a screen to: a 32 dp capsule in the inactive
+ * interaction colour, each segment a `selectable` inside a `selectableGroup` with the radio role,
+ * and the selected segment filled with the elevated background. The segments share their width
+ * equally because the titles are short labels, not content.
+ */
+@Composable
+private fun MontageSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+) {
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+    val pill = CircleShape
+    Row(
+        modifier = modifier
+            .height(MontageSegmentedControlHeight)
+            .clip(pill)
+            .background(colors.interactionInactive)
+            .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEachIndexed { index, title ->
+            val selected = index == selectedIndex
+            val contentColor = when {
+                !enabled -> colors.labelDisable
+                selected -> colors.labelNormal
+                else -> colors.labelAlternative
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(2.dp)
+                    .clip(pill)
+                    .background(if (selected) colors.backgroundElevatedNormal else Color.Transparent)
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(index) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = title,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    style = typography.label1Medium.copy(color = contentColor),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
