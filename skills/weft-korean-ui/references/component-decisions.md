@@ -50,6 +50,12 @@ Korean (wider glyphs). No Korean reference system in this set centres deep-page 
 Limits from SEED: icons recommended at most 2 (3 max, may truncate the title), text button 1,
 overflow into `Menu Sheet`. TDS `Top.RightButton` is the same slot.
 
+Weft today: that overflow is `WeftTopBarItem(icon, contentDescription, onClick, menu)` — a control
+with `menu` alone opens it on a tap, and one with both runs its action on a tap and the menu on a
+long press. The rows are `WeftMenuItem`s with an icon, a destructive colour and a check mark, so a
+third action is an overflow rather than a third icon, and on the iOS 26 glass bar the system draws
+them as a `UIMenu`.
+
 ### 1.4 Subtitle, badges, selectors
 
 | Need | Placement |
@@ -295,6 +301,11 @@ a dialog for a field error.
 TDS `SegmentedControl` is explicitly "the same role as Radio" (single choice); SEED distinguishes
 Chip (filter/selection, group of 2+) from Action Button (executes an action) — a chip labelled
 "Save" is a bug (seed-design.io/components/action-button).
+
+Weft today: `WeftSegmentedControl(options, selectedIndex, onSelect)` draws two to five titled
+segments as one pill with the caller owning the index, and on iOS 26 the system draws its own
+`UISegmentedControl` in that place. A set the screen may leave unset stays `WeftChip`; a range is
+`WeftSlider`, continuous only.
 
 ### 4.4 Korean-specific form facts
 

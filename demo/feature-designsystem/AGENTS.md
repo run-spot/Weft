@@ -8,9 +8,20 @@ Read the build map in [../AGENTS.md](../AGENTS.md) first; this file is the landm
 This module proves that a Weft app can swap its design system at runtime. It lists the three
 published leaves (Montage, Material 3, MIUIX) and writes the user's choice into `DemoSession`, which
 makes the app rebuild its Weft runtime with that leaf's plugin. The same screen then showcases the
-components every capability demo uses: the six text roles, the three button variants, a text field,
-a switch, a card, a bottom sheet, a dialog, a snackbar, a divider, and the colour tokens. Nothing on
-the page names a library component directly; all of it is `Weft*` API from `weft-core`.
+components every capability demo uses, and it is the catalog's one place to see a component on its
+own: the six text roles and the colour tokens; the button variants including the floating
+`WeftButtonVariant.Glass` control; a text field, a switch, a segmented control and a slider; a
+`WeftListItem` row set, `WeftChip`s, `WeftSkeleton`, `WeftStateView`, the `WeftTextRole.Amount`
+figure and its annotated string; the overlays — persistent sheet and bottom navigation, bottom
+sheet, slot dialog, action sheet, alert and confirm alert, snackbar, divider; and, in the top bar,
+the bar's overflow menu. Nothing on the page names a library component directly; all of it is
+`Weft*` API from `weft-core`.
+
+The tour is also the demo's evidence for the iOS 26 presentations: `WeftTopBar` (every screen),
+`WeftBottomNavigation`, `WeftButtonVariant.Glass`, `WeftBottomSheet`, `WeftActionSheet`,
+`WeftAlertDialog`/`WeftConfirmDialog`, `WeftSegmentedControl` and `WeftSlider` are the same `Weft*`
+calls on every platform, and Montage swaps in the system's own control where the platform has one
+(see `docs/architecture/apple-interop.md`).
 
 ## Entry points
 

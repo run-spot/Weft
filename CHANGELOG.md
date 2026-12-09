@@ -10,6 +10,12 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10 · `weft-bom:2026.12.8`
+
+A minor release: two contract members (`actionSheet` and `alertDialog`), one enum value
+(`WeftButtonVariant.Glass`) and one wrapper (`WeftConfirmDialog`) are additions next to the
+existing APIs, with no removal, rename or signature change, so a 0.6.x caller keeps compiling.
+
 ### Added
 
 - **`weft-core` / `weft-designsystem`** — `WeftAlertDialog` draws a modal alert with its content as

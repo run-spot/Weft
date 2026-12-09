@@ -39,7 +39,7 @@ kotlin {
             // The demo contract, Weft components, navigation routes, and Koin annotations all come
             // from :demo-core, so this module names only the capability it demonstrates.
             api(project(":demo-core"))
-            implementation("run.thespot.weft:weft-game-bevy:0.6.0")
+            implementation("run.thespot.weft:weft-game-bevy:0.7.0")
         }
     }
 }

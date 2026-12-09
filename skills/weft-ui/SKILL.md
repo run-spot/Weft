@@ -56,14 +56,17 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Input | `WeftTextField(value, onValueChange, placeholder, enabled, singleLine)` |
 | Toggle | `WeftSwitch(checked, onCheckedChange, enabled)` |
 | Container | `WeftCard(onClick = ...) { ... }` |
-| Top bar | `WeftTopBar(title, navigationIcon, actions)` |
+| Top bar | `WeftTopBar(title, navigationIcon, actions)` for a bar the screen composes; `WeftTopBar(title, leading = WeftTopBarItem(...), actions = listOf(...))` when the platform should draw the whole bar — the iOS 26 glass bar takes only that form |
+| Bar control | `WeftTopBarItem(icon, contentDescription, enabled, onClick, menu)`: a control with `onClick` and `menu` runs its action on a tap and opens the menu on a long press, and one with `menu` alone is the bar's overflow; a row is `WeftMenuItem(label, onClick, icon, enabled, destructive, selected)`, and only a menu row carries an icon |
 | Separator | `WeftDivider()` |
 | Background | `WeftSurface(color, shape) { ... }` |
 | List row | `WeftListItem(headline, supporting, leading, trailing, showsChevron, divider, onClick)`; a static row passes `onClick = null` |
 | Choice | `WeftChip(label, selected, onClick, enabled)`; `selected` is also the accessibility state |
+| One of two to five | `WeftSegmentedControl(options, selectedIndex, onSelect, enabled)`: titles only, one is always selected, the caller owns the index, and iOS 26 draws the system `UISegmentedControl` in its place |
+| Range | `WeftSlider(value, onValueChange, valueRange, enabled)`: continuous only, the caller owns the value, a value outside the range is drawn at the nearest end, and iOS 26 draws the system `UISlider` in its place |
 | Loading | `WeftSkeleton(modifier)`; the caller sets size, count, and layout, and nothing is announced to a screen reader |
 | Empty/error state | `WeftStateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)` |
-| Bottom navigation | `WeftBottomNavigation(items: List<WeftNavItem>, selectedIndex, onSelect)`; two to five items, and `WeftNavItem(label, icon)` takes the app's own `ImageVector` |
+| Bottom navigation | `WeftBottomNavigation(items: List<WeftNavItem>, selectedIndex, onSelect)`; two to five items, and `WeftNavItem(label, icon, enabled, badge)` takes the app's own `ImageVector` and an optional short `badge` ("3", "99+") the screen owns, which the bar draws on the icon and announces with the label |
 | Screen frame | `WeftScaffold(topBar, bottomBar, snackbarHost, contentWindowInsets) { innerPadding -> ... }` |
 | Modal sheet | `WeftBottomSheet(visible, onDismissRequest) { ... }` |
 | Action sheet | `WeftActionSheet(visible, onDismissRequest, actions: List<WeftActionSheetItem>, cancelLabel, title, message, anchor)`; a row is `WeftActionSheetItem(label, destructive, enabled, onClick)` |
@@ -78,7 +81,7 @@ text, and the `Amount` role are components, not compositions: build the screen f
 hand-drawing the row's inset and separator, the chip's press state, or a tabular figure.
 [`../weft-korean-ui/references/weft-mapping.md`](../weft-korean-ui/references/weft-mapping.md) records
 the declared signature and each leaf's current rendering for every one of them, and its §5 lists what
-the contract still lacks (an icon set, a badge, a segmented control, a search field).
+the contract still lacks (an icon set, a status badge, a search field, tabs, a FAB).
 
 Spacing, layout, scrolling, and alignment come from Compose foundation (`Column`, `Row`,
 `LazyColumn`, `Modifier.verticalScroll`, `Modifier.padding`), which is an approved foundation. If a

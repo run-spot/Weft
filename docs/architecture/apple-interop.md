@@ -54,6 +54,62 @@ driver, so the Keychain itself is not touched by a test.
 
 This path imports Clang/Objective-C APIs; do not assume all pure Swift APIs become visible to Kotlin. If a required SDK exposes only Swift APIs, create a minimal SwiftPM façade whose public API is Objective-C-compatible, then import that façade into the KMP bridge module. The façade adapts SDK calls only; app behavior remains in Kotlin.
 
+### Which surfaces the system draws on iOS 26
+
+Montage presents ten Weft surfaces through UIKit rather than Compose, and each row below answers the
+same question differently: how far Kotlin may go before a symbol that does not exist on iOS 16.1
+becomes a launch-time failure. The sections after this table record the evidence for each row.
+
+| Weft surface | What iOS draws | Gate | Owner |
+| --- | --- | --- | --- |
+| data `WeftTopBar` | the whole bar on `UIGlassEffect`: its title, 44 pt controls, template icons | iOS 26 and newer | `WeftGlassKit` — `WeftGlassTopBarView` |
+| `WeftBottomNavigation` | the system's floating capsule: a 62 pt pill, centred 21 pt above the window's bottom edge | iOS 26 and newer | `WeftGlassKit` — `WeftGlassBar` |
+| `WeftNavItem.badge` | the bar's own 16 pt pill on the destination's icon, because the surface is not a `UITabBar` and has no `badgeValue`; the Compose bars draw the same pill on every version | iOS 26 and newer | `WeftGlassKit` — `WeftGlassBarBadgeMetrics` |
+| `WeftButtonVariant.Glass` | `UIButton.Configuration.glass()` over the label's reserved box | iOS 26 and newer | `WeftGlassKit` — `WeftGlassButtonView` |
+| `WeftSegmentedControl` | the system's `UISegmentedControl`, which the SDK paints in the glass shape | iOS 26 and newer | `iosMain`, no façade |
+| `WeftSlider` | the system's `UISlider`, whose knob turns to glass under the finger | iOS 26 and newer | `iosMain`, no façade |
+| `WeftBottomSheet` | a `UISheetPresentationController` page sheet | iOS 26 and newer | `WeftGlassKit` — `WeftGlassSheetPresenter` |
+| `WeftActionSheet` | `UIAlertController` in `.actionSheet`, a popover when the caller passes an `anchor` | every version from iOS 16.1 | `WeftGlassKit` — `WeftActionSheetPresenter` |
+| a `WeftTopBarItem.menu` | a `UIMenu` of the control that opened it | the iOS 26 bar only (the APIs are iOS 14 and newer) | `WeftGlassKit` — `WeftGlassTopBarView` |
+| `WeftAlertDialog`, `WeftConfirmDialog` | `UIAlertController` in `.alert`, with its text fields and preferred action | every version from iOS 16.1 | `WeftGlassKit` — `WeftAlertPresenter` |
+
+Six rows are in 0.7.0 — the data top bar, the tab bar capsule, the Glass button, the page sheet, the
+action sheet and the alert. Four arrive with 0.8.0: `WeftNavItem.badge`, the `WeftTopBarItem` menu,
+`WeftSegmentedControl` and `WeftSlider`. The rows describe the design the release schedule lands in
+that order, and a reader on 0.7.0 should take the four as the next release's plan.
+
+Two rules separate the rows. A class that appears only on iOS 26 — `UIGlassEffect` is the only one
+in this set — cannot be named from Kotlin at all, because Kotlin/Native links it strongly and the
+app then fails at launch on every older system; such a surface is built in Swift and Kotlin only
+asks the façade what it drew. A class that has existed since before the deployment floor can be
+created from `iosMain` behind a `NSProcessInfo` version check, which is why the segmented control and
+the slider need no Swift at all: their headers carry no iOS 26 symbol, and the glass is what the SDK
+paints on a recompiled app.
+
+The gate is a design choice as well as a compile-time one. On every row the pre-glass system shape
+is available to an older system, and Montage declines it: a 16-to-25 alert and action sheet are the
+system's because the system presentation is the whole gain there, while the bar, the sheet, the
+button, the segmented control and the slider keep Compose below iOS 26 because the older system
+shape is not Montage's.
+
+### The iOS glass top bar
+
+The data top bar (`WeftTopBarItem` plus the `title, leading, actions` overload) exists because a bar
+drawn entirely in Compose cannot put its content inside the material: the glass has to sit above the
+Compose canvas, and a canvas that draws the title itself is in the way. `WeftGlassTopBarView` in the
+same `WeftGlassKit` package therefore owns the bar's title, its 44 pt control targets, its tinted
+template icons and its accessibility elements, and `iosMain` composes that view with
+`UIKitView(placedAsOverlay = true)` in the box the Compose twin reserves — the placement every glass
+surface here uses.
+
+The scroll edge is the one part UIKit does not draw for Weft. A `UIScrollView` would supply the
+edge effect that fades the bar into content scrolling under it, and Compose owns the scroll here, so
+a Compose gradient under the material stands in for it. An icon that will not rasterize makes the
+whole bar fall back to the Compose row rather than draw a control without a glyph, and the slot
+version of `WeftTopBar` never reaches this path at all — a screen that needs an arbitrary composable
+in its bar keeps the Compose bar on every platform. `WeftGlassTopBarMetrics` keeps the geometry
+UIKit-free so `swift test` runs it on a macOS host, as `WeftGlassBarMetrics` does for the bar below.
+
 ### The iOS glass bottom bar
 
 `:weft-designsystem:montage` uses the same direction for a platform class rather than a vendor SDK.
@@ -69,6 +125,19 @@ the two-to-five-item rule. Like `WeftLiveKit`, the package declares `.iOS("16.1"
 root `Package.swift` catalog, and is resolved locally in this repository and by release tag for a
 published artifact. `swift test` runs the package's UIKit-free layout tests on the macOS host; the
 view itself compiles only for iOS, so the Apple verify job is its first real compile.
+
+On iOS 26 that view is not the Compose bar's strip at all: it is the system's floating capsule. The
+pill is 62 pt tall, centred, 21 pt above the window's bottom edge and as wide as its two to five
+destinations ask for, never closer than 21 pt to a side edge, with every 54 pt destination inset 4 pt
+inside it. The bar therefore reserves the height the capsule and its gap need rather than the Compose
+bar's 56 dp, and it asks the façade for that height through `heightWithBottomInset:` so the capsule,
+the gap and the reserved box stay one calculation instead of two constants. The numbers are measured
+from the system's own tab bar on a portrait iPhone rather than published by Apple: 274 pt wide with
+three destinations, 4 pt around a 54 pt item, and a capsule that overlaps the 34 pt home-indicator
+inset by 13 pt. A device pass that measures differently changes them in `WeftGlassBarMetrics` and
+the layout, the reported height and the tests follow. The contract is untouched — `bottomNavigation`
+still owns the items, the selection and the two-to-five-item rule — which is why the change is a
+patch release, and the Compose bar on iOS 16 to 25 and on every other platform is unchanged.
 
 ### The iOS 26 glass button
 

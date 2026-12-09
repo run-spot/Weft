@@ -12,6 +12,12 @@ earlier have none of them. The rest of §1 was verified at `4f50358` and has not
 except the Montage scaffold's bottom-bar handling, which changed at `142718c` (PR #92) and is
 recorded in the `WeftScaffold` row and §2.3.
 
+Re-verified at `4abb1eb` (#119, 2026-12-10) for the Liquid Glass round: #105 added the data top bar,
+#107 the iOS 26 page sheet, #110 the glass button, #111 the action sheet, #115 the data alert (with
+#118's catalog demo), and #119 the floating capsule. The segmented control, the slider, the bar menu
+and the navigation badge arrive with 0.8.0; their rows below describe that release, and a 0.7.0
+caller has none of them.
+
 Code samples use English labels because tracked repository text must be English; screen copy on a
 Korean product is Korean of the same shape.
 
@@ -26,6 +32,8 @@ Korean product is Korean of the same shape.
 | `WeftCard` | `(modifier, onClick: (() -> Unit)?, content: ColumnScope.() -> Unit)` | 16dp radius, `backgroundElevatedNormal`, 16dp padding |
 | `WeftScaffold` | `(modifier, topBar, bottomBar, snackbarHost, contentWindowInsets, content: (PaddingValues) -> Unit)` | **Montage**: outer `Column` applies the top and side insets; a `bottomBar` sits on the window's bottom edge, **outside the safe area**, and **the content receives `PaddingValues(bottom = bottom bar height)`** (zero without a bar), so the bar carries its own `navigationBarsPadding()` and the content must consume the bottom padding; the content subtree sees the bottom inset as consumed; snackbar host gets `navigationBarsPadding() + imePadding()` when there is no bar, `imePadding()` plus the bar height when there is one. **Material3**: `Scaffold` gives `contentWindowInsets` to the content only and pads the content by the bar height, so bars are unpadded and the app pads them; **MIUIX** passes the same parameter to `MiuixScaffold`, whose internal inset handling is not vendored here (pad the bar, then confirm on a MIUIX build) |
 | `WeftTopBar` | `(title, modifier, navigationIcon: (@Composable () -> Unit)?, actions: RowScope.() -> Unit)` | **Montage**: 56dp, surface background, left title `title1Bold`, `maxLines = 1`. **Material3/MIUIX**: their own `TopAppBar`, so their own height and type |
+| `WeftTopBar` (data version) / `WeftTopBarItem` | `(title, leading: WeftTopBarItem?, actions: List<WeftTopBarItem>, modifier)` / `(icon: ImageVector, contentDescription, enabled, onClick, menu)` | the leaf draws its own bar from values (a Compose row on Android, Desktop, Web and iOS 16 to 25), and **Montage on iOS 26 draws the whole bar in `WeftGlassKit`** — title, 44 pt controls, tinted template icons and accessibility elements inside the material, under a Compose gradient that stands in for the scroll-edge effect; an icon that will not rasterize falls back to the Compose row rather than drop a glyph |
+| `WeftMenuItem` / `WeftTopBarItem.menu` | `(label, onClick, icon: ImageVector?, enabled, destructive, selected)` / a control that carries `menu` | rows are data: a system menu row draws an image, a destructive colour and a check mark, which a `UIAlertAction` row cannot. A control with `onClick` and `menu` acts on a tap and opens the menu on a long press; `menu` alone is the bar's overflow. Montage draws a popup under the control, and on the iOS 26 glass bar a `UIMenu` of the control |
 | `WeftDivider` | `(modifier)` | 1dp `lineNormalNeutral` |
 | `WeftSurface` | `(modifier, color, shape, content: @Composable () -> Unit)` | clip to shape (default 16dp) + background |
 | `WeftBottomSheet` | `(visible, onDismissRequest, modifier, content: ColumnScope.() -> Unit)` | **Montage**: scrim + outside-tap dismiss, `navigationBarsPadding`, 20dp padding, 20dp top corners, **no `BackHandler`** (system back does not dismiss). **Material3**: `ModalBottomSheet` (back and drag). **MIUIX**: `OverlayBottomSheet` |

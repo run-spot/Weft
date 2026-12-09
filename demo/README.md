@@ -10,7 +10,7 @@ door, so it exercises the artifacts a real consumer receives.
 | Module | What it owns |
 | --- | --- |
 | `:demo-core` | `WeftDemoEntry` (the demo contract), `DemoSession` (app-level state: installed design system, engine and map provider with its key, snackbar), the shared routes (`DemoCatalogRoute`, `DemoDetailRoute`), the shared screen frame (`DemoPage` with its optional fixed viewport and action bar, `DemoCard`, `DemoPill`), the shared controls (`DemoChipRow`, `DemoSwatchRow`, `DemoTextField`, `DemoSwitchRow`, `DemoEmptyState`, `DemoDestructiveDialog`), and the preview wrapper. |
-| `:feature-designsystem` | Runtime design-system switch between Montage, Material 3 and MIUIX, plus a component tour: the type scale and colour tokens, buttons including the floating `WeftButtonVariant.Glass` control, input, overlays (bottom sheet, slot dialog, action sheet, snackbar), a `WeftListItem` row set, `WeftChip`s, `WeftSkeleton` and `WeftStateView`, the `WeftTextRole.Amount` figure, a `WeftBottomNavigation`, and a `WeftPersistentSheet`. |
+| `:feature-designsystem` | Runtime design-system switch between Montage, Material 3 and MIUIX, plus a component tour: the type scale and colour tokens, the button variants including the floating `WeftButtonVariant.Glass` control, a text field and a switch, a card each for `WeftSegmentedControl` and `WeftSlider`, overlays (bottom sheet, slot dialog, action sheet, alert, confirm alert, snackbar), a `WeftListItem` row set, `WeftChip`s, `WeftSkeleton` and `WeftStateView`, the `WeftTextRole.Amount` figure and its annotated string, a `WeftBottomNavigation` with a badged destination, and a `WeftPersistentSheet` beside a glass control. Its top bar carries the bar's overflow menu, so the one screen shows every component the Liquid Glass round added. |
 | `:feature-webview` | `WeftWebView` on `https://www.google.com` in the page's fixed viewport: history, reload, stop, a local HTML document, JavaScript evaluation, and a live callback log in the scrolling panel. |
 | `:feature-map` | Kakao Maps or NAVER Maps installation, camera presets (Pangyo, Gangnam, Seoul Station), zoom commands, and a live camera readout; a `WeftButtonVariant.Glass` Recenter control floats over the map and an action sheet changes or removes the provider. The map keeps the viewport while the controls scroll. |
 | `:feature-navigation` | Navigation 3 through `weft-navigation`: the published back stack and attach state, the routes it holds, and push, pop and reset. |
@@ -49,6 +49,36 @@ The concrete class is the Koin primary key and `WeftDemoEntry` is a secondary bi
 features can bind the same contract without overwriting each other - the same shape
 `WeftDiAnalyzer`'s `SHARED_BINDING_OVERWRITE` rule requires for `WeftNavEntry` and
 `WeftContribution`.
+
+## Where the Liquid Glass surfaces are shown
+
+Montage presents part of this catalog with UIKit's own Liquid Glass on iOS 26 and newer, so the demo
+is where each trade is visible rather than only described. The design-system tour is the screen to
+start from; the map screen is the one that floats a control over live content.
+
+| Surface | Where to look | What iOS 26 draws instead | Needs a pin of |
+| --- | --- | --- | --- |
+| data top bar | every screen — `DemoPage` builds its bar from `WeftTopBarItem` values | the whole bar, its 44 pt controls and template icons, on the system material under a Compose scroll-edge gradient | 0.6.0 |
+| bottom sheet | Design systems — `Open bottom sheet` | a `UISheetPresentationController` page sheet with the system grabber and no tap-outside dismissal | 0.6.0 |
+| `WeftButtonVariant.Glass` | Design systems — the `Recenter` control in `Sheet and bar`; the map screen | `UIButton.Configuration.glass()` in the box the label reserves | 0.7.0 |
+| action sheet | Design systems — `Open action sheet` | a popover pointing at the button that opened it, with no cancel row (a tap outside is the cancel) | 0.7.0 |
+| alert and confirm alert | Design systems — `Alerts`, both triggers | `UIAlertController` in `.alert`, with the text field, the Return key on the preferred action and no outside dismissal | 0.7.0 |
+| bottom-navigation capsule | Design systems — the bar under `Sheet and bar` | the system's floating capsule: a 62 pt pill, centred 21 pt above the window edge | 0.7.0 |
+| bar menu | Design systems — the overflow in the top bar | a `UIMenu` of the control that opened it, with the rows' icons and destructive colour | 0.8.0 |
+| navigation badge | Design systems — the `My` destination in that bar | the bar's own pill on the destination's icon, announced with the label | 0.8.0 |
+| segmented control | Design systems — `Segmented control` | the system's `UISegmentedControl` in its glass shape | 0.8.0 |
+| slider | Design systems — `Range` | the system's `UISlider`, whose knob turns to glass under the finger | 0.8.0 |
+
+The last column is the release whose `weft-bom` first carries the API a row calls, under the plan
+that tags the main line as 0.7.0 and the four contract additions — the bar menu, the navigation
+badge, the segmented control and the slider — as 0.8.0. Roll the two into one release and every row
+moves up by one; what does not change is the rule below.
+
+That column decides whether the catalog builds at all: the demo resolves the published artifacts
+through `:demo-core`'s BOM pin and substitutes nothing from the checkout, so a section written
+against an API above the pin does not compile. The pin must therefore move with the release that
+ships the row, not after it — and the catalog already needs a pin above 0.6.0, because the action
+sheet, the Glass variant and the alerts it shows have shipped since 0.7.0.
 
 ## How the shell discovers the demos
 

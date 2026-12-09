@@ -208,10 +208,11 @@ define.
 
 Map the components onto the `:weft-core` primitives (`WeftText`, `WeftButton` with
 `WeftButtonVariant.Primary`/`Secondary`/`Text`/`Glass`, `WeftTextField`, `WeftSwitch`, `WeftCard`,
-`WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftScaffold`, `WeftBottomSheet`, `WeftActionSheet`,
-`WeftDialog`, `WeftAlertDialog`/`WeftConfirmDialog`, and
-`WeftSnackbarHost(rememberWeftSnackbarState())` with `state.show(...)`) and record these pattern
-rules in prose:
+`WeftTopBar` and its `WeftTopBarItem`/`WeftMenuItem` data form, `WeftDivider`, `WeftSurface`,
+`WeftScaffold`, `WeftListItem`, `WeftChip`, `WeftSegmentedControl`, `WeftSlider`,
+`WeftBottomNavigation`, `WeftBottomSheet`, `WeftActionSheet`, `WeftDialog`,
+`WeftAlertDialog`/`WeftConfirmDialog`, and `WeftSnackbarHost(rememberWeftSnackbarState())` with
+`state.show(...)`) and record these pattern rules in prose:
 
 - **Primary CTA:** place a screen's primary action in `WeftScaffold(bottomBar = { ... })` with a
   `WeftButtonVariant.Primary` `WeftButton`, not as a floating button inside scrolling content. A
