@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package run.thespot.weft.designsystem.montage
 
 import androidx.compose.runtime.Composable
@@ -7,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.cinterop.ExperimentalForeignApi
 import run.thespot.weft.core.designsystem.WeftActionSheetItem
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftActionSheetPresenter
 
@@ -62,10 +65,10 @@ internal actual fun WeftNativeActionSheet(
                 title = title,
                 message = message,
                 cancelLabel = cancelLabel,
-                anchorX = (anchor?.left ?: 0.0) / scale,
-                anchorY = (anchor?.top ?: 0.0) / scale,
-                anchorWidth = (anchor?.width ?: 0.0) / scale,
-                anchorHeight = (anchor?.height ?: 0.0) / scale,
+                anchorX = (anchor?.left?.toDouble() ?: 0.0) / scale,
+                anchorY = (anchor?.top?.toDouble() ?: 0.0) / scale,
+                anchorWidth = (anchor?.width?.toDouble() ?: 0.0) / scale,
+                anchorHeight = (anchor?.height?.toDouble() ?: 0.0) / scale,
                 hasAnchor = anchor != null,
                 from = host,
             )

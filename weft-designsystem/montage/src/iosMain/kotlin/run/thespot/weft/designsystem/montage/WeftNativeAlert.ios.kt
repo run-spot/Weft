@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package run.thespot.weft.designsystem.montage
 
 import androidx.compose.runtime.Composable
@@ -5,6 +7,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.cinterop.ExperimentalForeignApi
 import run.thespot.weft.core.designsystem.WeftAlertAction
 import run.thespot.weft.core.designsystem.WeftAlertActionKind
 import run.thespot.weft.core.designsystem.WeftAlertTextField
@@ -44,7 +47,9 @@ internal actual fun WeftNativeAlert(
             onDismiss = { latestDismiss() },
             onAction = { index -> latestActions.getOrNull(index.toInt())?.onClick?.invoke() },
             onTextChange = { index, text ->
-                latestFields.getOrNull(index.toInt())?.onValueChange?.invoke(text)
+                // The bridged block takes a non-optional `String` on the Swift side, which Kotlin/Native
+                // imports as `String?`; a field with no text reports the empty string anyway.
+                latestFields.getOrNull(index.toInt())?.onValueChange?.invoke(text.orEmpty())
             },
         )
     }

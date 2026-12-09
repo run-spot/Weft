@@ -71,8 +71,6 @@ version is `0`, a minor or patch release may still change behavior — every suc
   The Compose sheet is what Android, Desktop, Web and an iOS composition that is not in a window yet
   draw.
 
-### Changed
-
 - **`weft-designsystem-montage`** — on iOS the alert cannot be dismissed without answering it.
   Tapping outside a system alert does nothing, so `onDismissRequest` is **never called there** and a
   cancel action is the way out; `WeftConfirmDialog` wires its cancel action to `onDismissRequest` so
@@ -108,14 +106,6 @@ also carry the published SwiftPM reference fix that `0.5.1` shipped broken.
 
 ### Changed
 
-- **`weft-designsystem-montage`** — on iOS the action sheet's shape and cancel row are the system's.
-  With an `anchor` the sheet is a popover and **UIKit does not draw the cancel row**, because a tap
-  anywhere outside the popover runs the cancel handler; without an anchor the system draws a centred
-  sheet that keeps the row, and on iOS 26 that sheet is centred on the screen instead of sliding up
-  from the bottom edge. Choosing an action reports only that action; the cancel row and a tap outside
-  a popover report `onDismissRequest` exactly once, and setting `visible = false` reports nothing.
-  The Compose sheet is what Android, Desktop, Web and an iOS composition that is not in a window yet
-  draw.
 - **`weft-designsystem-montage`** — on iOS 26 the bottom sheet is a system page sheet: it spans the
   window width, its material and dismissal animation are UIKit's, and the user dismisses it with the
   grabber or a downward swipe. **A tap outside the sheet no longer dismisses it**: a page sheet has
