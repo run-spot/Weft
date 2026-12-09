@@ -52,7 +52,13 @@ public fun WeftText(
     )
 }
 
-/** Draws an action labeled [text] with the emphasis of [variant]. */
+/**
+ * Draws an action labeled [text] with the emphasis of [variant].
+ *
+ * [WeftButtonVariant.Glass] is a request, not a guarantee: the platform that has a glass material
+ * draws one, and every other platform and system version draws [WeftButtonVariant.Secondary]. A
+ * screen therefore keeps an ordinary button and must not depend on the material's look.
+ */
 @Composable
 public fun WeftButton(
     text: String,

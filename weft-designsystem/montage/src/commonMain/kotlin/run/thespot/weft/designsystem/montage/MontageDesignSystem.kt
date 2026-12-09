@@ -566,6 +566,20 @@ private class MontageWeftDesignSystem(
         variant: WeftButtonVariant,
     ) {
         when (variant) {
+            // A glass button is a request: iOS 26 and newer draw the system's Liquid Glass button
+            // above the Compose canvas, and every other platform and earlier system draws the
+            // secondary look, so a map or a camera preview keeps a control the reader can press.
+            WeftButtonVariant.Glass -> {
+                if (!WeftGlassButton(text, onClick, modifier, enabled)) {
+                    WantedOutlinedButton(
+                        modifier = modifier,
+                        text = text,
+                        enabled = enabled,
+                        onClick = onClick,
+                    )
+                }
+            }
+
             WeftButtonVariant.Primary -> WantedSolidButton(
                 text = text,
                 modifier = modifier,

@@ -70,6 +70,28 @@ root `Package.swift` catalog, and is resolved locally in this repository and by 
 published artifact. `swift test` runs the package's UIKit-free layout tests on the macOS host; the
 view itself compiles only for iOS, so the Apple verify job is its first real compile.
 
+### The iOS 26 glass button
+
+`WeftButtonVariant.Glass` reaches the same façade for a single control instead of a container.
+Apple's guidance for buttons is to ask UIKit for its own style rather than assemble a
+`UIGlassEffect`, so `WeftGlassButtonView` sets `UIButton.Configuration.glass()` and the Kotlin side
+never names the material. The button is a request: the `iosMain` adapter reads `hasGlass` and
+answers `false` on iOS 16 to 25, where Montage draws its outlined button, and Android, Desktop, and
+Web answer `false` from their own actuals.
+
+The one non-obvious part is size. An overlay view is placed into the box Compose measured, and a
+button that reported its own intrinsic size would move the controls beside it whenever the label
+changed; a floating control inside a `Row` with `weight(1f)` has no width to report anyway. The
+adapter therefore draws a transparent twin of the label — same string, style, padding, one line — to
+reserve the box, and lays the UIKit button over exactly that box with `placedAsOverlay = true`. The
+44 pt minimum height, the 17 pt horizontal padding (16 dp plus a point of slack for the two text
+shapers' disagreement), and the Dynamic Type ceiling live in `WeftGlassButtonMetrics`, so `swift
+test` covers them on the macOS host.
+
+The variant is for one or two controls floating over content, never a bar, a sheet, another glass
+element, or a list row: the material belongs to a small control layer above content, and an overlay
+per scrolling row would be re-placed every frame.
+
 The Kotlin guide also warns that exporting a KMP module that uses SwiftPM import as a Swift package is not yet supported and may not work. An integration that works inside an app does not prove that the same module can be redistributed as a bridge library.
 
 Before integrating an SDK, validate:

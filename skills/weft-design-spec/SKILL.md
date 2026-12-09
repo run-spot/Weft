@@ -207,13 +207,16 @@ uses it. A status or disabled colour that nothing references is usually a state 
 define.
 
 Map the components onto the `:weft-core` primitives (`WeftText`, `WeftButton` with
-`WeftButtonVariant.Primary`/`Secondary`/`Text`, `WeftTextField`, `WeftSwitch`, `WeftCard`,
+`WeftButtonVariant.Primary`/`Secondary`/`Text`/`Glass`, `WeftTextField`, `WeftSwitch`, `WeftCard`,
 `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftScaffold`, `WeftBottomSheet`, `WeftDialog`, and
 `WeftSnackbarHost(rememberWeftSnackbarState())` with `state.show(...)`) and record these pattern
 rules in prose:
 
 - **Primary CTA:** place a screen's primary action in `WeftScaffold(bottomBar = { ... })` with a
-  `WeftButtonVariant.Primary` `WeftButton`, not as a floating button inside scrolling content.
+  `WeftButtonVariant.Primary` `WeftButton`, not as a floating button inside scrolling content. A
+  floating `WeftButtonVariant.Glass` control over a map or a camera preview is not a CTA: it is one
+  or two secondary controls, and it draws the `Secondary` look on every platform without the
+  material.
 - **Transient confirmation:** emit short confirmations through `WeftSnackbarHost` wired into
   `WeftScaffold`'s `snackbarHost` slot.
 - **Interruptions and choices:** use `WeftDialog` for a short decision that blocks the screen; use

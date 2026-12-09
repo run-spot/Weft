@@ -11,10 +11,10 @@ components with Montage's buttons and text field plus Compose foundation for the
 `:weft-core`'s `WeftDesignSystem`.
 
 On iOS 26 and newer the bottom navigation and the data top bar are drawn as the system's own glass
-material instead of a Compose strip, and the bottom sheet is a system page sheet, through the
-checked-in `WeftGlassKit` Swift package under `iosInterop/`. Those are the only platform-native
-components in this leaf, and every other platform and every earlier iOS version keeps the Compose
-component.
+material instead of a Compose strip, a button can be drawn as the system's Liquid Glass button, and
+the bottom sheet is a system page sheet, through the checked-in `WeftGlassKit` Swift package under
+`iosInterop/`. Those are the only platform-native components in this leaf, and every other platform
+and every earlier iOS version keeps the Compose component.
 
 ## Entry points
 
@@ -41,6 +41,10 @@ component.
   a native sheet has to stay composed to animate the dismissal it starts when `visible` turns false.
   Every non-Apple actual answers `false`; the iOS actual asks the façade and keeps the Compose
   component when the system has no glass to present or draw.
+- `WeftGlassButton.kt` (`commonMain`) is the hook for `WeftButtonVariant.Glass`, with the label
+  padding and the 44 pt floor beside it. `WeftGlassButton.ios.kt` reserves the label's box with a
+  transparent `BasicText` twin and lays the façade's button over exactly that box; the three other
+  actuals answer `false` and the caller draws its `WantedOutlinedButton`.
 - `iosInterop/WeftGlassKit` is the Objective-C-visible Swift façade. `WeftGlassBar` owns the
   `UIGlassEffect` material, the destination views, their taps, and their accessibility elements, and
   exposes `hasGlass`, `resetItems`, `appendItemWithLabel:icon:isEnabled:`, and
@@ -53,6 +57,10 @@ component.
   Kotlin owns, sizes one custom detent from the content height Kotlin reports, reports a user
   dismissal through `presentationControllerDidDismiss`, and exposes the keyboard's overlap; its
   arithmetic lives in `WeftGlassSheetMetrics`.
+  `WeftGlassButtonView` is a `UIButton` whose configuration is `UIButton.Configuration.glass()` on
+  iOS 26, exposes `hasGlass` and `updateText:fontSize:enabled:titleColor:disabledColor:`, and never
+  sizes itself — Compose reserves the box, and the padding, the 44 pt floor, and the Dynamic Type
+  ceiling live in the UIKit-free `WeftGlassButtonMetrics`.
 - `koin/MontageDesignSystemWeftContribution.kt` installs the plugin without configuration so an app
   can collect it with `getAll<WeftContribution>()`.
 - `koin/MontageDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
@@ -87,6 +95,11 @@ component.
   the Compose bar. A screen must never lose its navigation because the native path failed.
 - The data top bar is the only path that reaches the glass bar. An icon that will not rasterize makes
   the whole bar fall back rather than draw a control without a glyph.
+- A glass button floats over content and nowhere else: one or two controls over a map, a camera
+  preview, or a media surface, never in a bar, inside a sheet, over another glass element, or in a
+  list row. Apple reserves the material for a small control layer above content, and an overlay per
+  scroll row would also re-place every frame. The button never sizes itself either: Compose's twin
+  reserves the label's box, so the material cannot move the controls beside it.
 - A sheet's content is a second composition. Re-provide the runtime with `WeftApp` and pass the
   content through a state, so a screen's recomposition reaches the sheet; do not read app-provided
   `CompositionLocal`s inside the sheet without a policy for re-providing them.

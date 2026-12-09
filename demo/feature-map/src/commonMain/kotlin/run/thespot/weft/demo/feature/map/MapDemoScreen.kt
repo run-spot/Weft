@@ -101,6 +101,20 @@ internal fun MapDemoScreen(
                 MapPlaceholder()
             } else {
                 MapViewport(state = mapState, onError = session::reportMapError)
+                // One floating control over the content, which is what the glass material is for.
+                // The expanded sheet covers the map's lower half, and Apple's own map removes its
+                // floating buttons when the sheet grows instead of stacking controls over it, so
+                // this demo does the same (`WeftButtonVariant.Glass` is not for bars or sheets).
+                if (!sheetExpanded) {
+                    WeftButton(
+                        text = "Recenter",
+                        onClick = { mapState.animateCamera(initialCamera) },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(16.dp),
+                        variant = WeftButtonVariant.Glass,
+                    )
+                }
             }
         },
     ) {

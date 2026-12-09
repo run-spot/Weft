@@ -8,6 +8,22 @@ semantic version supplied by the release tag; `weft-bom` carries a calendar vers
 version is `0`, a minor or patch release may still change behavior — every such change is listed under
 **Changed**.
 
+## [Unreleased]
+
+### Added
+
+- **`weft-core` / `weft-designsystem`** — `WeftButtonVariant.Glass` asks the platform for its own
+  glass material for a control that floats over content — a map, a camera preview, a media surface.
+  Montage draws it with the system's Liquid Glass button (`UIButton.Configuration.glass()`) on iOS 26
+  and newer; iOS 16 to 25, Android, Desktop, Web, Material 3, and MIUIX draw the `Secondary` look, so
+  the request never leaves a screen without a button it can press. **Contract addition: minor
+  (0.7.0).**
+- **`weft-designsystem-montage`** — the glass button is `WeftGlassButtonView` in the `WeftGlassKit`
+  façade, laid over `UIKitView(placedAsOverlay = true)` in the box a transparent Compose twin of the
+  label reserves, so the material never changes the layout; its label keeps the token's size under
+  Dynamic Type up to 1.4x. The demo's map screen draws one `Recenter` control this way and hides it
+  while its sheet is expanded, the way Apple's own map removes floating buttons for a grown sheet.
+
 ## [0.6.0] - 2026-12-09 · `weft-bom:2026.12.7`
 
 A minor release: the data top bar and the iOS 26 page sheet are additions next to the existing

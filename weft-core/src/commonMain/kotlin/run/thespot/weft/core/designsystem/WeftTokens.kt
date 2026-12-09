@@ -163,4 +163,15 @@ public enum class WeftButtonVariant {
     Primary,
     Secondary,
     Text,
+
+    /**
+     * A control that floats over content — a map, a camera preview, a media surface — and asks the
+     * platform for its own glass material.
+     *
+     * Montage draws it with the system's Liquid Glass button on iOS 26 and newer; every other leaf
+     * and every earlier iOS version draws the [Secondary] look instead, so a screen keeps a button
+     * it can press. Use it for one or two floating controls, never inside a bar or a sheet and
+     * never in a list row: Apple reserves the material for a small control layer above content.
+     */
+    Glass,
 }
