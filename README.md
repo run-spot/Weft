@@ -249,7 +249,7 @@ The repository hosts the app harness plus independent KMP bridge libraries. A ca
 
 | Module | Published as | Provides | Android | iOS | Desktop | Web |
 | --- | --- | --- | --- | --- | --- | --- |
-| `:weft-core` | `weft-core` | Plugin contract (`Weft`, `WeftConfig`, `WeftPlugin`, `WeftContribution`), design-system contract (`WeftDesignSystem`, `WeftTheme` tokens, `Weft*` components: text and `WeftAnnotatedText`, buttons, fields, cards, top bar, list item, chip, skeleton, state view, bottom navigation, sheets, dialog, snackbar, scaffold), `LocalWeft`/`WeftApp`, provider-neutral map model | ✓ | ✓ | ✓ | ✓ |
+| `:weft-core` | `weft-core` | Plugin contract (`Weft`, `WeftConfig`, `WeftPlugin`, `WeftContribution`), design-system contract (`WeftDesignSystem`, `WeftTheme` tokens, `Weft*` components: text and `WeftAnnotatedText`, buttons (`WeftButtonVariant.Glass` is a request for the platform's own glass material), fields, cards, top bar, list item, chip, skeleton, state view, bottom navigation, sheets, dialog, action sheet, snackbar, scaffold), `LocalWeft`/`WeftApp`, provider-neutral map model | ✓ | ✓ | ✓ | ✓ |
 | `:weft-navigation` | `weft-navigation` | Navigation 3 host (`WeftNavHost`), `WeftNavEntry`/`WeftNavRoute`, `WeftNavController` with back-stack publication, attach signal, and route interceptors, the back-stack result contract (`WeftNavResult`, `WeftNavResultRegistry`, `popWithResult`, `rememberWeftNavResult`), saved-state config, `WeftNavTransitions` | ✓ | ✓ | ✓ | ✓ |
 | `:weft-designsystem:montage` | `weft-designsystem-montage` | Montage KMP leaf — the default design system | ✓ | ✓ | ✓ | ✓ |
 | `:weft-designsystem:material3` | `weft-designsystem-material3` | Compose Material 3 leaf | ✓ | ✓ | ✓ | ✓ |
@@ -355,7 +355,7 @@ scripts/verify.sh      repo verification: profiles, docs, skills, links, module 
 build-logic/           weft.* Gradle conventions (KMP, Desktop+Wasm, Compose, Koin, publishing)
 weft-core, weft-navigation, weft-designsystem/*, weft-map/*, weft-sensor/*, weft-game/*, weft-login,
 weft-push, weft-bluetooth, weft-webview, weft-billing, weft-live, weft-ads, weft-media, weft-biometrics, weft-share, weft-analytics, weft-gradle-plugin, weft-bom
-demo/                  local Gradle composite consumer for the modules
+demo/                  Android, iOS and Web consumer of the released Maven Central artifacts
 ```
 
 ## Documentation
