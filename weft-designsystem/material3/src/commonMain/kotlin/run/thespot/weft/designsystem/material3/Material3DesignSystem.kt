@@ -49,6 +49,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -650,6 +652,29 @@ private class Material3WeftDesignSystem(
                 checkedTrackColor = colors.primary,
                 uncheckedThumbColor = colors.outline,
                 uncheckedTrackColor = colors.surfaceVariant,
+            ),
+        )
+    }
+
+    @Composable
+    override fun slider(
+        value: Float,
+        onValueChange: (Float) -> Unit,
+        valueRange: ClosedFloatingPointRange<Float>,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        val colors = MaterialTheme.colorScheme
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            enabled = enabled,
+            valueRange = valueRange,
+            colors = SliderDefaults.colors(
+                thumbColor = colors.primary,
+                activeTrackColor = colors.primary,
+                inactiveTrackColor = colors.surfaceVariant,
             ),
         )
     }

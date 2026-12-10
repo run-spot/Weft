@@ -724,6 +724,27 @@ private class MontageWeftDesignSystem(
     }
 
     @Composable
+    override fun slider(
+        value: Float,
+        onValueChange: (Float) -> Unit,
+        valueRange: ClosedFloatingPointRange<Float>,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        // The platform's own control, where this system's slider is the design language: on iOS 26
+        // and newer that is a UIKit slider above the Compose canvas whose knob turns to glass under
+        // the finger, and every other platform and system version keeps the Compose track below.
+        if (WeftNativeSlider(value, onValueChange, valueRange, modifier, enabled)) return
+        MontageSlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            modifier = modifier,
+            enabled = enabled,
+        )
+    }
+
+    @Composable
     override fun card(
         modifier: Modifier,
         onClick: (() -> Unit)?,

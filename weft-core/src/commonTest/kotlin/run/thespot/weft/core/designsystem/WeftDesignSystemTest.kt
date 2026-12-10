@@ -752,6 +752,79 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun weftSliderCarriesItsValueRangeAndReportsEveryMove() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.sliderCalls = 0
+        var reported: Float? = null
+
+        compose {
+            WeftApp(weft) {
+                WeftSlider(
+                    value = 250f,
+                    onValueChange = { reported = it },
+                    valueRange = 100f..500f,
+                )
+            }
+        }
+
+        assertEquals(1, textSink.sliderCalls)
+        assertEquals(250f, textSink.lastSliderValue)
+        assertEquals(100f..500f, textSink.lastSliderValueRange)
+        assertEquals(true, textSink.lastSliderEnabled)
+        textSink.lastSliderOnValueChange?.invoke(400f)
+        assertEquals(400f, reported)
+    }
+
+    @Test
+    fun aSliderPinsAValueOutsideItsRangeToTheNearestEnd() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        compose {
+            WeftApp(weft) {
+                WeftSlider(value = 20f, onValueChange = {}, valueRange = 100f..500f)
+            }
+        }
+        assertEquals(100f, textSink.lastSliderValue)
+
+        compose {
+            WeftApp(weft) {
+                WeftSlider(value = 900f, onValueChange = {}, valueRange = 100f..500f)
+            }
+        }
+        assertEquals(500f, textSink.lastSliderValue)
+
+        compose {
+            WeftApp(weft) {
+                WeftSlider(value = Float.NaN, onValueChange = {}, valueRange = 100f..500f)
+            }
+        }
+        assertEquals(100f, textSink.lastSliderValue)
+    }
+
+    @Test
+    fun aSliderWithAnEmptyOrReversedRangeFails() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        val empty = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftSlider(value = 5f, onValueChange = {}, valueRange = 5f..5f)
+                }
+            }
+        }
+        val reversed = assertFailsWith<IllegalArgumentException> {
+            compose {
+                WeftApp(weft) {
+                    WeftSlider(value = 5f, onValueChange = {}, valueRange = 9f..1f)
+                }
+            }
+        }
+
+        assertTrue(empty.message.orEmpty().contains("valueRange"))
+        assertTrue(reversed.message.orEmpty().contains("valueRange"))
+    }
+
+    @Test
     fun aStateViewCarriesBothTextsAndBothActions() {
         val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
         textSink.stateViewCalls = 0
@@ -1133,6 +1206,11 @@ private class RecordingTextSink {
     var lastButtonEnabled: Boolean? = null
     var lastButtonVariant: WeftButtonVariant? = null
     var lastButtonOnClick: (() -> Unit)? = null
+    var sliderCalls: Int = 0
+    var lastSliderValue: Float? = null
+    var lastSliderValueRange: ClosedFloatingPointRange<Float>? = null
+    var lastSliderEnabled: Boolean? = null
+    var lastSliderOnValueChange: ((Float) -> Unit)? = null
 }
 
 private val textSink: RecordingTextSink = RecordingTextSink()
@@ -1392,6 +1470,21 @@ private class FakeDesignSystem(
         modifier: Modifier,
         enabled: Boolean,
     ): Unit = Unit
+
+    @Composable
+    override fun slider(
+        value: Float,
+        onValueChange: (Float) -> Unit,
+        valueRange: ClosedFloatingPointRange<Float>,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        textSink.sliderCalls += 1
+        textSink.lastSliderValue = value
+        textSink.lastSliderValueRange = valueRange
+        textSink.lastSliderEnabled = enabled
+        textSink.lastSliderOnValueChange = onValueChange
+    }
 
     @Composable
     override fun card(

@@ -416,6 +416,7 @@ Weft component → what remains). The load-bearing facts:
 | Top bar with large title + subtitle + badges | `WeftTopBar` (56dp single-line on Montage, leaf default elsewhere) | Large title is content; badges/selectors need composition or a new `WeftTopBar` overload |
 | Bottom navigation | `WeftBottomNavigation(items = 2..5, selectedIndex, onSelect)` + `WeftNavItem(label, icon: ImageVector, badge)` | the app supplies the vectors; Weft has no icon set |
 | Sticky CTA | `WeftScaffold(bottomBar = …)` | fine today; the inset padding around the bar is leaf-specific |
+| Range (radius, volume, price ceiling) | `WeftSlider(value, onValueChange, valueRange)` — the caller owns the value and the range | continuous only, no steps; a value outside the range is drawn at the nearest end |
 | List row | `WeftListItem(headline, supporting, leading, trailing, showsChevron, divider, onClick)` | the row carries its own 20dp content inset, chevron and separator, and the headline is one line |
 | Chip / segmented control | `WeftChip(label, selected, onClick)` and `WeftSegmentedControl(options = 2..5, selectedIndex, onSelect, enabled)`; the installed leaf draws the press state | a chip can be left unset, a segment always has one selected; both take titles only |
 | Persistent sheet over a map | `WeftPersistentSheet(expanded, onExpandedChange, peekHeight, content)` | v1 has no scrim, outside tap or back interception, and its drag competes with a scrolling child |

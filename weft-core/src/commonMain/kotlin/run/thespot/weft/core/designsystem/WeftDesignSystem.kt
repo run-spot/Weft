@@ -271,6 +271,27 @@ public interface WeftDesignSystem {
         enabled: Boolean,
     )
 
+    /**
+     * Draws one continuous value on [valueRange], with [value] current.
+     *
+     * The caller owns the value: every move reports the new value through [onValueChange] and the
+     * control draws the value it was given. The range is part of the contract because a platform's
+     * own control needs its bounds before it can draw a position (`UISlider`'s `minimumValue` and
+     * `maximumValue`), and a position without them means nothing.
+     *
+     * An implementation on a system whose own control is the design language may draw that control
+     * instead of its Compose shape; whether it does is the platform's choice, and [WeftSlider]'s KDoc
+     * states what the current leaves do.
+     */
+    @Composable
+    public fun slider(
+        value: Float,
+        onValueChange: (Float) -> Unit,
+        valueRange: ClosedFloatingPointRange<Float>,
+        modifier: Modifier,
+        enabled: Boolean,
+    )
+
     /** Draws a container for related content, optionally clickable. */
     @Composable
     public fun card(
