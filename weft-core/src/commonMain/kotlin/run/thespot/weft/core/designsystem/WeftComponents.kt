@@ -195,24 +195,34 @@ public fun WeftTopBar(
  * A trailing control can open a menu instead of running an action: pass [WeftTopBarItem.menu] and the
  * control is the screen's overflow (`⋯`), which the platform draws as its own menu where it has one.
  *
+ * A screen that names itself in two lines passes [subtitle]: the bar draws it under the title at the
+ * caption size, one line, and the bar grows to fit it. A blank line is rejected here rather than
+ * drawn, because the height rule reads whether a subtitle is present.
+ *
  * On iOS 26 the bar is the system's Liquid Glass material; elsewhere it is the design system's own
  * row, drawn from the same items. A screen that needs an arbitrary composable in the bar keeps
  * [WeftTopBar] with slots.
  *
  * @param leading the leading control, or `null` for none.
  * @param actions trailing controls, in the order listed, laid out from the trailing end.
+ * @param subtitle the second line under the title, or `null` for a single-line bar.
  */
 @Composable
 public fun WeftTopBar(
     title: String,
     leading: WeftTopBarItem?,
     actions: List<WeftTopBarItem> = emptyList(),
+    subtitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    require(subtitle == null || subtitle.isNotBlank()) {
+        "A Weft top bar subtitle must not be blank; pass null for a single-line bar."
+    }
     designSystem().topBar(
         title = title,
         leading = leading,
         actions = actions,
+        subtitle = subtitle,
         modifier = modifier,
     )
 }

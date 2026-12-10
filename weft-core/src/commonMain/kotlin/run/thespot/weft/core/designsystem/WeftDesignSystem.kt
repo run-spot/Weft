@@ -323,14 +323,27 @@ public interface WeftDesignSystem {
      * menu is the design system's own popup on every platform whose bar is Compose, and a `UIMenu`
      * on the iOS glass bar, whose controls UIKit draws.
      *
+     * A bar can carry a second line under the title: pass [subtitle] and the bar draws it under
+     * [title] at the caption size in the supporting colour, one line with an ellipsis. The line is
+     * plain text rather than a slot or annotated text because the platform draws it as its own
+     * label — a second `UILabel` on the iOS glass bar — so a composable cannot cross that boundary,
+     * and one line is what a system navigation bar keeps. A bar with a subtitle is taller than a
+     * bar without one; the leaf owns the number, and the platform's own bar keeps its own.
+     *
+     * A blank subtitle is not the same as none: the height rule reads presence, so a whitespace-only
+     * line would leave a bar that is neither shape. The entry points that build the bar reject it,
+     * and a caller with nothing to say passes `null`.
+     *
      * @param leading the leading control, normally back, or `null` for none.
      * @param actions trailing controls, laid out from the trailing end in the order given.
+     * @param subtitle the second line under [title], or `null` for a single-line bar.
      */
     @Composable
     public fun topBar(
         title: String,
         leading: WeftTopBarItem?,
         actions: List<WeftTopBarItem> = emptyList(),
+        subtitle: String? = null,
         modifier: Modifier,
     )
 

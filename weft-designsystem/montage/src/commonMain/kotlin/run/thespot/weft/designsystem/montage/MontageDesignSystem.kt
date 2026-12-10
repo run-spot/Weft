@@ -773,6 +773,7 @@ private class MontageWeftDesignSystem(
     ) {
         MontageTopBarRow(
             title = title,
+            subtitle = null,
             modifier = modifier,
             navigationIcon = navigationIcon,
             actions = actions,
@@ -789,12 +790,14 @@ private class MontageWeftDesignSystem(
         title: String,
         leading: WeftTopBarItem?,
         actions: List<WeftTopBarItem>,
+        subtitle: String?,
         modifier: Modifier,
     ) {
-        if (WeftGlassTopBar(title, leading, actions, modifier)) return
+        if (WeftGlassTopBar(title, leading, actions, subtitle, modifier)) return
         val leadingItem = leading
         MontageTopBarRow(
             title = title,
+            subtitle = subtitle,
             modifier = modifier,
             navigationIcon = if (leadingItem == null) {
                 null
@@ -845,11 +848,15 @@ private class MontageWeftDesignSystem(
 @Composable
 private fun MontageTopBarRow(
     title: String,
+    subtitle: String?,
     modifier: Modifier,
     navigationIcon: (@Composable () -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = DesignSystemTheme.colors
+    // The contract rejects a blank subtitle; a leaf that receives one anyway draws a single line
+    // rather than a bar that is tall for nothing.
+    val line = subtitle?.takeIf { value -> value.isNotBlank() }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -857,19 +864,35 @@ private fun MontageTopBarRow(
             .windowInsetsPadding(WantedTopAppBarDefaults.windowInsets)
             // A fixed height instead of heightIn(min = …): the slots are measured against a
             // bounded bar, so a child that wants to fill its slot cannot grow the bar.
-            .height(56.dp)
+            .height(montageTopBarHeight(line))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         navigationIcon?.invoke()
-        BasicText(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = DesignSystemTheme.typography.title1Bold.copy(color = colors.labelNormal),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // The title and its subtitle are one accessibility element: a reader hears "Title, subtitle"
+        // once instead of a header followed by a stray second label.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .semantics(mergeDescendants = true) {},
+        ) {
+            BasicText(
+                text = title,
+                style = DesignSystemTheme.typography.title1Bold.copy(color = colors.labelNormal),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (line != null) {
+                BasicText(
+                    text = line,
+                    style = DesignSystemTheme.typography.caption1Regular
+                        .copy(color = colors.labelAlternative),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         actions()
     }
 }

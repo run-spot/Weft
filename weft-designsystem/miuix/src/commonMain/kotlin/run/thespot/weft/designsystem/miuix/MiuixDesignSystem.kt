@@ -715,24 +715,25 @@ private class MiuixWeftDesignSystem(
     /**
      * Miuix has no native bar material, so the data bar is the same [MiuixTopAppBar] the slot
      * version draws, with each item rendered as an icon button.
+     *
+     * Miuix's own bar takes a `subtitle`, so the second line is the leaf's: it is drawn under the
+     * title in Miuix's supporting colour, at Miuix's caption size, and the bar keeps its own height.
+     * An empty subtitle is Miuix's "no subtitle", which is why the contract rejects a blank one.
      */
     @Composable
     override fun topBar(
         title: String,
         leading: WeftTopBarItem?,
         actions: List<WeftTopBarItem>,
+        subtitle: String?,
         modifier: Modifier,
     ) {
         val leadingItem = leading
-        val leadingSlot: (@Composable () -> Unit)? = if (leadingItem == null) {
-            null
-        } else {
-            { TopBarItemButton(leadingItem) }
-        }
-        topBar(
+        MiuixTopAppBar(
             title = title,
+            subtitle = subtitle.orEmpty(),
             modifier = modifier,
-            navigationIcon = leadingSlot,
+            navigationIcon = { leadingItem?.let { TopBarItemButton(it) } },
             actions = {
                 actions.forEach { item -> TopBarItemButton(item) }
             },

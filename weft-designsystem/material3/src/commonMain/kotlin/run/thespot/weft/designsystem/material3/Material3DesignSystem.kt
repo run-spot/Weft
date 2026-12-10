@@ -715,7 +715,7 @@ private class Material3WeftDesignSystem(
         actions: @Composable RowScope.() -> Unit,
     ) {
         TopAppBar(
-            title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
+            title = { TopBarTitle(title = title, subtitle = null) },
             modifier = modifier,
             navigationIcon = { navigationIcon?.invoke() },
             actions = actions,
@@ -724,7 +724,10 @@ private class Material3WeftDesignSystem(
 
     /**
      * Material 3 has no native bar material, so the data bar is the same [TopAppBar] the slot
-     * version draws, with each item rendered as an icon button.
+     * version draws, with each item rendered as an icon button and a subtitle under the title.
+     *
+     * The bar keeps Material's own height: `TopAppBar` measures its title slot, so the two-line
+     * title makes it taller by one caption line rather than by a number this leaf imposes.
      */
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -732,22 +735,42 @@ private class Material3WeftDesignSystem(
         title: String,
         leading: WeftTopBarItem?,
         actions: List<WeftTopBarItem>,
+        subtitle: String?,
         modifier: Modifier,
     ) {
         val leadingItem = leading
-        val leadingSlot: (@Composable () -> Unit)? = if (leadingItem == null) {
-            null
-        } else {
-            { TopBarItemButton(leadingItem) }
-        }
-        topBar(
-            title = title,
+        TopAppBar(
+            title = { TopBarTitle(title = title, subtitle = subtitle) },
             modifier = modifier,
-            navigationIcon = leadingSlot,
+            navigationIcon = { leadingItem?.let { TopBarItemButton(it) } },
             actions = {
                 actions.forEach { item -> TopBarItemButton(item) }
             },
         )
+    }
+
+    /**
+     * The bar's title, with the subtitle under it when there is one, in Material's own type.
+     *
+     * The two lines are one accessibility element: a reader hears "Title, subtitle" instead of a header
+     * followed by a stray label.
+     */
+    @Composable
+    private fun TopBarTitle(title: String, subtitle: String?) {
+        Column(
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+        ) {
+            Text(text = title, style = MaterialTheme.typography.titleLarge)
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 
     @Composable

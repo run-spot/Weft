@@ -42,12 +42,16 @@ import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassTopBarV
  * it, so its rows, its material and its dismissal are the system's, and the Kotlin side only says
  * which row was chosen. The rows travel one call at a time, like the controls, and each row keeps its
  * label, its enabled and destructive state, its selected state, and its rasterized icon.
+ *
+ * A [subtitle] travels the same way: it is a string and a point size rather than a composable,
+ * because the line is a second `UILabel` inside the material and the bar reserves its height for it.
  */
 @Composable
 internal actual fun WeftGlassTopBar(
     title: String,
     leading: WeftTopBarItem?,
     actions: List<WeftTopBarItem>,
+    subtitle: String?,
     modifier: Modifier,
 ): Boolean {
     val latestLeading by rememberUpdatedState(leading)
@@ -95,11 +99,15 @@ internal actual fun WeftGlassTopBar(
     // to 20 sp rather than handing UIKit a NaN point size.
     val titleSize = typography.title1Bold.fontSize.value
         .takeIf { size -> size.isFinite() && size > 0f } ?: 20f
+    // The subtitle is the bar's caption role, with the same guard against a token that carries no
+    // size of its own.
+    val subtitleSize = typography.caption1Regular.fontSize.value
+        .takeIf { size -> size.isFinite() && size > 0f } ?: 12f
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(MontageTopBarHeight + topInset),
+            .height(montageTopBarHeight(subtitle) + topInset),
     ) {
         Box(
             modifier = Modifier
@@ -118,8 +126,11 @@ internal actual fun WeftGlassTopBar(
                 view.updateTextWithTitle(
                     title,
                     titleSize.toDouble(),
+                    subtitle,
+                    subtitleSize.toDouble(),
                     topInset.value.toDouble(),
                     colors.labelNormal.toUiColor(),
+                    colors.labelAlternative.toUiColor(),
                 )
                 view.updateLeadingWithIcon(
                     leadingImage,

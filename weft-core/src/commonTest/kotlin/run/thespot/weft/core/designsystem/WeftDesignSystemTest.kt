@@ -490,6 +490,88 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun weftTopBarCarriesASubtitleToTheDesignSystem() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.topBarCalls = 0
+        textSink.slotTopBarCalls = 0
+        textSink.lastTopBarSubtitle = null
+
+        compose {
+            WeftApp(weft) {
+                WeftTopBar(
+                    title = "Settings",
+                    leading = null,
+                    subtitle = "Apple 계정, 구독, 결제",
+                )
+            }
+        }
+
+        // The second line travels in the same call as the items, and only the data bar draws it:
+        // a bar with a subtitle never reaches the slot version.
+        assertEquals(1, textSink.topBarCalls)
+        assertEquals(0, textSink.slotTopBarCalls)
+        assertEquals("Apple 계정, 구독, 결제", textSink.lastTopBarSubtitle)
+    }
+
+    @Test
+    fun weftTopBarWithoutASubtitlePassesNoSecondLine() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.topBarCalls = 0
+        textSink.lastTopBarSubtitle = "stale"
+
+        compose {
+            WeftApp(weft) {
+                WeftTopBar(title = "Design systems", leading = null)
+            }
+        }
+
+        // The default is the bar a 0.8.x caller already has: no second line, not an empty one.
+        assertEquals(1, textSink.topBarCalls)
+        assertNull(textSink.lastTopBarSubtitle)
+    }
+
+    @Test
+    fun weftTopBarRejectsABlankSubtitle() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+
+        // A blank line is not "no subtitle": the bar's height rule reads whether one is there, so
+        // the two would draw different bars for the same tree.
+        fun rejects(subtitle: String) {
+            assertFailsWith<IllegalArgumentException> {
+                compose {
+                    WeftApp(weft) {
+                        WeftTopBar(title = "Settings", leading = null, subtitle = subtitle)
+                    }
+                }
+            }
+        }
+
+        rejects("")
+        rejects(" ")
+    }
+
+    @Test
+    fun weftTopBarSlotOverloadKeepsItsTitleOnlyShape() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.slotTopBarCalls = 0
+        textSink.topBarCalls = 0
+
+        compose {
+            WeftApp(weft) {
+                WeftTopBar(title = "Cart") {
+                    WeftText("An arbitrary composable in the bar")
+                }
+            }
+        }
+
+        // The slot bar has no subtitle by design: a composable slot cannot cross into the platform's
+        // own material, so a screen that needs one composes it, and a screen that needs a second
+        // line passes data to the other overload.
+        assertEquals(1, textSink.slotTopBarCalls)
+        assertEquals(0, textSink.topBarCalls)
+    }
+
+    @Test
     fun topBarItemRequiresAnActionOrAMenu() {
         // A control that neither runs something nor opens anything would be a tap that does nothing.
         assertFailsWith<IllegalArgumentException> {
@@ -1168,9 +1250,11 @@ private class RecordingTextSink {
     var lastActionSheetCancelLabel: String? = null
     var lastActionSheetAnchor: Rect? = null
     var topBarCalls: Int = 0
+    var slotTopBarCalls: Int = 0
     var lastTopBarTitle: String? = null
     var lastTopBarLeading: WeftTopBarItem? = null
     var lastTopBarActions: List<WeftTopBarItem>? = null
+    var lastTopBarSubtitle: String? = null
     var listItemCalls: Int = 0
     var lastListItemHeadline: String? = null
     var lastListItemSupporting: String? = null
@@ -1499,19 +1583,23 @@ private class FakeDesignSystem(
         modifier: Modifier,
         navigationIcon: (@Composable () -> Unit)?,
         actions: @Composable RowScope.() -> Unit,
-    ): Unit = Unit
+    ) {
+        textSink.slotTopBarCalls += 1
+    }
 
     @Composable
     override fun topBar(
         title: String,
         leading: WeftTopBarItem?,
         actions: List<WeftTopBarItem>,
+        subtitle: String?,
         modifier: Modifier,
     ) {
         textSink.topBarCalls += 1
         textSink.lastTopBarTitle = title
         textSink.lastTopBarLeading = leading
         textSink.lastTopBarActions = actions
+        textSink.lastTopBarSubtitle = subtitle
     }
 
     @Composable
