@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -16,6 +17,7 @@ import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftApp
 import run.thespot.weft.core.designsystem.WeftButton
 import run.thespot.weft.core.designsystem.WeftButtonVariant
+import run.thespot.weft.core.designsystem.WeftSwitch
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.demo.core.DemoCard
@@ -25,6 +27,7 @@ import run.thespot.weft.demo.core.DemoDetailRoute
 import run.thespot.weft.demo.core.DemoPage
 import run.thespot.weft.demo.core.DemoValueRow
 import run.thespot.weft.navigation.WeftNavController
+import run.thespot.weft.navigation.WeftNavMotion
 
 /**
  * The navigation tour.
@@ -97,6 +100,35 @@ internal fun NavigationDemoScreen(
                     onClick = { controller.replaceAll(DemoCatalogRoute) },
                     modifier = Modifier.weight(1f),
                     variant = WeftButtonVariant.Secondary,
+                )
+            }
+        }
+
+        DemoCard(
+            title = "Transition spike",
+            caption = "The host's motion, and whether a scene's bar is told it is leaving. Record one " +
+                "push, one pop and one edge swipe per combination: a bar drawn as a platform view " +
+                "cannot scale with a scene that is on its way out, and the glass bars are exactly that.",
+        ) {
+            WeftNavMotion.entries.forEach { motion ->
+                val selected = DemoNavTransitionSpike.motion == motion
+                WeftButton(
+                    text = motion.name,
+                    onClick = { DemoNavTransitionSpike.motion = motion },
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = if (selected) WeftButtonVariant.Primary else WeftButtonVariant.Secondary,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WeftText(
+                    text = "bar leaves with scene",
+                    role = WeftTextRole.Label,
+                    modifier = Modifier.weight(1f),
+                )
+                WeftSwitch(
+                    checked = DemoNavTransitionSpike.barLeavesWithScene,
+                    onCheckedChange = { DemoNavTransitionSpike.barLeavesWithScene = it },
                 )
             }
         }

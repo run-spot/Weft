@@ -2,6 +2,8 @@
 
 package run.thespot.weft.designsystem.montage
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,11 +17,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
+import run.thespot.weft.core.designsystem.LocalWeftBarLeavingScene
 import run.thespot.weft.core.designsystem.WeftTopBarItem
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassTopBarView
 
@@ -104,6 +108,17 @@ internal actual fun WeftGlassTopBar(
     val subtitleSize = typography.caption1Regular.fontSize.value
         .takeIf { size -> size.isFinite() && size > 0f } ?: 12f
 
+    // A glass bar is a platform view above the Compose canvas, so a scene's transition cannot fade
+    // it the way it fades a Compose row. When the host says this scene is leaving, the bar fades
+    // itself: the animated value goes on the gradient Compose draws and on the view's own alpha,
+    // which is the one property UIKit still applies to an interop view.
+    val leavingScene = LocalWeftBarLeavingScene.current
+    val sceneExitAlpha by animateFloatAsState(
+        targetValue = if (leavingScene) 0f else 1f,
+        animationSpec = tween(durationMillis = WeftGlassBarSceneExitMillis),
+        label = "weftGlassTopBarSceneExit",
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -112,6 +127,9 @@ internal actual fun WeftGlassTopBar(
         Box(
             modifier = Modifier
                 .matchParentSize()
+                // The gradient is Compose's, so it fades on its own; the material above it is the
+                // view's, and its alpha is set from the same value below.
+                .graphicsLayer { alpha = sceneExitAlpha }
                 .background(
                     Brush.verticalGradient(
                         0f to colors.backgroundNormalNormal.copy(alpha = 0.85f),
@@ -123,6 +141,7 @@ internal actual fun WeftGlassTopBar(
             factory = { bar },
             modifier = Modifier.matchParentSize(),
             update = { view ->
+                view.alpha = sceneExitAlpha.toDouble()
                 view.updateTextWithTitle(
                     title,
                     titleSize.toDouble(),

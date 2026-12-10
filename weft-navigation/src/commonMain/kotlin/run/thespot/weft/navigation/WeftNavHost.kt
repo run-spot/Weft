@@ -37,6 +37,9 @@ import kotlinx.serialization.modules.polymorphic
  * @param controller optional controller made available to feature entries by dependency injection.
  * @param configuration saved-state configuration, defaulted from the feature route contributions.
  * @param entryDecorators decorators applied to every navigation entry.
+ * @param motion the motion this host uses between scenes; the transition spike's switch.
+ * @param barLeavesWithScene provides [run.thespot.weft.core.designsystem.LocalWeftBarLeavingScene]
+ *   from the running transition, so a bar a leaf draws as a platform view can leave with its scene.
  * @param transitionSpec transition used when a route is pushed.
  * @param popTransitionSpec transition used when a route is popped.
  * @param predictivePopTransitionSpec transition used for predictive back gestures.
@@ -50,12 +53,22 @@ public fun WeftNavHost(
     controller: WeftNavController? = null,
     configuration: SavedStateConfiguration = remember(entries) { weftNavConfiguration(entries) },
     entryDecorators: List<NavEntryDecorator<NavKey>> = weftDefaultEntryDecorators(),
-    transitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = WeftNavTransitions.pushSpec,
-    popTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = WeftNavTransitions.popSpec,
-    predictivePopTransitionSpec: WeftPredictivePopTransitionSpec = weftPlatformPredictivePopTransitionSpec(),
+    motion: WeftNavMotion = WeftNavMotion.PlatformDefault,
+    barLeavesWithScene: Boolean = false,
+    transitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform =
+        WeftNavTransitions.pushSpecFor(motion),
+    popTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform =
+        WeftNavTransitions.popSpecFor(motion),
+    predictivePopTransitionSpec: WeftPredictivePopTransitionSpec =
+        WeftNavTransitions.predictivePopSpecFor(motion),
     onBack: () -> Unit = {},
 ): Unit {
     val backStack = rememberNavBackStack(configuration, startRoute)
+    // The spike's bar signal is a decorator rather than a host parameter every screen has to carry:
+    // a screen keeps drawing its own bar, and the decorator tells it when its scene is leaving.
+    val decorators = remember(entryDecorators, barLeavesWithScene) {
+        if (barLeavesWithScene) entryDecorators + weftBarSceneExitDecorator() else entryDecorators
+    }
 
     DisposableEffect(controller, backStack) {
         controller?.attach(backStack)
@@ -78,7 +91,7 @@ public fun WeftNavHost(
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
-        entryDecorators = entryDecorators,
+        entryDecorators = decorators,
         onBack = {
             if (backStack.size > 1) backStack.removeLastOrNull()
             onBack()
