@@ -39,8 +39,8 @@ kotlin {
             // The demo contract, Weft components, navigation routes, and Koin annotations all come
             // from :demo-core, so a feature module names only the capabilities it demonstrates.
             api(project(":demo-core"))
-            implementation("run.thespot.weft:weft-gps:0.8.0")
-            implementation("run.thespot.weft:weft-bluetooth:0.8.0")
+            implementation("run.thespot.weft:weft-gps:0.9.0")
+            implementation("run.thespot.weft:weft-bluetooth:0.9.0")
         }
         androidMain.dependencies {
             // The demo asks for the runtime permissions itself; the leaves only check the grant.

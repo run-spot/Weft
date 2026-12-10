@@ -305,7 +305,7 @@ Chip (filter/selection, group of 2+) from Action Button (executes an action) —
 Weft today: `WeftSegmentedControl(options, selectedIndex, onSelect)` draws two to five titled
 segments as one pill with the caller owning the index, and on iOS 26 the system draws its own
 `UISegmentedControl` in that place. A set the screen may leave unset stays `WeftChip`; a range is
-`WeftSlider` (arrives with `0.9.0`), continuous only.
+`WeftSlider`, continuous only.
 
 ### 4.4 Korean-specific form facts
 

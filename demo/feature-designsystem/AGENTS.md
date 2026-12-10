@@ -19,7 +19,7 @@ the bar's overflow menu. Nothing on the page names a library component directly;
 
 The tour is also the demo's evidence for the iOS 26 presentations: `WeftTopBar` (every screen),
 `WeftBottomNavigation`, `WeftButtonVariant.Glass`, `WeftBottomSheet`, `WeftActionSheet`,
-`WeftAlertDialog`/`WeftConfirmDialog`, `WeftSegmentedControl` and (from `0.9.0`) `WeftSlider` are
+`WeftAlertDialog`/`WeftConfirmDialog`, `WeftSegmentedControl` and `WeftSlider` are
 the same `Weft*` calls on every platform, and Montage swaps in the system's own control where the
 platform has one (see `docs/architecture/apple-interop.md`).
 
