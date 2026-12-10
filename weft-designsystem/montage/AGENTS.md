@@ -25,8 +25,9 @@ every other platform and every earlier iOS version keeps the Compose component i
   (`WantedListCell`), chips (`WantedChip`), skeletons (`WantedSkeletonRectangle`), the empty-state
   view (`WantedFallbackView`), the bottom navigation (a 56 dp strip over
   `WantedBottomAppBarDefaults.windowInsets`, icons drawn with `rememberVectorPainter`, or the iOS
-  glass bar), the scaffold, the bottom sheet, the action sheet, the dialog, the alert
-  (`MontageAlertBody`), and the snackbar.
+  glass bar, whose destination draws its `badge` as a 16 dp pill on the icon), the scaffold, the
+  bottom sheet, the action sheet, the segmented control (`WeftNativeSegmentedControl`, the system's
+  own on iOS 26), the dialog, the alert (`MontageAlertBody`), and the snackbar.
 - The scaffold keeps the window safe area on its own container and hands the content each filled
   bar's measured height as padding on that side, so a top bar sits on the window's top edge over the
   status bar and a bottom bar on its bottom edge over the gesture bar, and content can run behind
@@ -49,6 +50,14 @@ every other platform and every earlier iOS version keeps the Compose component i
   padding and the 44 pt floor beside it. `WeftGlassButton.ios.kt` reserves the label's box with a
   transparent `BasicText` twin and lays the façade's button over exactly that box; the three other
   actuals answer `false` and the caller draws its `WantedOutlinedButton`.
+- `WeftNativeSegmentedControl.kt` (`commonMain`) is a hook that carries no material: it answers
+  `true` only on iOS 26 and newer, because that is the version whose system segmented control is
+  drawn in the same glass language as the platform's other controls, and `false` on iOS 16 to 25,
+  Android, Desktop and Web, which keep the Compose pill. `WeftNativeSegmentedControl.ios.kt` creates
+  a `UISegmentedControl` directly, with no façade and no strong link, because its header carries no
+  iOS 26 symbol; every other actual answers `false`. Both paths reserve
+  `MontageSegmentedControlHeight` (32 dp) so the content under the control does not move when the
+  system changes.
 - `WeftNativeActionSheet.kt` (`commonMain`) declares the action sheet's hook, which is not a glass
   hook: it answers `true` on every iOS version and `false` on Android, Desktop and Web, and the iOS
   actual also answers `false` when the composition is not in a window yet. It receives the rows as
@@ -58,8 +67,11 @@ every other platform and every earlier iOS version keeps the Compose component i
 - `iosInterop/WeftGlassKit` is the Objective-C-visible Swift façade. `WeftGlassBar` owns the
   `UIGlassEffect` material, the destination views, their taps, and their accessibility elements, and
   exposes `hasGlass`, `heightWithBottomInset:`, `resetItems`,
-  `appendItemWithLabel:icon:isEnabled:`, and
+  `appendItemWithLabel:icon:isEnabled:badge:`, `updateBadgeWithContainerColor:contentColor:`, and
   `updateSelectionWithIndex:tintColor:selectedTintColor:disabledTintColor:fontSize:bottomInset:`.
+  The badge is the bar's own 16 pt pill because this surface is not a `UITabBar` and has no
+  `badgeValue`; its geometry lives in the UIKit-free `WeftGlassBarBadgeMetrics`, so `swift test`
+  covers the anchoring and the width on a macOS host.
   Its geometry lives in the UIKit-free `WeftGlassBarMetrics`: on iOS 26 the material is the system's
   floating capsule (62 pt tall, 21 pt above the window edge, centred and narrowed to its
   destinations at a 21 pt minimum side inset, 4 pt inset around a 54 pt item), and

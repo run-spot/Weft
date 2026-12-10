@@ -10,8 +10,24 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10 · `weft-bom:2026.12.9`
+
+A minor release: three additions next to the existing APIs — a top bar menu, a destination badge,
+and a segmented control — with one constructor widened (`WeftTopBarItem`, whose `onClick` becomes
+nullable) and no removal, rename or signature change, so a 0.7.x caller keeps compiling.
+
 ### Added
 
+- **`weft-core` / `weft-designsystem`** — `WeftNavItem` takes a `badge: String? = null`: a short
+  mark drawn on the destination's icon for a count the screen already knows ("3", "99+", "N").
+  The value is display text rather than a number because the native paths take text — UIKit's
+  `badgeValue` is a `String` it draws as given — so the screen keeps any wording, cap, or rounding
+  and the bar never parses it. A screen reader announces it with the label: the iOS glass bar sets
+  `accessibilityValue`, and the Compose bars set a state description. Material 3 and MIUIX draw the
+  mark with their own `Badge` on the item's icon; the Montage Compose bar draws a 16 dp pill in the
+  leaf's error colour, and the iOS 26 glass bar draws the same pill in `WeftGlassKit`. **Contract
+  change: minor (0.8.0), source compatible and binary incompatible** — the added default widens
+  `copy` and `componentN` without breaking a source that builds the item.
 - **`weft-core` / `weft-designsystem`** — `WeftSegmentedControl(options, selectedIndex, onSelect,
   modifier, enabled)` draws two to five mutually exclusive titles as one pill, with the caller
   owning the selection: a tap reports its index and the drawn index is the one passed back. The
@@ -55,16 +71,6 @@ existing APIs, with no removal, rename or signature change, so a 0.6.x caller ke
 
 ### Added
 
-- **`weft-core` / `weft-designsystem`** — `WeftNavItem` takes a `badge: String? = null`: a short
-  mark drawn on the destination's icon for a count the screen already knows ("3", "99+", "N").
-  The value is display text rather than a number because the native paths take text — UIKit's
-  `badgeValue` is a `String` it draws as given — so the screen keeps any wording, cap, or rounding
-  and the bar never parses it. A screen reader announces it with the label: the iOS glass bar sets
-  `accessibilityValue`, and the Compose bars set a state description. Material 3 and MIUIX draw the
-  mark with their own `Badge` on the item's icon; the Montage Compose bar draws a 16 dp pill in the
-  leaf's error colour, and the iOS 26 glass bar draws the same pill in `WeftGlassKit`. **Contract
-  change: minor (0.8.0), source compatible and binary incompatible** — the added default widens
-  `copy` and `componentN` without breaking a source that builds the item.
 - **`weft-core` / `weft-designsystem`** — `WeftAlertDialog` draws a modal alert with its content as
   data: `WeftAlertActionKind` (`Default`/`Cancel`/`Destructive`),
   `WeftAlertAction(label, onClick, kind, enabled, preferred)`,

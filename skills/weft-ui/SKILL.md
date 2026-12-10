@@ -63,7 +63,7 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | List row | `WeftListItem(headline, supporting, leading, trailing, showsChevron, divider, onClick)`; a static row passes `onClick = null` |
 | Choice | `WeftChip(label, selected, onClick, enabled)`; `selected` is also the accessibility state |
 | One of two to five | `WeftSegmentedControl(options, selectedIndex, onSelect, enabled)`: titles only, one is always selected, the caller owns the index, and iOS 26 draws the system `UISegmentedControl` in its place |
-| Range | `WeftSlider(value, onValueChange, valueRange, enabled)`: continuous only, the caller owns the value, a value outside the range is drawn at the nearest end, and iOS 26 draws the system `UISlider` in its place |
+| Range | `WeftSlider(value, onValueChange, valueRange, enabled)` (arrives with `0.9.0`): continuous only, the caller owns the value, a value outside the range is drawn at the nearest end, and iOS 26 draws the system `UISlider` in its place |
 | Loading | `WeftSkeleton(modifier)`; the caller sets size, count, and layout, and nothing is announced to a screen reader |
 | Empty/error state | `WeftStateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)` |
 | Bottom navigation | `WeftBottomNavigation(items: List<WeftNavItem>, selectedIndex, onSelect)`; two to five items, and `WeftNavItem(label, icon, enabled, badge)` takes the app's own `ImageVector` and an optional short `badge` ("3", "99+") the screen owns, which the bar draws on the icon and announces with the label |

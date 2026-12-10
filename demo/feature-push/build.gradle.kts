@@ -39,7 +39,7 @@ kotlin {
             // The demo contract, Weft components, navigation routes, and Koin annotations all come
             // from :demo-core, so a feature module names only the capabilities it demonstrates.
             api(project(":demo-core"))
-            implementation("run.thespot.weft:weft-push:0.7.0")
+            implementation("run.thespot.weft:weft-push:0.8.0")
         }
         androidMain.dependencies {
             // The demo asks for the POST_NOTIFICATIONS grant itself; the leaf only reads it.
