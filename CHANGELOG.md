@@ -10,6 +10,26 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+### Added
+
+- **`weft-core` / `weft-designsystem`** — `WeftSlider(value, onValueChange, valueRange,
+  modifier, enabled)` draws one continuous value on a range, with the caller owning the value: every
+  move reports a new value and the control draws the one it was given. The range is part of the
+  contract because a platform's own control needs its bounds before it can draw a position, and a
+  value outside it is drawn at the nearest end rather than rejected — the platform sliders pin their
+  value the same way. An empty or reversed range is a screen-design error and fails in `:weft-core`
+  before a leaf is reached. v1 has no steps: a discrete slider is a second shape, and iOS 26's tick
+  configuration for it is a type that exists only in that system. Montage, Material 3 and MIUIX each
+  draw it, and every leaf reports a `ProgressBarRangeInfo` to accessibility services. **Contract
+  addition: minor (0.9.0).**
+- **`weft-designsystem-montage`** — on iOS 26 and newer the slider is the system's `UISlider`, built
+  in `iosMain`: its two iOS 26 properties (`sliderStyle`, `trackConfiguration`) are both optional for
+  a continuous slider, so nothing here names an iOS 26 symbol and the knob's glass arrives with the
+  recompile instead of through the `WeftGlassKit` façade. The gate is the system version (iOS 26 and
+  newer); iOS 16 to 25, Android, Desktop and Web keep Montage's own 4 dp track and 20 dp thumb, which
+  is what the system's pre-glass shape is not. The control is created once per composition and
+  reports each move through a value-changed action; writing its value never sends one.
+
 ## [0.8.0] - 2026-12-10 · `weft-bom:2026.12.9`
 
 A minor release: three additions next to the existing APIs — a top bar menu, a destination badge,

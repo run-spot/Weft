@@ -31,6 +31,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftActionSheet
@@ -56,6 +57,7 @@ import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftPersistentSheet
 import run.thespot.weft.core.designsystem.WeftSegmentedControl
 import run.thespot.weft.core.designsystem.WeftSkeleton
+import run.thespot.weft.core.designsystem.WeftSlider
 import run.thespot.weft.core.designsystem.WeftStateView
 import run.thespot.weft.core.designsystem.WeftSurface
 import run.thespot.weft.core.designsystem.WeftSwitch
@@ -98,6 +100,7 @@ internal fun DesignSystemDemoScreen(
     val theme = LocalWeftTheme.current
     var fieldValue by remember { mutableStateOf("Weft is a KMP app framework") }
     var switchChecked by remember { mutableStateOf(true) }
+    var sliderProgress by remember { mutableStateOf(0.4f) }
     var sheetVisible by remember { mutableStateOf(false) }
     var dialogVisible by remember { mutableStateOf(false) }
     var alertVisible by remember { mutableStateOf(false) }
@@ -484,6 +487,28 @@ internal fun DesignSystemDemoScreen(
                     enabled = false,
                     onClick = {},
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            DemoCard(title = "Range") {
+                WeftSlider(
+                    value = sliderProgress,
+                    onValueChange = { sliderProgress = it },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                WeftText(
+                    text = "progress = ${(sliderProgress * 100).roundToInt()}% · the caller owns the value",
+                    role = WeftTextRole.Caption,
+                )
+                Spacer(Modifier.height(8.dp))
+                WeftSlider(
+                    value = 0.6f,
+                    onValueChange = {},
+                    valueRange = 0f..1f,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = false,
                 )
             }
 

@@ -197,6 +197,27 @@ Before integrating an SDK, validate:
 
 Keep the package dependency, `.swiftpm-locks/default/swiftImport/Package.resolved`, and generated linkage package with the KMP bridge source. Kakao's package contains SDK assets; verify the generated `KakaoMapsSDK-SPM_KakaoMapsSDK-SPM.bundle/assets/KakaoMapsSDKBundle.plist` in the built app. The consuming application depends on the approved Weft bridge artifact, not directly on the vendor SDK package. For Gradle/KMP consumers, verify that the selected Kotlin Gradle Plugin propagates and resolves the bridge's transitive SwiftPM dependency when linking the consumer's native framework.
 
+### The iOS 26 slider
+
+The slider takes the opposite decision from the bottom bar and the button: `WeftSlider` does not
+reach the `WeftGlassKit` façade at all. `UISlider.h` adds exactly two iOS 26 properties —
+`sliderStyle` (which only chooses a thumbless playback shape) and `trackConfiguration` (ticks, a
+neutral value, an enabled sub-range) — and a continuous slider needs neither, so the control can be
+created in `iosMain` the way the segmented control is, with no iOS 26 stamp and therefore no strong
+link to guard against. The glass is what the SDK paints on a recompiled app: the knob turns to a
+glass bead under the finger. The gate is the system version (`NSProcessInfo` against 26.0); iOS 16
+to 25 keeps the Compose track, because the pre-glass system shape is not Montage's.
+
+The control is created once per composition so its touches survive recomposition, and each move
+arrives through a `UIControlEventValueChanged` `UIAction` handler. Writing `value` from the update
+block never sends that event, so a caller that stores the value it is handed cannot hear its own
+write as a second move; the holder also remembers the value it last reported so a caller that
+rounds or snaps does not fight UIKit for the thumb.
+
+A `steps` value is the one thing that will need the façade: it maps to
+`UISliderTrackConfiguration.configuration(numberOfTicks:)`, whose type exists only in iOS 26, so the
+Swift side would own the configuration and expose plain numbers to Kotlin.
+
 ## The iOS 26 bottom sheet
 
 `:weft-designsystem:montage` also takes the bottom sheet from UIKit on iOS 26: `WeftBottomSheet`

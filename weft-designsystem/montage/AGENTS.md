@@ -58,6 +58,13 @@ every other platform and every earlier iOS version keeps the Compose component i
   iOS 26 symbol; every other actual answers `false`. Both paths reserve
   `MontageSegmentedControlHeight` (32 dp) so the content under the control does not move when the
   system changes.
+- `WeftNativeSlider.kt` (`commonMain`) declares the slider's system-control hook, with
+  `MontageSlider.kt` beside it holding the Compose track (a 4 dp track, a 20 dp thumb, and the
+  32 dp height both paths reserve). `WeftNativeSlider.ios.kt` creates a `UISlider` when the system is
+  iOS 26 or newer; the three other actuals answer `false`. Like the segmented control this one is
+  built in Kotlin rather than in the Swift façade: a continuous slider needs neither of the two iOS 26
+  properties, so no iOS 26 stamp is referenced and the knob's glass is what the SDK paints on a
+  recompile.
 - `WeftNativeActionSheet.kt` (`commonMain`) declares the action sheet's hook, which is not a glass
   hook: it answers `true` on every iOS version and `false` on Android, Desktop and Web, and the iOS
   actual also answers `false` when the composition is not in a window yet. It receives the rows as
@@ -128,6 +135,10 @@ every other platform and every earlier iOS version keeps the Compose component i
 - Never reference `UIGlassEffect` (or any other iOS 26 symbol) from Kotlin. A Kotlin reference is
   strongly linked and crashes the app at launch on iOS 16 to 25; availability belongs in the Swift
   façade, and the Kotlin side only asks the façade what it drew.
+- A system control reaches the screen only through the version gate. The segmented control and the
+  slider are built in `iosMain` because their headers carry no iOS 26 symbol; anything that needed
+  `UISliderTrackConfiguration`, `UIGlassEffect`, or another iOS 26 type belongs in the Swift façade,
+  which is the only place an availability check may live.
 - The glass bar is additive to the `bottomNavigation` contract: the items, the selected index, the
   callback, and the two-to-five-item rule stay in `:weft-core`. Do not widen the contract for it.
 - The glass path may decline: no glass material, or an icon that will not rasterize, falls back to

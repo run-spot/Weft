@@ -90,6 +90,7 @@ import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.Surface as MiuixSurface
 import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
@@ -662,6 +663,19 @@ private class MiuixWeftDesignSystem(
             modifier = modifier,
             enabled = enabled,
         )
+    }
+
+    @Composable
+    override fun slider(
+        value: Float,
+        onValueChange: (Float) -> Unit,
+        valueRange: ClosedFloatingPointRange<Float>,
+        modifier: Modifier,
+        enabled: Boolean,
+    ) {
+        // Miuix publishes its own slider, so the leaf keeps its library's shape: the value, the
+        // callback, the height and the range are the whole contract, and Miuix draws the rest.
+        MiuixSlider(value, onValueChange, modifier, enabled, valueRange)
     }
 
     @Composable
