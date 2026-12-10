@@ -67,17 +67,17 @@ becomes a launch-time failure. The sections after this table record the evidence
 | `WeftNavItem.badge` | the bar's own 16 pt pill on the destination's icon, because the surface is not a `UITabBar` and has no `badgeValue`; the Compose bars draw the same pill on every version | iOS 26 and newer | `WeftGlassKit` — `WeftGlassBarBadgeMetrics` |
 | `WeftButtonVariant.Glass` | `UIButton.Configuration.glass()` over the label's reserved box | iOS 26 and newer | `WeftGlassKit` — `WeftGlassButtonView` |
 | `WeftSegmentedControl` | the system's `UISegmentedControl`, which the SDK paints in the glass shape | iOS 26 and newer | `iosMain`, no façade |
-| `WeftSlider` | the system's `UISlider`, whose knob turns to glass under the finger (arrives with 0.9.0) | iOS 26 and newer | `iosMain`, no façade |
+| `WeftSlider` | the system's `UISlider`, whose knob turns to glass under the finger | iOS 26 and newer | `iosMain`, no façade |
 | `WeftBottomSheet` | a `UISheetPresentationController` page sheet | iOS 26 and newer | `WeftGlassKit` — `WeftGlassSheetPresenter` |
 | `WeftActionSheet` | `UIAlertController` in `.actionSheet`, a popover when the caller passes an `anchor` | every version from iOS 16.1 | `WeftGlassKit` — `WeftActionSheetPresenter` |
 | a `WeftTopBarItem.menu` | a `UIMenu` of the control that opened it | the iOS 26 bar only (the APIs are iOS 14 and newer) | `WeftGlassKit` — `WeftGlassTopBarView` |
 | `WeftAlertDialog`, `WeftConfirmDialog` | `UIAlertController` in `.alert`, with its text fields and preferred action | every version from iOS 16.1 | `WeftGlassKit` — `WeftAlertPresenter` |
 
-Six rows are in 0.7.0 — the data top bar, the tab bar capsule, the Glass button, the page sheet, the
-action sheet and the alert. Three arrive with 0.8.0: `WeftNavItem.badge`, the `WeftTopBarItem` menu
-and `WeftSegmentedControl`. `WeftSlider` follows in 0.9.0, and 0.9.0 also gives the data top bar its
-`subtitle` — the same row, one more line inside the same material. The rows describe the design the
-release schedule lands in that order, and a reader on 0.7.0 should take the later rows as the plan.
+Six rows ship in 0.7.0 — the data top bar, the tab bar capsule, the Glass button, the page sheet, the
+action sheet and the alert. Three ship in 0.8.0: `WeftNavItem.badge`, the `WeftTopBarItem` menu and
+`WeftSegmentedControl`. `WeftSlider` ships in 0.9.0, which also gives the data top bar its `subtitle`
+— the same row, one more line inside the same material. The rows describe the design each release
+lands, and a reader on an older version sees the later rows as what this release adds.
 
 Two rules separate the rows. A class that appears only on iOS 26 — `UIGlassEffect` is the only one
 in this set — cannot be named from Kotlin at all, because Kotlin/Native links it strongly and the

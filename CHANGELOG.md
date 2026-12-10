@@ -10,6 +10,13 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-10 · `weft-bom:2026.12.10`
+
+A minor release: two additions next to the existing APIs — a slider (`WeftSlider`) and a second
+line on the data top bar (`subtitle`) — with one contract member added (`slider`) and one data
+member widened (`topBar`), and no removal, rename or signature change, so a 0.8.x caller keeps
+compiling.
+
 ### Added
 
 - **`weft-core` / `weft-designsystem`** — `WeftSlider(value, onValueChange, valueRange,

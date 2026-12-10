@@ -154,7 +154,11 @@ public fun DemoPage(
     }
 }
 
-/** The page's side inset: the margin a card, the subtitle and a section header keep from the edge. */
+/**
+ * The page's side inset: the margin a card and a section header keep from the edge.
+ *
+ * A screen's subtitle is not one of the things this margin holds: the bar draws it, above the body.
+ */
 public val DemoPageInset: Dp = 16.dp
 
 /** Share of the page height the fixed viewport takes by default when a screen passes one. */
@@ -477,7 +481,7 @@ private fun DemoSectionPreview() {
                 )
                 WeftListItem(
                     headline = "Version",
-                    trailing = { WeftText("0.8.0", role = WeftTextRole.Amount) },
+                    trailing = { WeftText("0.9.0", role = WeftTextRole.Amount) },
                 )
             }
         }

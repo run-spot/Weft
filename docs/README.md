@@ -7,12 +7,11 @@
 
 ## Releases
 
-Current release: `0.8.0` on `weft-bom:2026.12.9`. `0.8.0` is a minor release: it adds a top bar
-menu (`WeftMenuItem`, a `menu` on `WeftTopBarItem`), a destination badge (`WeftNavItem.badge`), and a
-segmented control (`WeftSegmentedControl`) next to the existing APIs, and it widens the
-`WeftTopBarItem` constructor so its `onClick` is nullable, with no removal, rename or signature
-change, so a 0.7.x caller keeps compiling. The slider (`WeftSlider`) follows in `0.9.0`, and the
-0.4.4 → 0.5.0 guide below is still the migration path for an app coming from `0.4.4` or earlier.
+Current release: `0.9.0` on `weft-bom:2026.12.10`. `0.9.0` is a minor release: it adds a slider
+(`WeftSlider`) and a second line on the data top bar (`subtitle`) next to the existing APIs — one
+contract member added and one data member widened — with no removal, rename or signature change, so
+a 0.8.x caller keeps compiling. The 0.4.4 → 0.5.0 guide below is still the migration path for an app
+coming from `0.4.4` or earlier.
 
 - [Changelog](../CHANGELOG.md)
 - [Migrating from 0.4.4 to 0.5.0](migration/0.4.4-to-0.5.0.md)

@@ -39,7 +39,7 @@ Three pieces of the contract reach beyond installation:
   `WeftShapes`, `WeftTextRole`, `WeftButtonVariant`), the `WeftThemeProvider` that
   applies a leaf's theme, and the `WeftText`, `WeftAnnotatedText`, `WeftButton`, `WeftTextField`,
   `WeftSwitch`, `WeftCard`, `WeftTopBar`, `WeftDivider`, `WeftSurface`, `WeftListItem`,
-  `WeftChip`, `WeftSegmentedControl`, `WeftSlider` (arrives with `0.9.0`), `WeftSkeleton`, `WeftStateView`,
+  `WeftChip`, `WeftSegmentedControl`, `WeftSlider`, `WeftSkeleton`, `WeftStateView`,
   `WeftBottomNavigation`, `WeftScaffold`, `WeftBottomSheet`, `WeftActionSheet`, `WeftDialog`,
   `WeftAlertDialog`/`WeftConfirmDialog`, `WeftMenuItem`, and
   `WeftSnackbar`/`WeftSnackbarHost` components that delegate

@@ -39,7 +39,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":demo-core"))
-            implementation("run.thespot.weft:weft-biometrics:0.8.0")
+            implementation("run.thespot.weft:weft-biometrics:0.9.0")
         }
     }
 }

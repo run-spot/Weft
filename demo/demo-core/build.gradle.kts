@@ -37,10 +37,10 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            // Consume the released libraries as one platform: weft-bom:2026.12.9 pins every
-            // run.thespot.weft module in this build to 0.8.0, so this build never falls back to
+            // Consume the released libraries as one platform: weft-bom:2026.12.10 pins every
+            // run.thespot.weft module in this build to 0.9.0, so this build never falls back to
             // the checkout next door (see demo/settings.gradle.kts).
-            api(project.dependencies.platform("run.thespot.weft:weft-bom:2026.12.9"))
+            api(project.dependencies.platform("run.thespot.weft:weft-bom:2026.12.10"))
 
             // Every demo feature compiles against the contract, the shared components, and the
             // Weft capabilities those components draw with.
@@ -51,25 +51,25 @@ kotlin {
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.serialization.json)
 
-            api("run.thespot.weft:weft-core:0.8.0")
-            api("run.thespot.weft:weft-navigation:0.8.0")
+            api("run.thespot.weft:weft-core:0.9.0")
+            api("run.thespot.weft:weft-navigation:0.9.0")
             // The demo offers a runtime design-system switch, so all three leaves are on the demo
             // classpath. The app installs exactly one of them at a time.
-            api("run.thespot.weft:weft-designsystem-montage:0.8.0")
-            api("run.thespot.weft:weft-designsystem-material3:0.8.0")
-            api("run.thespot.weft:weft-designsystem-miuix:0.8.0")
+            api("run.thespot.weft:weft-designsystem-montage:0.9.0")
+            api("run.thespot.weft:weft-designsystem-material3:0.9.0")
+            api("run.thespot.weft:weft-designsystem-miuix:0.9.0")
             // The demo offers a runtime game-engine switch between the two published leaves, so the
             // switcher's installers name both engines here.
-            api("run.thespot.weft:weft-game-unity:0.8.0")
-            api("run.thespot.weft:weft-game-bevy:0.8.0")
+            api("run.thespot.weft:weft-game-unity:0.9.0")
+            api("run.thespot.weft:weft-game-bevy:0.9.0")
             // The demo offers a runtime map-provider switch between the two published leaves, so the
             // switcher's installers name both providers here. The app installs one at a time.
-            api("run.thespot.weft:weft-kakaomap:0.8.0")
-            api("run.thespot.weft:weft-navermap:0.8.0")
+            api("run.thespot.weft:weft-kakaomap:0.9.0")
+            api("run.thespot.weft:weft-navermap:0.9.0")
             // DemoMediaStore keeps the images the media tour produced, so the app-level state names
             // the library's WeftPickedImage exactly as an app would when it hands bytes to an
             // upload or an export screen.
-            api("run.thespot.weft:weft-media:0.8.0")
+            api("run.thespot.weft:weft-media:0.9.0")
 
             api(libs.koin.core)
             api(libs.koin.annotations)
