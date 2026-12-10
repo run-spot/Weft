@@ -67,7 +67,7 @@ start from; the map screen is the one that floats a control over live content.
 | bar menu | Design systems — the overflow in the top bar | a `UIMenu` of the control that opened it, with the rows' icons and destructive colour | 0.8.0 |
 | navigation badge | Design systems — the `My` destination in that bar | the bar's own pill on the destination's icon, announced with the label | 0.8.0 |
 | segmented control | Design systems — `Segmented control` | the system's `UISegmentedControl` in its glass shape | 0.8.0 |
-| slider | Design systems — `Range` (the card arrives with 0.9.0) | the system's `UISlider`, whose knob turns to glass under the finger | 0.9.0 |
+| slider | Design systems — `Slider` (the card arrives with 0.9.0) | the system's `UISlider`, whose knob turns to glass under the finger | 0.9.0 |
 
 The last column is the release whose `weft-bom` first carries the API a row calls, under the plan
 that tags the main line as 0.7.0 and the three contract additions — the bar menu, the navigation

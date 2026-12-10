@@ -100,7 +100,9 @@ internal fun DesignSystemDemoScreen(
     val theme = LocalWeftTheme.current
     var fieldValue by remember { mutableStateOf("Weft is a KMP app framework") }
     var switchChecked by remember { mutableStateOf(true) }
-    var sliderProgress by remember { mutableStateOf(0.4f) }
+    // The screen's own number, not a 0..1 fraction: the radius is what the control hands over and
+    // what the screen decides how to print, which is the whole of the slider's value contract.
+    var radiusMetres by remember { mutableStateOf(1_500f) }
     var sheetVisible by remember { mutableStateOf(false) }
     var dialogVisible by remember { mutableStateOf(false) }
     var alertVisible by remember { mutableStateOf(false) }
@@ -490,25 +492,42 @@ internal fun DesignSystemDemoScreen(
                 )
             }
 
-            DemoCard(title = "Range") {
+            DemoCard(
+                title = "Slider",
+                caption = "One continuous value on a range, with the caller owning it: the control takes " +
+                    "the numbers themselves rather than labels, so a screen rounds, snaps, or formats " +
+                    "whatever it reads back.",
+                details = "A value outside the range is drawn at the nearest end instead of being " +
+                    "rejected (9,999 m asked of a 100-5,000 m slider draws at the end), and an empty or " +
+                    "reversed range fails in the contract before any leaf is reached. v1 is continuous: " +
+                    "steps are a second shape, because iOS 26 expresses ticks with a type that exists " +
+                    "only in that system.",
+            ) {
+                // A screen's own number: the demo's map radius, printed in metres. The control never
+                // formats, so the caption is the caller's rounding and nothing else.
                 WeftSlider(
-                    value = sliderProgress,
-                    onValueChange = { sliderProgress = it },
-                    valueRange = 0f..1f,
+                    value = radiusMetres,
+                    onValueChange = { radiusMetres = it },
+                    valueRange = RadiusRange,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 WeftText(
-                    text = "progress = ${(sliderProgress * 100).roundToInt()}% · the caller owns the value",
+                    text = "radius = ${radiusMetres.roundToInt()} m · the caller owns the value",
                     role = WeftTextRole.Caption,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 WeftSlider(
-                    value = 0.6f,
+                    value = 2_000f,
                     onValueChange = {},
-                    valueRange = 0f..1f,
+                    valueRange = RadiusRange,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = false,
+                )
+                Spacer(Modifier.height(8.dp))
+                WeftText(
+                    text = "enabled = false · the disabled colour still draws the value it was given",
+                    role = WeftTextRole.Caption,
                 )
             }
 
@@ -701,6 +720,13 @@ private val ChipLabels = listOf("All", "Open now", "Nearby")
 
 /** The segments the gallery switches between; one choice is always selected. */
 private val SegmentedOptions = listOf("Today", "Week", "Month")
+
+/**
+ * The range the slider card demonstrates: a search radius, which is the shape a screen uses for a
+ * number it cannot list. A range whose start is not zero and whose end is not one is the case the
+ * contract's out-of-range rule exists for.
+ */
+private val RadiusRange = 100f..5_000f
 
 @Composable
 private fun ColorSwatch(label: String, color: androidx.compose.ui.graphics.Color) {
