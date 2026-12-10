@@ -2,6 +2,8 @@
 
 package run.thespot.weft.designsystem.montage
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
+import run.thespot.weft.core.designsystem.LocalWeftBarLeavingScene
 import run.thespot.weft.core.designsystem.WeftNavItem
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassBar
 
@@ -63,12 +66,23 @@ internal actual fun WeftGlassBottomBar(
     val captionSize = typography.caption1Regular.fontSize.value
     val labelSize = if (captionSize.isFinite() && captionSize > 0f) captionSize else 12f
 
+    // The capsule is a platform view, so the scene's transition cannot fade it with its screen the
+    // way it fades a Compose bar. When the host says this scene is leaving, the bar fades its own
+    // view: with two bars at the same coordinates for a frame, the outgoing one is the one that goes.
+    val leavingScene = LocalWeftBarLeavingScene.current
+    val sceneExitAlpha by animateFloatAsState(
+        targetValue = if (leavingScene) 0f else 1f,
+        animationSpec = tween(durationMillis = WeftGlassBarSceneExitMillis),
+        label = "weftGlassBottomBarSceneExit",
+    )
+
     UIKitView(
         factory = { bar },
         modifier = modifier
             .fillMaxWidth()
             .height(bar.heightWithBottomInset(bottomInset.value.toDouble()).toFloat().dp),
         update = { view ->
+            view.alpha = sceneExitAlpha.toDouble()
             // The badge's fill and text are the leaf's negative tokens — Montage's colour scheme
             // names the error colour `statusNegative` and its content `staticWhite`: the mark says
             // how much is waiting, which is the one thing a bar ever draws in red.

@@ -9,6 +9,10 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            // `LocalWeftBarLeavingScene` is the one value this module hands a leaf: the bar a screen
+            // draws is the design system's contract, so its scene state lives with it rather than in
+            // navigation. (Spike scope: the local could move to a shared module instead.)
+            api(project(":weft-core"))
             api(libs.jetbrains.navigation3.ui)
             api(libs.jetbrains.navigation3.runtime)
             api(libs.jetbrains.lifecycle.viewmodel.navigation3)

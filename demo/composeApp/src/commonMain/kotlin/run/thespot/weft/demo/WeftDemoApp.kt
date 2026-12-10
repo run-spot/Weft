@@ -16,6 +16,7 @@ import run.thespot.weft.core.designsystem.WeftScaffold
 import run.thespot.weft.core.designsystem.WeftSnackbarHost
 import run.thespot.weft.demo.core.DemoCatalogRoute
 import run.thespot.weft.demo.core.DemoSession
+import run.thespot.weft.demo.feature.navigation.DemoNavTransitionSpike
 import run.thespot.weft.navigation.WeftNavController
 import run.thespot.weft.navigation.WeftNavEntry
 import run.thespot.weft.navigation.WeftNavHost
@@ -90,6 +91,10 @@ public fun WeftDemoApp() {
                     entries = navEntries,
                     startRoute = DemoCatalogRoute,
                     controller = controller,
+                    // The transition spike's two switches; the navigation tour changes them live, so
+                    // one recording session covers every motion with and without the bar signal.
+                    motion = DemoNavTransitionSpike.motion,
+                    barLeavesWithScene = DemoNavTransitionSpike.barLeavesWithScene,
                     // The app scaffold owns the window insets; consuming them here keeps each
                     // demo screen's own scaffold from adding a second status-bar gap.
                     modifier = Modifier

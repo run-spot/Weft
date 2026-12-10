@@ -8,7 +8,9 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 
 /** `WeftNavTransitions`: the push, pop, and predictive-pop specs shared with RunTheSpot. */
 class WeftNavTransitionsTest {
@@ -44,6 +46,41 @@ class WeftNavTransitionsTest {
     @Test
     fun transitionOffsetStaysSlight() {
         assertEquals(0.05f, WeftNavTransitions.WIDTH_OFFSET_PERCENT)
+    }
+
+    // The spike's modes: every one names a spec for each of the three moments, and the default one
+    // keeps the objects an app ships so a host that does not pass a motion is unchanged.
+    @Test
+    fun everyMotionNamesASpec() {
+        WeftNavMotion.entries.forEach { motion ->
+            assertNotNull(WeftNavTransitions.pushSpecFor(motion))
+            assertNotNull(WeftNavTransitions.popSpecFor(motion))
+            assertNotNull(WeftNavTransitions.predictivePopSpecFor(motion))
+        }
+    }
+
+    @Test
+    fun thePlatformMotionKeepsTheShippedSpecs() {
+        assertSame(
+            WeftNavTransitions.pushSpec,
+            WeftNavTransitions.pushSpecFor(WeftNavMotion.PlatformDefault),
+        )
+        assertSame(
+            WeftNavTransitions.popSpec,
+            WeftNavTransitions.popSpecFor(WeftNavMotion.PlatformDefault),
+        )
+    }
+
+    @Test
+    fun theCutMotionRemovesBothSides() {
+        assertEquals(EnterTransition.None, WeftNavTransitions.cut.targetContentEnter)
+        assertEquals(ExitTransition.None, WeftNavTransitions.cut.initialContentExit)
+    }
+
+    @Test
+    fun theCrossFadeKeepsBothSidesAnimating() {
+        assertNotEquals(EnterTransition.None, WeftNavTransitions.crossFade.targetContentEnter)
+        assertNotEquals(ExitTransition.None, WeftNavTransitions.crossFade.initialContentExit)
     }
 }
 
