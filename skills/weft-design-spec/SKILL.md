@@ -209,7 +209,7 @@ define.
 Map the components onto the `:weft-core` primitives (`WeftText`, `WeftButton` with
 `WeftButtonVariant.Primary`/`Secondary`/`Text`/`Glass`, `WeftTextField`, `WeftSwitch`, `WeftCard`,
 `WeftTopBar` and its `WeftTopBarItem`/`WeftMenuItem` data form, `WeftDivider`, `WeftSurface`,
-`WeftScaffold`, `WeftListItem`, `WeftChip`, `WeftSegmentedControl`, `WeftSlider`,
+`WeftScaffold`, `WeftListItem`, `WeftChip`, `WeftSegmentedControl`, `WeftSlider` (arrives with `0.9.0`),
 `WeftBottomNavigation`, `WeftBottomSheet`, `WeftActionSheet`, `WeftDialog`,
 `WeftAlertDialog`/`WeftConfirmDialog`, and `WeftSnackbarHost(rememberWeftSnackbarState())` with
 `state.show(...)`) and record these pattern rules in prose:
