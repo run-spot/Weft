@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,6 +35,8 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +61,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +95,7 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
+import run.thespot.weft.core.designsystem.WeftMenuItem
 import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
@@ -809,23 +816,63 @@ private fun Material3SegmentedControl(
 /**
  * One [WeftTopBarItem] as this design system's row draws it: the item's tinted glyph in a 44 dp hit
  * target, the same target the native bar gives it, so the bar keeps one set of sizes everywhere.
+ *
+ * A control that carries a menu opens it on a tap when it runs no action of its own, and on a long
+ * press when it runs one. The menu is Material 3's `DropdownMenu`, so its surface, elevation, and
+ * dismissal are the library's, and the rows keep the contract's states: a disabled row, a
+ * destructive row in the error colour, and the current choice with a check glyph — Material 3 draws
+ * a leading check only with an icon dependency this leaf does not take.
  */
 @Composable
 private fun TopBarItemButton(item: WeftTopBarItem) {
     val tint = if (item.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(enabled = item.enabled, onClick = item.onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = rememberVectorPainter(item.icon),
-            contentDescription = item.contentDescription,
-            modifier = Modifier.size(24.dp),
-            colorFilter = ColorFilter.tint(tint),
-        )
+    var menuOpen by remember { mutableStateOf(false) }
+    val menu = item.menu
+    Box {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .combinedClickable(
+                    enabled = item.enabled,
+                    onLongClick = if (menu == null) null else ({ menuOpen = true }),
+                    onClick = {
+                        val action = item.onClick
+                        if (action != null) action() else menuOpen = true
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = rememberVectorPainter(item.icon),
+                contentDescription = item.contentDescription,
+                modifier = Modifier.size(24.dp),
+                colorFilter = ColorFilter.tint(tint),
+            )
+        }
+        if (menu != null) {
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                menu.forEach { row ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = if (row.selected) "\u2713 ${row.label}" else row.label,
+                                color = if (row.destructive) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            row.onClick()
+                        },
+                        enabled = row.enabled,
+                    )
+                }
+            }
+        }
     }
 }
 

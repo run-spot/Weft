@@ -435,6 +435,81 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun weftTopBarCarriesAMenuToTheDesignSystem() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.topBarCalls = 0
+        var renamed = false
+        var removed = false
+        var back = false
+
+        compose {
+            WeftApp(weft) {
+                WeftTopBar(
+                    title = "Design systems",
+                    leading = WeftTopBarItem(
+                        icon = testNavIcon,
+                        contentDescription = "Back",
+                        onClick = { back = true },
+                    ),
+                    actions = listOf(
+                        WeftTopBarItem(
+                            icon = testNavIcon,
+                            contentDescription = "More",
+                            menu = listOf(
+                                WeftMenuItem("Rename", onClick = { renamed = true }),
+                                WeftMenuItem(
+                                    label = "Remove",
+                                    onClick = { removed = true },
+                                    destructive = true,
+                                    enabled = false,
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            }
+        }
+
+        assertEquals(1, textSink.topBarCalls)
+        assertEquals("Design systems", textSink.lastTopBarTitle)
+        val leading = textSink.lastTopBarLeading
+        assertTrue(leading != null)
+        leading!!.onClick?.invoke()
+        assertTrue(back)
+        // The overflow has no action of its own: its menu is the whole control.
+        val overflow = textSink.lastTopBarActions.orEmpty().single()
+        assertNull(overflow.onClick)
+        val rows = overflow.menu.orEmpty()
+        assertEquals(listOf("Rename", "Remove"), rows.map { it.label })
+        assertEquals(listOf(false, true), rows.map { it.destructive })
+        assertEquals(listOf(true, false), rows.map { it.enabled })
+        // The leaf receives the caller's own handlers, like every other row Weft hands over.
+        rows.first().onClick()
+        assertTrue(renamed)
+        assertTrue(!removed)
+    }
+
+    @Test
+    fun topBarItemRequiresAnActionOrAMenu() {
+        // A control that neither runs something nor opens anything would be a tap that does nothing.
+        assertFailsWith<IllegalArgumentException> {
+            WeftTopBarItem(icon = testNavIcon, contentDescription = "More")
+        }
+        // An empty menu is the same dead control with a different way of saying it.
+        assertFailsWith<IllegalArgumentException> {
+            WeftTopBarItem(icon = testNavIcon, contentDescription = "More", menu = emptyList())
+        }
+        // A blank row reads as an empty line in the system menu.
+        assertFailsWith<IllegalArgumentException> {
+            WeftTopBarItem(
+                icon = testNavIcon,
+                contentDescription = "More",
+                menu = listOf(WeftMenuItem(" ", onClick = {})),
+            )
+        }
+    }
+
+    @Test
     fun alertRequiresAWellFormedSetOfActionsAndContent() {
         val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
 
@@ -1019,6 +1094,10 @@ private class RecordingTextSink {
     var lastActionSheetActions: List<WeftActionSheetItem>? = null
     var lastActionSheetCancelLabel: String? = null
     var lastActionSheetAnchor: Rect? = null
+    var topBarCalls: Int = 0
+    var lastTopBarTitle: String? = null
+    var lastTopBarLeading: WeftTopBarItem? = null
+    var lastTopBarActions: List<WeftTopBarItem>? = null
     var listItemCalls: Int = 0
     var lastListItemHeadline: String? = null
     var lastListItemSupporting: String? = null
@@ -1335,7 +1414,12 @@ private class FakeDesignSystem(
         leading: WeftTopBarItem?,
         actions: List<WeftTopBarItem>,
         modifier: Modifier,
-    ): Unit = Unit
+    ) {
+        textSink.topBarCalls += 1
+        textSink.lastTopBarTitle = title
+        textSink.lastTopBarLeading = leading
+        textSink.lastTopBarActions = actions
+    }
 
     @Composable
     override fun divider(modifier: Modifier): Unit = Unit

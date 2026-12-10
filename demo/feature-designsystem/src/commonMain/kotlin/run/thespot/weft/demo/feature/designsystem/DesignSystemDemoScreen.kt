@@ -51,6 +51,7 @@ import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDialog
 import run.thespot.weft.core.designsystem.WeftDivider
 import run.thespot.weft.core.designsystem.WeftListItem
+import run.thespot.weft.core.designsystem.WeftMenuItem
 import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftPersistentSheet
 import run.thespot.weft.core.designsystem.WeftSegmentedControl
@@ -61,6 +62,7 @@ import run.thespot.weft.core.designsystem.WeftSwitch
 import run.thespot.weft.core.designsystem.WeftText
 import run.thespot.weft.core.designsystem.WeftTextField
 import run.thespot.weft.core.designsystem.WeftTextRole
+import run.thespot.weft.core.designsystem.WeftTopBarItem
 import run.thespot.weft.demo.core.DemoCard
 import run.thespot.weft.demo.core.DemoDesignSystem
 import run.thespot.weft.demo.core.DemoIcons
@@ -147,6 +149,24 @@ internal fun DesignSystemDemoScreen(
         title = "Design systems",
         subtitle = "One Weft runtime installs one design system; the demo rebuilds it on every switch.",
         onBack = onBack,
+        // The bar's overflow: one control whose menu holds the commands that apply to this screen.
+        // On iOS 26 the glass bar opens it as a system `UIMenu`; every other platform opens the row's
+        // own popup, from the same `WeftMenuItem` values.
+        topBarActions = listOf(
+            WeftTopBarItem(
+                icon = DemoIcons.More,
+                contentDescription = "More",
+                menu = listOf(
+                    WeftMenuItem("Open the sheet", onClick = { sheetVisible = true }),
+                    WeftMenuItem("Open the dialog", onClick = { dialogVisible = true }),
+                    WeftMenuItem(
+                        label = "Clear the field",
+                        onClick = { fieldValue = "" },
+                        destructive = true,
+                    ),
+                ),
+            ),
+        ),
         contentInset = 0.dp,
     ) {
         DemoInset {

@@ -67,7 +67,11 @@ Three pieces of the contract reach beyond installation:
   `WeftTopBarItem` list so a platform can draw the whole bar — the iOS 26 glass bar needs its
   content inside the material, above the Compose canvas. Both are contract members, so every leaf
   implements both in the release that adds one; the slot version stays for a bar that needs an
-  arbitrary composable. `WeftButtonVariant.Glass` is a request rather than a guarantee: a leaf with
+  arbitrary composable. A `WeftTopBarItem` either runs an action, opens a `WeftMenuItem` list, or
+  does both (a tap and a long-press menu, the shape a system bar button has); a control whose whole
+  purpose is its menu is the bar's overflow. The rows are data for the same reason the alert's are:
+  the iOS glass bar hands them to a `UIMenu`, and a menu row draws an image where an action-sheet or
+  alert row cannot. `WeftButtonVariant.Glass` is a request rather than a guarantee: a leaf with
   a glass material draws one, and every other leaf and system version draws the `Secondary` look,
   so a screen may ask for the material but never depend on how it looks.
 

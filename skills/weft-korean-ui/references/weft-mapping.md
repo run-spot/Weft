@@ -14,9 +14,9 @@ recorded in the `WeftScaffold` row and §2.3.
 
 Re-verified at `4abb1eb` (#119, 2026-12-10) for the Liquid Glass round: #105 added the data top bar,
 #107 the iOS 26 page sheet, #110 the glass button, #111 the action sheet, #115 the data alert (with
-#118's catalog demo), and #119 the floating capsule. The segmented control, the slider, the bar menu
-and the navigation badge arrive with 0.8.0; their rows below describe that release, and a 0.7.0
-caller has none of them.
+#118's catalog demo), and #119 the floating capsule. The segmented control, the bar menu and the
+navigation badge arrive with 0.8.0, and the slider with 0.9.0; their rows below describe those
+releases, and a 0.7.0 caller has none of them.
 
 Code samples use English labels because tracked repository text must be English; screen copy on a
 Korean product is Korean of the same shape.

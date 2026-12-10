@@ -27,6 +27,25 @@ version is `0`, a minor or patch release may still change behavior — every suc
   keep Montage's own pill, because the pre-glass system shape is not Montage's. The control is
   created once per composition and reports a tap through a `UIAction` handler, so its selection
   survives recomposition and the callback stays a Kotlin lambda.
+- **`weft-core` / `weft-designsystem`** — a top bar control can open a menu:
+  `WeftMenuItem(label, onClick, icon, enabled, destructive, selected)` and
+  `WeftTopBarItem(icon, contentDescription, enabled, onClick, menu)`. The overflow a header puts on
+  its trailing end is one control whose `menu` is its whole purpose, and a control with both
+  `onClick` and `menu` runs its action on a tap and opens the menu on a long press — the shape a
+  system bar button has with a primary action and a menu. `onClick` is now nullable and a control
+  must carry one or the other. The rows are data because the iOS glass bar hands them to a `UIMenu`:
+  unlike an action-sheet or alert row, a menu row draws an image, a destructive colour, a disabled
+  state, and a check mark for the current choice. Montage, Material 3 and MIUIX each draw the menu
+  from the same values. **Contract change: `WeftTopBarItem`'s constructor gains a parameter and its
+  `onClick` becomes nullable (source-compatible, binary-incompatible) — minor (0.8.0).**
+- **`weft-designsystem-montage`** — on the iOS 26 glass bar the menu is a `UIMenu` of the control
+  that opened it: a `UIControl` returns the rows from
+  `contextMenuInteraction(_:configurationForMenuAtLocation:)`, `showsMenuAsPrimaryAction` makes a
+  tap open the menu for an overflow, and every row keeps its template icon, its destructive colour
+  and its check mark. The menu's material is the system's on iOS 26 without an API to ask for, as
+  with the alert; the bar is a `UIView` rather than a `UINavigationBar`, so a `UIBarButtonItem`
+  menu is not the route. Android, Desktop, Web and iOS 16 to 25 open a popup of the same rows in the
+  leaf's own bar.
 
 ## [0.7.0] - 2026-12-10 · `weft-bom:2026.12.8`
 

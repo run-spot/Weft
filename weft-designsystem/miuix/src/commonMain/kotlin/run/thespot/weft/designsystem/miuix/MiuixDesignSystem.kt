@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -33,10 +35,13 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -54,6 +59,8 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import run.thespot.weft.core.Weft
 import run.thespot.weft.core.WeftHealthCheck
 import run.thespot.weft.core.WeftPlugin
@@ -65,6 +72,7 @@ import run.thespot.weft.core.designsystem.WeftButtonVariant
 import run.thespot.weft.core.designsystem.WeftColors
 import run.thespot.weft.core.designsystem.WeftDesignSystem
 import run.thespot.weft.core.designsystem.WeftDesignSystemConfig
+import run.thespot.weft.core.designsystem.WeftMenuItem
 import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
@@ -804,6 +812,10 @@ private fun MiuixSegmentedControl(
 /**
  * One [WeftTopBarItem] as this design system's row draws it: the item's tinted glyph in a 44 dp hit
  * target, the same target the native bar gives it, so the bar keeps one set of sizes everywhere.
+ *
+ * A control that carries a menu opens it on a tap when it runs no action of its own, and on a long
+ * press when it runs one. The menu is a popup of this leaf's own surface and text — MIUIX publishes no
+ * menu component, and a popup in the bar keeps the rows under the control that opened them.
  */
 @Composable
 private fun TopBarItemButton(item: WeftTopBarItem) {
@@ -812,19 +824,96 @@ private fun TopBarItemButton(item: WeftTopBarItem) {
     } else {
         MiuixTheme.colorScheme.onBackground.copy(alpha = 0.38f)
     }
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(enabled = item.enabled, onClick = item.onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = rememberVectorPainter(item.icon),
-            contentDescription = item.contentDescription,
-            modifier = Modifier.size(24.dp),
-            colorFilter = ColorFilter.tint(tint),
-        )
+    var menuOpen by remember { mutableStateOf(false) }
+    val menu = item.menu
+    Box {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .combinedClickable(
+                    enabled = item.enabled,
+                    onLongClick = if (menu == null) null else ({ menuOpen = true }),
+                    onClick = {
+                        val action = item.onClick
+                        if (action != null) action() else menuOpen = true
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = rememberVectorPainter(item.icon),
+                contentDescription = item.contentDescription,
+                modifier = Modifier.size(24.dp),
+                colorFilter = ColorFilter.tint(tint),
+            )
+        }
+        if (menu != null && menuOpen) {
+            val shape = RoundedCornerShape(12.dp)
+            Popup(
+                alignment = Alignment.TopEnd,
+                onDismissRequest = { menuOpen = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Box(modifier = Modifier.shadow(elevation = 12.dp, shape = shape)) {
+                    MiuixSurface(
+                        modifier = Modifier,
+                        shape = shape,
+                        color = MiuixTheme.colorScheme.surface,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(min = 180.dp, max = 280.dp)
+                                .padding(vertical = 6.dp),
+                        ) {
+                            menu.forEach { row ->
+                                val rowColor = when {
+                                    !row.enabled -> MiuixTheme.colorScheme.onBackground.copy(alpha = 0.38f)
+                                    row.destructive -> MiuixTheme.colorScheme.error
+                                    else -> MiuixTheme.colorScheme.onBackground
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = row.enabled) {
+                                            menuOpen = false
+                                            row.onClick()
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    row.icon?.let { icon ->
+                                        Image(
+                                            painter = rememberVectorPainter(icon),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp),
+                                            colorFilter = ColorFilter.tint(rowColor),
+                                        )
+                                    }
+                                    MiuixText(
+                                        text = row.label,
+                                        modifier = Modifier.weight(1f),
+                                        color = rowColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MiuixTheme.textStyles.main,
+                                    )
+                                    if (row.selected) {
+                                        MiuixText(
+                                            text = "\u2713",
+                                            color = rowColor,
+                                            maxLines = 1,
+                                            style = MiuixTheme.textStyles.main,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

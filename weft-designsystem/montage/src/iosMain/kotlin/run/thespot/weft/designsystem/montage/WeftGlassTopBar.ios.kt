@@ -37,6 +37,11 @@ import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassTopBarV
  * behind the material. UIKit's `UIScrollEdgeElementContainerInteraction` only observes a
  * `UIScrollView`, and Compose scrolls its own canvas, so a Compose gradient is the closest the bar
  * can get to Apple's fade as content passes under it.
+ *
+ * A trailing control with a [WeftTopBarItem.menu] becomes a `UIMenu` of that control: UIKit presents
+ * it, so its rows, its material and its dismissal are the system's, and the Kotlin side only says
+ * which row was chosen. The rows travel one call at a time, like the controls, and each row keeps its
+ * label, its enabled and destructive state, its selected state, and its rasterized icon.
  */
 @Composable
 internal actual fun WeftGlassTopBar(
@@ -58,6 +63,14 @@ internal actual fun WeftGlassTopBar(
                     ?.onClick
                     ?.invoke()
             },
+            { action, row ->
+                latestActions.getOrNull(action)
+                    ?.takeIf { item -> item.enabled }
+                    ?.menu
+                    ?.getOrNull(row)
+                    ?.onClick
+                    ?.invoke()
+            },
         )
     }
     if (!bar.hasGlass) return false
@@ -66,6 +79,11 @@ internal actual fun WeftGlassTopBar(
     if (leading != null && leadingImage == null) return false
     val actionImages = actions.map { item -> rememberGlassTemplateImage(item.icon) }
     if (actionImages.any { image -> image == null }) return false
+    // A menu row's icon is optional, and a row without one is text only: no rasterized image is asked
+    // for it, so an icon that cannot rasterize costs that row its glyph rather than the whole bar.
+    val menuImages = actions.map { item ->
+        item.menu?.map { row -> row.icon?.let { icon -> rememberGlassTemplateImage(icon) } }
+    }
 
     val colors = DesignSystemTheme.colors
     val typography = DesignSystemTheme.typography
@@ -113,7 +131,31 @@ internal actual fun WeftGlassTopBar(
                 view.resetActions()
                 actions.forEachIndexed { index, item ->
                     val icon = actionImages[index] ?: return@forEachIndexed
-                    view.appendActionWithIcon(icon, item.contentDescription, item.enabled)
+                    val menu = item.menu
+                    if (menu == null) {
+                        view.appendActionWithIcon(icon, item.contentDescription, item.enabled)
+                    } else {
+                        // A control whose menu is its whole purpose opens it on a tap; a control with
+                        // an action of its own opens it on a long press, the way a system bar button
+                        // with a primary action and a menu behaves.
+                        view.appendMenuActionWithIcon(
+                            icon,
+                            item.contentDescription,
+                            item.enabled,
+                            item.onClick == null,
+                        )
+                        val images = menuImages.getOrNull(index)
+                        menu.forEachIndexed { row, entry ->
+                            view.appendMenuRowForAction(
+                                index.toInt(),
+                                entry.label,
+                                entry.enabled,
+                                entry.destructive,
+                                entry.selected,
+                                images?.getOrNull(row),
+                            )
+                        }
+                    }
                 }
             },
             properties = UIKitInteropProperties(placedAsOverlay = true),
