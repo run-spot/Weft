@@ -12,5 +12,6 @@ internal actual fun WeftGlassTopBar(
     title: String,
     leading: WeftTopBarItem?,
     actions: List<WeftTopBarItem>,
+    subtitle: String?,
     modifier: Modifier,
 ): Boolean = false

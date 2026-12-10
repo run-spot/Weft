@@ -144,16 +144,22 @@ screens:
 | --- | --- |
 | Root screen, brand-forward, scrollable content | Large left-aligned title in the content column (not in the bar), actions in the bar |
 | Deep page | Bar with `←` + single-line title + at most 2 icon actions (or one text action) |
-| Title needs a subtitle or status badge | Stack them under the title; keep the bar itself single-line |
+| Title needs a subtitle or status badge | Pass `subtitle` to the data `WeftTopBar` (one line, caption size, the bar grows by a line); a badge or status chip stays in the content column |
 | 3+ actions | Last action becomes `⋯` opening a menu sheet |
 | Title too long | One line + ellipsis; never wrap the bar |
 
-**Height is leaf-specific, not a `:weft-core` guarantee.** On Montage, `WeftTopBar` is fixed at
-56dp with a left-aligned `title1Bold`, `maxLines = 1` (`MontageDesignSystem.kt`, `topBar`:
-`.height(56.dp)`). On Material3 the same call delegates to `TopAppBar` and on MIUIX to
-`MiuixTopAppBar`, so the bar takes that design system's own height and typography — a promise of
-"fixed at 56dp" is wrong on those two leaves. A screen that must look identical across leaves puts
-the title in the content column and keeps the bar for actions only.
+**Height is leaf-specific, not a `:weft-core` guarantee.** On Montage, `WeftTopBar` without a
+subtitle is fixed at 56dp with a left-aligned `title1Bold`, `maxLines = 1`
+(`MontageDesignSystem.kt`, `topBar`: `.height(56.dp)`), and a bar with a `subtitle` is 64dp — the
+same 64 points the iOS 26 glass bar reserves. On Material3 the same call delegates to `TopAppBar`
+and on MIUIX to `MiuixTopAppBar`, so the bar takes that design system's own height, typography and
+subtitle slot — a promise of "fixed at 56dp" is wrong on those two leaves. A screen that must look
+identical across leaves puts the title in the content column and keeps the bar for actions only.
+
+A bar with a subtitle never goes through the slot `WeftTopBar`: a composable slot cannot cross into
+the platform's own material, so the second line is plain text on the data overload and one line
+with an ellipsis. A body line that pretends to be the bar's second line (the demo's old
+`subtitle` paragraph plus a shortened 4dp top padding) is the shape this replaces.
 
 A large title is therefore **content**, not a bar: put
 `WeftText(title, role = WeftTextRole.Headline)` in the scrolling column, the way the demo's
@@ -413,7 +419,7 @@ Weft component → what remains). The load-bearing facts:
 
 | Need | Today | What remains |
 | --- | --- | --- |
-| Top bar with large title + subtitle + badges | `WeftTopBar` (56dp single-line on Montage, leaf default elsewhere) | Large title is content; badges/selectors need composition or a new `WeftTopBar` overload |
+| Top bar with large title + subtitle + badges | `WeftTopBar` (56dp single-line on Montage, 64dp with a `subtitle`, leaf default elsewhere) | Large title is content; a subtitle is the bar's one extra line; badges/selectors need composition or a further overload |
 | Bottom navigation | `WeftBottomNavigation(items = 2..5, selectedIndex, onSelect)` + `WeftNavItem(label, icon: ImageVector, badge)` | the app supplies the vectors; Weft has no icon set |
 | Sticky CTA | `WeftScaffold(bottomBar = …)` | fine today; the inset padding around the bar is leaf-specific |
 | Range (radius, volume, price ceiling) | `WeftSlider(value, onValueChange, valueRange)` — the caller owns the value and the range | continuous only, no steps; a value outside the range is drawn at the nearest end |

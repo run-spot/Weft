@@ -35,7 +35,14 @@ every other platform and every earlier iOS version keeps the Compose component i
 - The top bar spans the window's top edge and carries the status-bar inset inside its own material
   (`WantedTopAppBarDefaults.windowInsets`), the way the bottom bar carries the gesture-bar inset.
   Both top-bar paths share `MontageTopBarRow`, so the slot version and the data version differ only
-  in where the controls come from. A data control that carries a `WeftTopBarItem.menu` opens
+  in where the controls come from. The data version also takes the screen's `subtitle`: the row
+  stacks it under the title at `caption1Regular` in `labelAlternative`, one line with an ellipsis,
+  and reserves `MontageTopBarHeightWithSubtitle` (64 dp) instead of `MontageTopBarHeight` (56 dp).
+  The iOS glass bar reserves the same 64 points through
+  `WeftGlassTopBarMetrics.barHeight(subtitle:)` and centres the two lines as one block; the two
+  numbers move together, because a screen must leave its content the same room on every platform.
+  The title and its subtitle are one accessibility element (the reader says "Title, subtitle"), and the
+  subtitle label is decoration. A data control that carries a `WeftTopBarItem.menu` opens
   `MontageTopBarMenu` — a popup of the bar's own rows under the control — on a tap when it runs no
   action and on a long press when it runs one; the iOS glass bar hands the same rows to `UIMenu`.
 - `WeftGlassBar.kt` (`commonMain`) declares the `WeftGlassBottomBar` hook, which answers `true` when

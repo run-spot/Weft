@@ -80,6 +80,11 @@ import run.thespot.weft.core.designsystem.WeftTopBarItem
  * A screen whose bar holds actions passes [topBarActions]: the items are the bar's trailing controls,
  * and an item with a `menu` is the bar's overflow — the `⋯` a Korean app puts on a header, which iOS
  * 26 draws as a system menu.
+ *
+ * A screen that names itself in two lines passes [subtitle], and the bar draws it under the title.
+ * The body never carries it: a subtitle that sat in the first line of the content was a bar line
+ * pretending to be a paragraph, and a page that needed one had to shorten its own top padding to
+ * make the two read together.
  */
 @Composable
 public fun DemoPage(
@@ -104,6 +109,7 @@ public fun DemoPage(
                 title = title,
                 leading = WeftTopBarItem(DemoIcons.Back, "Back", onClick = onBack),
                 actions = topBarActions,
+                subtitle = subtitle,
             )
         },
         bottomBar = bottomBar,
@@ -129,25 +135,12 @@ public fun DemoPage(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(
-                        // The subtitle belongs to the bar, not to the body: it starts one line under
-                        // the top bar instead of a card's gap below it, so it reads as the title's
-                        // second line rather than as the first paragraph.
-                        top = if (subtitle != null || viewport != null) 4.dp else 12.dp,
+                        // The bar draws the subtitle, so the body starts at the bar's gap rather
+                        // than at a line that only looked like the title's second line.
+                        top = if (viewport != null) 4.dp else 12.dp,
                         bottom = 12.dp,
                     ),
             ) {
-                if (subtitle != null) {
-                    // The subtitle keeps the page inset whatever the content does, because it belongs
-                    // to the top bar rather than to a block of controls.
-                    WeftText(
-                        text = subtitle,
-                        role = WeftTextRole.Caption,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = DemoPageInset),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -15,6 +15,16 @@ public enum WeftGlassTopBarMetrics {
     /// Height of the control strip, matching the Compose bar's 56 dp.
     public static let barHeight: CGFloat = 56
 
+    /// Height of the strip when the bar carries a subtitle, matching the Compose bar's 64 dp.
+    ///
+    /// The title and its caption with their line heights and the gap between them do not fit in
+    /// 56 pt, so the strip grows by one caption line. Both bar paths carry the same number: a
+    /// screen must leave the content as much room on iOS 26 as it does on every other platform.
+    public static let barHeightWithSubtitle: CGFloat = 64
+
+    /// Gap between the title's last line and the subtitle's first, in points.
+    public static let subtitleSpacing: CGFloat = 2
+
     /// Visual inset of the leading and trailing content from the window's edges, in points.
     public static let horizontalInset: CGFloat = 16
 
@@ -34,6 +44,16 @@ public enum WeftGlassTopBarMetrics {
     /// Height of the whole bar: the status-bar inset it carries plus the strip.
     public static func totalHeight(topInset: CGFloat) -> CGFloat {
         max(0, topInset) + barHeight
+    }
+
+    /// Height of the strip for a bar that carries a subtitle or for a single-line bar.
+    public static func barHeight(subtitle: Bool) -> CGFloat {
+        subtitle ? WeftGlassTopBarMetrics.barHeightWithSubtitle : WeftGlassTopBarMetrics.barHeight
+    }
+
+    /// Height of the whole bar for a bar that carries a subtitle or for a single-line bar.
+    public static func totalHeight(topInset: CGFloat, subtitle: Bool) -> CGFloat {
+        max(0, topInset) + barHeight(subtitle: subtitle)
     }
 
     /// Height of the strip below the status-bar inset.
@@ -113,7 +133,32 @@ public enum WeftGlassTopBarMetrics {
 
     /// Top of a title drawn at [titleHeight], centred in the strip.
     public static func titleOriginY(topInset: CGFloat, contentHeight: CGFloat, titleHeight: CGFloat) -> CGFloat {
-        max(0, topInset) + max(0, (contentHeight - max(0, titleHeight)) / 2)
+        titleBlockOriginY(
+            topInset: topInset,
+            contentHeight: contentHeight,
+            titleHeight: titleHeight,
+            subtitleHeight: 0
+        )
+    }
+
+    /// Height of the title block: the title line, the gap, and the subtitle line when there is one.
+    public static func titleBlockHeight(titleHeight: CGFloat, subtitleHeight: CGFloat) -> CGFloat {
+        guard subtitleHeight > 0 else { return max(0, titleHeight) }
+        return max(0, titleHeight) + subtitleSpacing + max(0, subtitleHeight)
+    }
+
+    /// Top of the title block, centred in the strip as a whole.
+    ///
+    /// The whole block is centred rather than the title alone: centring the title would push the
+    /// subtitle into the status bar, and a two-line bar would read as a title that slid up.
+    public static func titleBlockOriginY(
+        topInset: CGFloat,
+        contentHeight: CGFloat,
+        titleHeight: CGFloat,
+        subtitleHeight: CGFloat
+    ) -> CGFloat {
+        let block = titleBlockHeight(titleHeight: titleHeight, subtitleHeight: subtitleHeight)
+        return max(0, topInset) + max(0, (contentHeight - block) / 2)
     }
 }
 
@@ -254,8 +299,8 @@ private final class WeftGlassTopBarControl: UIControl {
     }
 }
 
-/// The native top bar: an iOS 26 glass material over the screen, with a title, an optional leading
-/// control, and trailing controls.
+/// The native top bar: an iOS 26 glass material over the screen, with a title, an optional subtitle,
+/// an optional leading control, and trailing controls.
 ///
 /// `hasGlass` is false on iOS 16 to 25; the Kotlin adapter reads it before composing the view and
 /// keeps the Compose bar, so a device without the material never sees an empty bar. This class is
@@ -277,6 +322,7 @@ public final class WeftGlassTopBarView: UIView {
     private let glassView: UIVisualEffectView?
     private let leadingControl = WeftGlassTopBarControl(frame: .zero)
     private let titleLabel = UILabel(frame: .zero)
+    private let subtitleLabel = UILabel(frame: .zero)
     private var actionControls: [WeftGlassTopBarControl] = []
     private var actionLabels: [String] = []
     private var actionIcons: [UIImage] = []
@@ -284,6 +330,8 @@ public final class WeftGlassTopBarView: UIView {
     private var topInset: CGFloat = 0
     private var titleFont: UIFont = .systemFont(ofSize: 20, weight: .bold)
     private var titleColor: UIColor = .label
+    private var subtitleFont: UIFont = .systemFont(ofSize: 12, weight: .regular)
+    private var subtitleColor: UIColor = .secondaryLabel
     private var iconTint: UIColor = .label
     private var disabledTint: UIColor = .tertiaryLabel
 
@@ -320,6 +368,15 @@ public final class WeftGlassTopBarView: UIView {
         titleLabel.isAccessibilityElement = true
         titleLabel.accessibilityTraits = .header
 
+        // The subtitle is decoration on the title's label: its own element would stop a reader on a
+        // line with nothing to act on, so the title announces both.
+        subtitleLabel.numberOfLines = 1
+        subtitleLabel.lineBreakMode = .byTruncatingTail
+        subtitleLabel.isAccessibilityElement = false
+        subtitleLabel.isHidden = true
+        subtitleLabel.minimumScaleFactor = 0.8
+        subtitleLabel.adjustsFontSizeToFitWidth = true
+
         leadingControl.onActivate = { [weak self] in self?.onLeading() }
 
         if let glassView {
@@ -328,12 +385,14 @@ public final class WeftGlassTopBarView: UIView {
             addSubview(glassView)
             let host = glassView.contentView
             host.addSubview(titleLabel)
+            host.addSubview(subtitleLabel)
             host.addSubview(leadingControl)
         } else {
             // Never shown: the adapter keeps its Compose bar when `hasGlass` is false. The fill
             // keeps the view visible to a layout test or a preview instead of leaving it blank.
             backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.92)
             addSubview(titleLabel)
+            addSubview(subtitleLabel)
             addSubview(leadingControl)
         }
         isAccessibilityElement = false
@@ -346,13 +405,48 @@ public final class WeftGlassTopBarView: UIView {
     /// Sets the title, its type size, the status-bar inset the bar carries, and the title colour.
     @objc(updateTextWithTitle:fontSize:topInset:titleColor:)
     public func updateText(title: String, fontSize: Double, topInset: Double, titleColor: UIColor) {
+        updateText(
+            title: title,
+            fontSize: fontSize,
+            subtitle: nil,
+            subtitleFontSize: 12,
+            topInset: topInset,
+            titleColor: titleColor,
+            subtitleColor: subtitleColor
+        )
+    }
+
+    /// Sets the title and its subtitle, both type sizes, the status-bar inset, and both colours.
+    ///
+    /// A subtitle is a string rather than a view because the whole bar is drawn by UIKit: the design
+    /// asks for one more line at the caption size, and an empty line is a single-line bar rather than
+    /// a second class of bar. The two labels are one accessibility element — the title announces
+    /// "Title, subtitle" — and the subtitle is decoration.
+    @objc(updateTextWithTitle:fontSize:subtitle:subtitleFontSize:topInset:titleColor:subtitleColor:)
+    public func updateText(
+        title: String,
+        fontSize: Double,
+        subtitle: String?,
+        subtitleFontSize: Double,
+        topInset: Double,
+        titleColor: UIColor,
+        subtitleColor: UIColor
+    ) {
+        let line = subtitle?.isEmpty == false ? subtitle : nil
         titleLabel.text = title
-        titleLabel.accessibilityLabel = title
+        titleLabel.accessibilityLabel = line.map { "\(title), \($0)" } ?? title
         let size = CGFloat(max(1, fontSize))
         titleFont = UIFont.systemFont(ofSize: size, weight: .bold)
         titleLabel.font = titleFont
         self.titleColor = titleColor
         titleLabel.textColor = titleColor
+        let lineSize = CGFloat(max(1, subtitleFontSize))
+        subtitleFont = UIFont.systemFont(ofSize: lineSize, weight: .regular)
+        subtitleLabel.text = line
+        subtitleLabel.font = subtitleFont
+        subtitleLabel.textColor = subtitleColor
+        subtitleLabel.isHidden = line == nil
+        self.subtitleColor = subtitleColor
         self.topInset = CGFloat(max(0, topInset))
         setNeedsLayout()
     }
@@ -490,15 +584,28 @@ public final class WeftGlassTopBarView: UIView {
             actionCount: actionControls.count
         )
         let titleHeight = ceil(titleFont.lineHeight)
+        let subtitleHeight = subtitleLabel.isHidden ? 0 : ceil(subtitleFont.lineHeight)
+        let originX = WeftGlassTopBarMetrics.titleOriginX(hasLeading: hasLeading)
+        // The title and its subtitle are centred as one block: centring the title alone would leave
+        // the subtitle pressed against the status bar on a two-line bar.
+        let blockOriginY = WeftGlassTopBarMetrics.titleBlockOriginY(
+            topInset: topInset,
+            contentHeight: strip,
+            titleHeight: titleHeight,
+            subtitleHeight: subtitleHeight
+        )
         titleLabel.frame = CGRect(
-            x: WeftGlassTopBarMetrics.titleOriginX(hasLeading: hasLeading),
-            y: WeftGlassTopBarMetrics.titleOriginY(
-                topInset: topInset,
-                contentHeight: strip,
-                titleHeight: titleHeight
-            ),
+            x: originX,
+            y: blockOriginY,
             width: titleWidth,
             height: titleHeight
+        )
+        subtitleLabel.frame = CGRect(
+            x: originX,
+            y: blockOriginY + titleHeight +
+                (subtitleHeight > 0 ? WeftGlassTopBarMetrics.subtitleSpacing : 0),
+            width: titleWidth,
+            height: subtitleHeight
         )
     }
 }

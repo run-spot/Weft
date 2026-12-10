@@ -62,7 +62,7 @@ becomes a launch-time failure. The sections after this table record the evidence
 
 | Weft surface | What iOS draws | Gate | Owner |
 | --- | --- | --- | --- |
-| data `WeftTopBar` | the whole bar on `UIGlassEffect`: its title, 44 pt controls, template icons | iOS 26 and newer | `WeftGlassKit` — `WeftGlassTopBarView` |
+| data `WeftTopBar` | the whole bar on `UIGlassEffect`: its title and `subtitle`, 44 pt controls, template icons | iOS 26 and newer | `WeftGlassKit` — `WeftGlassTopBarView` |
 | `WeftBottomNavigation` | the system's floating capsule: a 62 pt pill, centred 21 pt above the window's bottom edge | iOS 26 and newer | `WeftGlassKit` — `WeftGlassBar` |
 | `WeftNavItem.badge` | the bar's own 16 pt pill on the destination's icon, because the surface is not a `UITabBar` and has no `badgeValue`; the Compose bars draw the same pill on every version | iOS 26 and newer | `WeftGlassKit` — `WeftGlassBarBadgeMetrics` |
 | `WeftButtonVariant.Glass` | `UIButton.Configuration.glass()` over the label's reserved box | iOS 26 and newer | `WeftGlassKit` — `WeftGlassButtonView` |
@@ -75,8 +75,9 @@ becomes a launch-time failure. The sections after this table record the evidence
 
 Six rows are in 0.7.0 — the data top bar, the tab bar capsule, the Glass button, the page sheet, the
 action sheet and the alert. Three arrive with 0.8.0: `WeftNavItem.badge`, the `WeftTopBarItem` menu
-and `WeftSegmentedControl`. `WeftSlider` follows in 0.9.0. The rows describe the design the release
-schedule lands in that order, and a reader on 0.7.0 should take the later rows as the plan.
+and `WeftSegmentedControl`. `WeftSlider` follows in 0.9.0, and 0.9.0 also gives the data top bar its
+`subtitle` — the same row, one more line inside the same material. The rows describe the design the
+release schedule lands in that order, and a reader on 0.7.0 should take the later rows as the plan.
 
 Two rules separate the rows. A class that appears only on iOS 26 — `UIGlassEffect` is the only one
 in this set — cannot be named from Kotlin at all, because Kotlin/Native links it strongly and the
@@ -109,6 +110,16 @@ whole bar fall back to the Compose row rather than draw a control without a glyp
 version of `WeftTopBar` never reaches this path at all — a screen that needs an arbitrary composable
 in its bar keeps the Compose bar on every platform. `WeftGlassTopBarMetrics` keeps the geometry
 UIKit-free so `swift test` runs it on a macOS host, as `WeftGlassBarMetrics` does for the bar below.
+
+A subtitle is the second thing this bar draws that UIKit owns. iOS 26 gives `UINavigationItem` a
+`subtitle`, and the glass bar takes that as evidence of the design language rather than as an API it
+can call: the bar is a `UIView`, not a navigation bar, so there is no item to set. The line is a
+second `UILabel` inside the material, drawn at the caption size in the supporting colour, one line
+with `truncatingTail`, and `WeftGlassTopBarMetrics.barHeight(subtitle:)` reserves 64 pt for it — the
+same 64 dp the Compose row reserves — with `titleBlockOriginY` centring the two lines as one block.
+The two labels are one accessibility element: `titleLabel.accessibilityLabel` becomes "Title, subtitle"
+and the subtitle is decoration, because a reader that stops on the second line alone has nothing to
+act on.
 
 ### The iOS glass bottom bar
 

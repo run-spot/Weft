@@ -29,6 +29,31 @@ version is `0`, a minor or patch release may still change behavior — every suc
   newer); iOS 16 to 25, Android, Desktop and Web keep Montage's own 4 dp track and 20 dp thumb, which
   is what the system's pre-glass shape is not. The control is created once per composition and
   reports each move through a value-changed action; writing its value never sends one.
+- **`weft-core` / `weft-designsystem`** — the data `WeftTopBar` takes a `subtitle: String? = null`: a
+  second line under the title at the caption size in the supporting colour, one line with an
+  ellipsis, and the bar grows by that line to fit it. The line is plain text rather than a slot or
+  annotated text because the platform draws it as its own label — a second `UILabel` on the iOS
+  glass bar — so a composable cannot cross that boundary, and one line is what a system navigation
+  bar keeps. A blank subtitle is rejected in `:weft-core`, because the height rule reads whether a
+  subtitle is present and a whitespace-only line would be neither shape. Pass `null` (the default)
+  for the single-line bar a 0.8.x caller already has. **Contract change: minor (0.9.0), source
+  compatible and binary incompatible** — the added parameter widens the data `topBar` member and
+  every implementation of it.
+- **`weft-designsystem-montage`** — a bar with a subtitle reserves
+  `MontageTopBarHeightWithSubtitle` (64 dp) instead of `MontageTopBarHeight` (56 dp), draws the line
+  at `caption1Regular` in `labelAlternative`, and merges the two lines into one accessibility
+  element (the reader says "Title, subtitle"). On iOS 26 the glass bar reserves the same 64 points through
+  `WeftGlassTopBarMetrics.barHeight(subtitle:)`, centres the title and subtitle as one block
+  (`titleBlockOriginY`), and draws the line in a `subtitleLabel` that is decoration on the title's
+  accessibility label. The 64 dp is a proposal until it is measured on a device; the Compose row
+  and the glass bar must always carry the same number.
+- **`weft-designsystem-material3`, `weft-designsystem-miuix`** — the data bar draws the subtitle in
+  the leaf's own bar: Material 3 stacks it in the `TopAppBar` title slot (`bodyMedium`,
+  `onSurfaceVariant`), MIUIX passes its own `subtitle`, and both keep their design system's height
+  rather than the 64 dp Montage reserves.
+- **demo** — `DemoPage` passes its `subtitle` to the bar instead of drawing it as the body's first
+  line, and the `top = 4.dp` padding that made that line read as the bar's second line is gone
+  (twelve call sites: ten screens and two `@Preview`s, with no call-site signature change).
 
 ## [0.8.0] - 2026-12-10 · `weft-bom:2026.12.9`
 
