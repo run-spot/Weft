@@ -154,7 +154,9 @@ private class SegmentedControlHolder(
         control.setTitleTextAttributes(attributes, forState = UIControlStateNormal)
         control.setTitleTextAttributes(attributes, forState = UIControlStateSelected)
         if (selectedIndex in options.indices) {
-            control.selectedSegmentIndex = selectedIndex.toULong()
+            // `selectedSegmentIndex` is `NSInteger` (a Kotlin `Long`); only the insertion index
+            // takes an `NSUInteger`. Widening here to ULong fails the iOS compile.
+            control.selectedSegmentIndex = selectedIndex.toLong()
         }
     }
 }
