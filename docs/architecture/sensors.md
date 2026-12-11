@@ -15,7 +15,7 @@ Use the BOM to align versions, then add only the sensor capability the app needs
 
 ~~~kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.10"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.11"))
     implementation("run.thespot.weft:weft-gps")
 }
 ~~~

@@ -10,6 +10,15 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-11 · `weft-bom:2026.12.11`
+
+A patch release for two defects, fixed without removing or renaming anything: a Web app that
+rendered any Montage screen stayed blank, and a bottom sheet lost what its content held when it
+closed (which in turn left Navigation 3 unable to present one). The two additions the fixes need —
+`WeftBottomSheet(stateKey=)` and `WeftNavHost(sceneStrategies=)` — are defaulted parameters, and
+`WeftSheetSceneStrategy` is a new type, so a `0.9.0` caller compiles unchanged once recompiled; no
+call site and no leaf implementation has to change.
+
 ### Fixed
 
 - **`weft-designsystem-montage` on Web (Kotlin/Wasm)** — a Web app that rendered any Montage screen
@@ -33,8 +42,9 @@ version is `0`, a minor or patch release may still change behavior — every suc
   `WeftSheetSceneStrategy`: mark a route with `WeftSheetSceneStrategy.sheet()`, hand the strategy the
   design system's sheet as its chrome, and the route opens as a modal sheet over the screen it was
   pushed from — back pops the sheet, and the navigation entry keeps its saved state and ViewModel
-  across dismissal. **Contract addition: minor.** Both behaviors are covered by headless composition
-  tests (`WeftBottomSheetStateTest`) and scene tests (`WeftSheetSceneStrategyTest`).
+  across dismissal. **Defaulted parameters and one new type: a call site compiles unchanged.** Both
+  behaviors are covered by headless composition tests (`WeftBottomSheetStateTest`) and scene tests
+  (`WeftSheetSceneStrategyTest`).
 
 ## [0.9.0] - 2026-12-10 · `weft-bom:2026.12.10`
 

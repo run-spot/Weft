@@ -7,11 +7,15 @@
 
 ## Releases
 
-Current release: `0.9.0` on `weft-bom:2026.12.10`. `0.9.0` is a minor release: it adds a slider
-(`WeftSlider`) and a second line on the data top bar (`subtitle`) next to the existing APIs — one
-contract member added and one data member widened — with no removal, rename or signature change, so
-a 0.8.x caller keeps compiling. The 0.4.4 → 0.5.0 guide below is still the migration path for an app
-coming from `0.4.4` or earlier.
+Current release: `0.9.1` on `weft-bom:2026.12.11`. `0.9.1` is a patch release for two defects a
+`0.9.0` consumer could hit: a Web app that rendered any Montage screen stayed blank
+(`kotlin.js.JsException: wasmExports is not defined`, because the Compose Resources reader the
+Montage leaf brought in was built against Compose 1.10), and a `WeftBottomSheet` lost whatever its
+content held as soon as it closed, which also left Navigation 3 unable to present one. Both fixes
+are additive — `WeftBottomSheet(stateKey=)` and `WeftNavHost(sceneStrategies=)` are defaulted
+parameters and `WeftSheetSceneStrategy` is a new type — so a `0.9.0` caller compiles unchanged once
+recompiled, with no removal, rename or signature change. The 0.4.4 → 0.5.0 guide below is still the
+migration path for an app coming from `0.4.4` or earlier.
 
 - [Changelog](../CHANGELOG.md)
 - [Migrating from 0.4.4 to 0.5.0](migration/0.4.4-to-0.5.0.md)
