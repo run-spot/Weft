@@ -10,6 +10,9 @@ import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.Measured
+import androidx.compose.ui.layout.VerticalAlignmentLine
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Rect
@@ -1202,7 +1205,7 @@ private val testNavIcon: ImageVector = ImageVector.Builder(
     }
 }.build()
 
-private object FirstDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
+internal object FirstDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignSystem> {
     override val type: KClass<WeftDesignSystem> = WeftDesignSystem::class
     override val pluginName: String = "FirstDesignSystem"
 
@@ -1220,6 +1223,24 @@ private object SecondDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesig
         FakeDesignSystem(id = "second", config = WeftDesignSystemConfig().apply(block))
 
     override fun install(plugin: WeftDesignSystem, scope: Weft): Unit = Unit
+}
+
+/**
+ * The column scope a headless composition can hand sheet content.
+ *
+ * `Column` itself would emit a layout node, which needs a UI toolkit; the retention tests only need
+ * the content to be composed and removed, so they use a scope that never places anything.
+ */
+internal object HeadlessColumnScope : ColumnScope {
+    // Nothing is placed and nothing is weighted: the content only needs the receiver the contract
+    // promises, so both alignment helpers hand the modifier back untouched.
+    override fun Modifier.weight(weight: Float, fill: Boolean): Modifier = this
+
+    override fun Modifier.align(alignment: Alignment.Horizontal): Modifier = this
+
+    override fun Modifier.alignBy(alignmentLine: VerticalAlignmentLine): Modifier = this
+
+    override fun Modifier.alignBy(alignmentLineBlock: (Measured) -> Int): Modifier = this
 }
 
 /** Shared recorder so the composition can assert which implementation received the call. */
@@ -1299,7 +1320,7 @@ private class RecordingTextSink {
 
 private val textSink: RecordingTextSink = RecordingTextSink()
 
-private class FakeDesignSystem(
+internal class FakeDesignSystem(
     override val id: String,
     config: WeftDesignSystemConfig,
 ) : WeftDesignSystem {
@@ -1336,6 +1357,13 @@ private class FakeDesignSystem(
         content: @Composable ColumnScope.() -> Unit,
     ) {
         textSink.bottomSheetCalls += 1
+        // A real leaf returns nothing while the sheet is closed and draws the content while it is
+        // open; the state-retention tests depend on that, because a closed sheet leaving the
+        // composition is exactly what used to clear it. The content is composed under the column
+        // scope the contract hands it, without a layout node: a headless test has no display to place
+        // one, and placing one is not what these tests are about.
+        if (!visible) return
+        with(HeadlessColumnScope) { content() }
     }
 
     @Composable

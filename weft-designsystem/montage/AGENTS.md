@@ -17,6 +17,20 @@ the bottom sheet is a system page sheet, through the checked-in `WeftGlassKit` S
 presented from the same package. Those are the only platform-native components in this leaf, and
 every other platform and every earlier iOS version keeps the Compose component it had.
 
+## The Web target's resource reader
+
+Montage reads its Pretendard fonts and its vector icons through Compose Resources, and the reader
+that comes with the Compose version montage-kmp was built against (1.10) copies fetched bytes with a
+`@JsFun` body that dereferences `wasmExports.memory.buffer`. Kotlin 2.5.0's Web glue no longer defines
+`wasmExports`, so that reader throws `kotlin.js.JsException: wasmExports is not defined` on the first
+resource read and cancels the composition — the page stays blank and the theme never finishes. This
+module therefore declares Compose Resources at the Weft Compose version (1.12) in
+`wasmJsMain.dependencies`, whose reader copies inside the Kotlin/Wasm runtime; Gradle conflict
+resolution then raises it above montage-kmp's request for every consumer. Do not remove that
+declaration or downgrade `compose-runtime` below 1.12: `scripts/check_wasm_resource_reader.py` (run by
+`scripts/verify.sh`) fails the build, because the failure it prevents is silent in Kotlin and only
+shows up as an empty page in a browser.
+
 ## Entry points
 
 - `MontageDesignSystem.kt` exposes the `MontageDesignSystem` plugin object, its

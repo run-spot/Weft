@@ -14,6 +14,9 @@ kotlin {
             api(libs.compose.runtime)
             api(libs.compose.ui)
             api(libs.compose.foundation)
+            // `WeftBottomSheet` keeps a sheet's saveable state in a `SaveableStateHolder` so closing and
+            // reopening the same sheet (or swapping between sheets) restores what the reader entered.
+            api(libs.compose.runtime.saveable)
             // The snackbar host retires a message after its duration, so the contract reaches
             // kotlinx.coroutines.delay through a LaunchedEffect. The game controller publishes its
             // lifecycle as a `StateFlow` and its bridge messages as a `Flow`, so the coroutines

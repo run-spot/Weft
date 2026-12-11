@@ -35,7 +35,11 @@ kotlin-serialization-plugin = { module = "org.jetbrains.kotlin:kotlin-serializat
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-runtime" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-runtime" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-runtime" }
+compose-runtime-saveable = { module = "org.jetbrains.compose.runtime:runtime-saveable", version.ref = "compose-runtime" }
 compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose-runtime" }
+# The Compose Resources runtime that generated `Res` accessors read bytes through. It has to be the
+# one that matches the Kotlin/Wasm JS glue this build compiles against; see the montage module.
+compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-runtime" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 kakao-maps-android = { module = "com.kakao.maps.open:android", version = "2.15.2" }
 naver-maps-android = { module = "com.naver.maps:map-sdk", version = "3.24.1" }

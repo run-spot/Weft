@@ -16,6 +16,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.SceneStrategy
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import kotlin.reflect.KClass
@@ -37,6 +39,11 @@ import kotlinx.serialization.modules.polymorphic
  * @param controller optional controller made available to feature entries by dependency injection.
  * @param configuration saved-state configuration, defaulted from the feature route contributions.
  * @param entryDecorators decorators applied to every navigation entry.
+ * @param sceneStrategies strategies that decide how the entries are presented, in the order
+ *   Navigation 3 evaluates them. An overlay strategy - `WeftSheetSceneStrategy` for a route that
+ *   should open as a bottom sheet, or Navigation 3's `DialogSceneStrategy` for a dialog - must come
+ *   before [SinglePaneSceneStrategy], which draws everything left over as one screen; the default
+ *   list is the single pane alone.
  * @param transitionSpec transition used when a route is pushed.
  * @param popTransitionSpec transition used when a route is popped.
  * @param predictivePopTransitionSpec transition used for predictive back gestures.
@@ -50,6 +57,7 @@ public fun WeftNavHost(
     controller: WeftNavController? = null,
     configuration: SavedStateConfiguration = remember(entries) { weftNavConfiguration(entries) },
     entryDecorators: List<NavEntryDecorator<NavKey>> = weftDefaultEntryDecorators(),
+    sceneStrategies: List<SceneStrategy<NavKey>> = weftDefaultSceneStrategies(),
     transitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = WeftNavTransitions.pushSpec,
     popTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = WeftNavTransitions.popSpec,
     predictivePopTransitionSpec: WeftPredictivePopTransitionSpec = weftPlatformPredictivePopTransitionSpec(),
@@ -79,6 +87,7 @@ public fun WeftNavHost(
         backStack = backStack,
         modifier = modifier,
         entryDecorators = entryDecorators,
+        sceneStrategies = sceneStrategies,
         onBack = {
             if (backStack.size > 1) backStack.removeLastOrNull()
             onBack()
@@ -102,6 +111,24 @@ public fun weftDefaultEntryDecorators(): List<NavEntryDecorator<NavKey>> = listO
     rememberSaveableStateHolderNavEntryDecorator(),
     rememberViewModelStoreNavEntryDecorator(),
 )
+
+/**
+ * The scene strategies a host uses when the app names none: one screen at a time.
+ *
+ * An app that presents sheets or dialogs as destinations adds the overlay strategy in front of this
+ * list, because Navigation 3 asks the strategies in order and the first scene that covers the top
+ * entry wins:
+ *
+ * ```kotlin
+ * WeftNavHost(
+ *     entries = entries,
+ *     startRoute = CatalogRoute,
+ *     sceneStrategies = listOf(sheetStrategy, SinglePaneSceneStrategy()),
+ * )
+ * ```
+ */
+public fun weftDefaultSceneStrategies(): List<SceneStrategy<NavKey>> =
+    listOf(SinglePaneSceneStrategy())
 
 /**
  * Builds the polymorphic saved-state serializer configuration from feature entry contributions.

@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -42,9 +43,37 @@ import kotlinx.coroutines.delay
  * }
  * ```
  *
+ * ### State while the sheet is open, closed, and swapped
+ *
+ * A sheet that is closed leaves the composition, so a plain `remember` inside [content] starts over
+ * the next time the sheet opens - that is Compose's rule, and it is the reason a filter sheet used to
+ * forget its switches when a screen opened a second sheet, or reopened the first one. Passing a
+ * [stateKey] fixes that for the values that matter: the sheet keeps everything the content stores
+ * with `rememberSaveable` under that key, restores it when the same key is shown again, and keeps
+ * separate keys apart. A screen with three sheets therefore gives each one its own key, and switching
+ * between them no longer clears the others.
+ *
+ * ```kotlin
+ * WeftBottomSheet(
+ *     visible = sheet == Sheet.Filters,
+ *     onDismissRequest = { sheet = null },
+ *     stateKey = Sheet.Filters,       // survives closing and reopening this sheet
+ * ) {
+ *     var minStars by rememberSaveable { mutableIntStateOf(0) }
+ *     ...
+ * }
+ * ```
+ *
+ * Without a [stateKey] the sheet behaves as it always has: nothing is kept, and every open starts
+ * from the content's initial values. A sheet whose whole form is a destination in Navigation 3 is the
+ * other way to keep it: `WeftSheetSceneStrategy` in `:weft-navigation` presents a route as this sheet
+ * and the navigation entry's own saved state carries it across dismissal.
+ *
  * @param visible whether the sheet is shown; changing it to `false` dismisses it on every platform.
  * @param onDismissRequest called when the user dismisses the sheet: a scrim tap, Android back, or
  *   the system sheet's grabber or downward swipe.
+ * @param stateKey identity under which the content's `rememberSaveable` values are kept across
+ *   dismissal and sheet swaps; `null` keeps nothing between openings.
  * @param content sheet content, laid out in a column.
  */
 @Composable
@@ -52,14 +81,26 @@ public fun WeftBottomSheet(
     visible: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    stateKey: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // The holder lives above the design system's visibility check, so it outlives the sheet's
+    // composition: closing the sheet saves the provider's values and reopening the same key restores
+    // them. The leaf still decides *how* a sheet is drawn; this only decides what a sheet remembers.
+    val stateHolder = rememberSaveableStateHolder()
     designSystem().bottomSheet(
         visible = visible,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        content = content,
-    )
+    ) {
+        if (stateKey == null) {
+            content()
+        } else {
+            stateHolder.SaveableStateProvider(stateKey) {
+                content()
+            }
+        }
+    }
 }
 
 /**

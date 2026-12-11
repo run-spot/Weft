@@ -10,6 +10,32 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+### Fixed
+
+- **`weft-designsystem-montage` on Web (Kotlin/Wasm)** — a Web app that rendered any Montage screen
+  stayed blank and logged `kotlin.js.JsException: wasmExports is not defined`. Montage reads its
+  Pretendard fonts and its vector icons through Compose Resources, and the reader montage-kmp 0.0.13
+  brings in (built against Compose 1.10) copies fetched bytes with a `@JsFun` body that dereferences
+  `wasmExports.memory.buffer`. The Kotlin 2.5.0 Web glue no longer defines that identifier, so every
+  resource read threw and cancelled the composition that asked for it — fonts first, at the theme.
+  The leaf now declares Compose Resources at the version the rest of Weft compiles against (1.12),
+  whose reader copies inside the Kotlin/Wasm runtime, and Gradle's conflict resolution raises it above
+  the one montage-kmp asks for. `scripts/check_wasm_resource_reader.py` fails the build if that
+  declaration disappears. Verified by building a Web page against this leaf and loading it in headless
+  Chrome over CDP: no uncaught exception, no console error, and Montage text and buttons rendered.
+- **`weft-core` / `weft-navigation`** — a `WeftBottomSheet` forgot everything its content held as
+  soon as it closed, so a screen that swapped between sheets (filters, then sort, then filters again)
+  lost what the reader had entered, and Navigation 3 could not present a sheet at all: `WeftNavHost`
+  offered no `sceneStrategies`. `WeftBottomSheet` takes a `stateKey`; with one, the content's
+  `rememberSaveable` values are kept in a `SaveableStateHolder` under that key, so closing, reopening
+  and swapping sheets keeps each sheet's own values and keeps different sheets apart. `WeftNavHost`
+  takes `sceneStrategies` (default: one screen at a time) and `:weft-navigation` ships
+  `WeftSheetSceneStrategy`: mark a route with `WeftSheetSceneStrategy.sheet()`, hand the strategy the
+  design system's sheet as its chrome, and the route opens as a modal sheet over the screen it was
+  pushed from — back pops the sheet, and the navigation entry keeps its saved state and ViewModel
+  across dismissal. **Contract addition: minor.** Both behaviors are covered by headless composition
+  tests (`WeftBottomSheetStateTest`) and scene tests (`WeftSheetSceneStrategyTest`).
+
 ## [0.9.0] - 2026-12-10 · `weft-bom:2026.12.10`
 
 A minor release: two additions next to the existing APIs — a slider (`WeftSlider`) and a second
