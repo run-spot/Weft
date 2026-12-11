@@ -53,5 +53,20 @@ kotlin {
             // implementation scope so an app never compiles against Montage types.
             implementation(libs.montage.kmp)
         }
+
+        wasmJsMain.dependencies {
+            // Montage reads its Pretendard fonts and its vector icons through Compose Resources, and
+            // the reader it brings in (montage-kmp 0.0.13 is built against Compose 1.10) copies the
+            // fetched bytes with a `@JsFun` body that says `wasmExports.memory.buffer`. Kotlin 2.5.0
+            // no longer defines that identifier in the generated JS glue, so every resource read
+            // threw `kotlin.js.JsException: wasmExports is not defined` and took the whole
+            // composition down with it: a Web app that rendered any Montage screen showed an empty
+            // page. Compose Resources 1.12 reads through `fetch`/`arrayBuffer` and copies inside the
+            // Kotlin/Wasm runtime, so it works against this toolchain, and the version is the one the
+            // rest of Weft compiles against. Declaring it here (not only in the app) makes the higher
+            // version win Gradle's conflict resolution for every consumer of this leaf.
+            // `scripts/check_wasm_resource_reader.py` fails the build if this declaration is removed.
+            implementation(libs.compose.components.resources)
+        }
     }
 }
