@@ -10,6 +10,18 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+### Added
+
+- **Verification tooling** — `./scripts/verify.sh` now reads the demo's pins
+  (`scripts/check_demo_pins.py`). The demo consumes published artifacts rather than this checkout,
+  so its pins are the only statement of which release a consumer actually gets, and nothing read
+  them: PR #129's demo cards called 0.10.0 candidates while the demo pinned `0.9.0`, and `main`
+  stayed green because no job compiled the demo. The check fails when the demo's `run.thespot.weft`
+  coordinates name more than one version, when `weft-bom` differs from `BOM_VERSION_NAME`, when the
+  demo's `versionName` is not the pinned version, or when the pinned version is older than the newest
+  released `CHANGELOG` entry. `--check-published` also asks Maven Central whether the pinned
+  artifacts are served, which is the question the `demo` job answers by building.
+
 ## [0.9.1] - 2026-12-11 · `weft-bom:2026.12.11`
 
 A patch release for two defects, fixed without removing or renaming anything: a Web app that
