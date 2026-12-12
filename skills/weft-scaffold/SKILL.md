@@ -36,7 +36,7 @@ Select the platform targets explicitly before running `scaffold`:
 - **Desktop JVM** (`desktop`, alias `jvm`): adds `desktopApp/` (Compose for Desktop `application { mainClass }` and `fun main(`), `jvmMain` source sets, `weft.target-desktop`, and `ktor-client-cio` in `core/network`.
 - **Web Wasm** (`wasm`, alias `web`): adds `webApp/` (`ComposeViewport` in `Main.kt` and `index.html`), `wasmJsMain` source sets, `weft.target-wasm`, and `ktor-client-js` in `core/network`.
 
-For Web Wasm, keep `wasmJs()` without a browser test environment (`browser()`/`nodejs()`), because enabling one injects project repositories and fails `FAIL_ON_PROJECT_REPOS`.
+For Web Wasm, keep `wasmJs()` without a browser test environment (`browser()`/`nodejs()`), because enabling one injects project repositories and fails `FAIL_ON_PROJECT_REPOS`. The generated catalog also keeps `compose-components-resources` on the `compose` version (1.12 or newer) and the Web shell declares that alias: an older reader dereferences `wasmExports`, which the Kotlin 2.5.0 Web glue no longer defines, so the page would stay blank. Run `python3 scripts/verify_compose_resources.py` (the scaffold writes it) or `python3 scripts/weft.py verify --project <path>` before a Web release, and on Weft 0.9.1 or newer delete any hand-written `wasmExports` shim left in `Main.kt` from 0.9.0.
 
 A project scaffolded for one target set is extended by scaffolding the missing platform separately: the scaffold refuses a non-empty output directory, so extend the existing module tree by hand or scaffold the new shell into the existing build before adding it to `settings.gradle.kts` and updating `targets:` in `WEFT.md`.
 

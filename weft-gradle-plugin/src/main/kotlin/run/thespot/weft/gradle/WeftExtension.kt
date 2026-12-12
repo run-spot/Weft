@@ -7,6 +7,7 @@ import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
+import run.thespot.weft.gradle.analysis.ComposeResourcesVersion
 import run.thespot.weft.gradle.analysis.DependencyWhitelist
 import javax.inject.Inject
 
@@ -29,6 +30,10 @@ import javax.inject.Inject
  *     // Apply the direct-dependency allowlist in `check` as well.
  *     enforceDependencyWhitelist = true
  *     allowedDependencyGroups.add("com.example")
+ *
+ *     // Reject a Compose Resources declaration older than the Web floor (default: the version the
+ *     // design-system leaves declare).
+ *     minimumComposeResourcesVersion = "1.12"
  *
  *     // Declare the platform targets this module ships (`android`, `ios`, `desktop`, `wasm`;
  *     // aliases `jvm`, `web`). Set `appTargets = true` on product entry-point shells.
@@ -108,6 +113,18 @@ public abstract class WeftExtension @Inject constructor(project: Project) {
      */
     public val requireDesignSystemForComposeUi: Property<Boolean> =
         objects.property(Boolean::class.java).convention(true)
+
+    /**
+     * Lowest Compose Resources version `verifyWeftDependencies` accepts for this module.
+     *
+     * The default is the version the Weft design-system leaves declare. A lower declaration makes
+     * Gradle resolve the Compose Resources reader built against Compose 1.10, which dereferences
+     * `wasmExports` — an identifier the Kotlin 2.5.0 Web glue no longer defines — so a Web page that
+     * renders any Weft screen stays blank. Set the version higher to adopt a newer reader, or set an
+     * empty string in a module that is never built for the Web to skip the rule.
+     */
+    public val minimumComposeResourcesVersion: Property<String> =
+        objects.property(String::class.java).convention(ComposeResourcesVersion.MINIMUM)
 
     /**
      * Marks this module as a `:weft-designsystem:*` leaf.

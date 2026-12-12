@@ -250,6 +250,85 @@ class WeftDependenciesVerifyTaskTest {
         }
     }
 
+    @Test
+    fun olderComposeResourcesIsRejectedNamingBothVersions() {
+        val project = project()
+        project.configurations.create("wasmJsMainImplementation")
+        project.dependencies.add(
+            "wasmJsMainImplementation",
+            "org.jetbrains.compose.components:components-resources:1.10.0",
+        )
+        project.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
+
+        val error = assertFailsWith<GradleException> { project.dependenciesVerification().verify() }
+        val message = error.message.orEmpty()
+        assertTrue(message.contains("org.jetbrains.compose.components:components-resources:1.10.0"), message)
+        assertTrue(message.contains("`wasmJsMainImplementation`"), message)
+        assertTrue(message.contains("1.12 or newer"), message)
+        assertTrue(message.contains("wasmExports"), message)
+    }
+
+    @Test
+    fun composeResourcesAtTheFloorPasses() {
+        val project = project()
+        project.configurations.create("wasmJsMainImplementation")
+        project.dependencies.add(
+            "wasmJsMainImplementation",
+            "org.jetbrains.compose.components:components-resources:1.12.1",
+        )
+        project.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
+
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
+    fun composeResourcesWithoutADeclaredVersionIsNotJudged() {
+        val project = project()
+        project.configurations.create("wasmJsMainImplementation")
+        // A platform manages the version, so the build script states none to compare.
+        project.dependencies.add("wasmJsMainImplementation", "org.jetbrains.compose.components:components-resources")
+        project.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
+
+        project.dependenciesVerification().verify()
+    }
+
+    @Test
+    fun composeResourcesRuleCanBeTunedAndTurnedOff() {
+        val upToDate = project()
+        upToDate.configurations.create("wasmJsMainImplementation")
+        upToDate.dependencies.add(
+            "wasmJsMainImplementation",
+            "org.jetbrains.compose.components:components-resources:1.12.1",
+        )
+        upToDate.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
+        upToDate.extension().minimumComposeResourcesVersion.set("1.13")
+        val error = assertFailsWith<GradleException> { upToDate.dependenciesVerification().verify() }
+        assertTrue(error.message.orEmpty().contains("1.13 or newer"), error.message.orEmpty())
+
+        val optOutDir = Files.createTempDirectory("weft-dependencies-no-resources").toFile()
+        try {
+            val optOut = ProjectBuilder.builder().withProjectDir(optOutDir).build()
+            optOut.plugins.apply("java")
+            optOut.plugins.apply(WeftGradlePlugin::class.java)
+            optOut.configurations.create("wasmJsMainImplementation")
+            optOut.dependencies.add(
+                "wasmJsMainImplementation",
+                "org.jetbrains.compose.components:components-resources:1.10.0",
+            )
+            optOut.dependencies.add("implementation", "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT")
+            optOut.extension().minimumComposeResourcesVersion.set("")
+
+            optOut.dependenciesVerification().verify()
+        } finally {
+            optOutDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun theDefaultComposeResourcesFloorMatchesTheLeafDeclaration() {
+        assertEquals("1.12", project().extension().minimumComposeResourcesVersion.get())
+    }
+
     private fun Project.checkDependencies(): List<String> =
         tasks.getByName("check").dependsOn.map { dependency ->
             if (dependency is TaskProvider<*>) dependency.name else dependency.toString()

@@ -241,7 +241,7 @@ Weft apps ship to any combination of four platforms. The scaffold generates the 
 | Desktop (JVM) | `desktop` (`jvm`) | `desktopApp/` | Compose for Desktop `application { mainClass }` + `fun main(` | `ktor-client-cio` |
 | Web (Wasm) | `wasm` (`web`) | `webApp/` | `Main.kt` with `ComposeViewport` + `index.html` | `ktor-client-js` |
 
-A Web target deliberately keeps `wasmJs()` without a browser test environment: enabling one injects project repositories and fails `FAIL_ON_PROJECT_REPOS`.
+A Web target deliberately keeps `wasmJs()` without a browser test environment: enabling one injects project repositories and fails `FAIL_ON_PROJECT_REPOS`. It also pins Compose Resources to the catalog's Compose version (the Web shell declares `libs.compose.components.resources`), because a reader older than 1.12 dereferences `wasmExports` — an identifier the Kotlin 2.5.0 Web glue no longer defines — and leaves the page blank; `scripts/verify_compose_resources.py` fails a Web build that drifts. On Weft 0.9.1 or newer no `wasmExports` shim is needed in `Main.kt`, so delete any shim a 0.9.0 app still carries.
 
 ## Modules
 

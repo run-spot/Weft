@@ -18,7 +18,7 @@ It registers five tasks and the `weft { }` extension:
 | `verifyWeftPlugins` | no | yes | Every required `.get<T>()` has an installed plugin or configured `installedTypes` entry, every credential literal in an `install(...)` block is real, every concrete composable has preview coverage, exactly one design system is installed, and no secret or privileged credential ships in client code |
 | `verifyWeftAgents` | no | yes | Every Weft-managed module keeps a hierarchical `AGENTS.md` landmark with the sections an agent needs |
 | `verifyWeftTargets` | no | yes | Every declared platform target (`android`, `ios`, `desktop`, `wasm`; aliases `jvm`, `web`) has its convention, source set, compile task, entry points, `AGENTS.md` mention, and target-scoped HTTP engines |
-| `verifyWeftDependencies` | no | only with `weft { enforceDependencyWhitelist = true }` | Every declared dependency is on the Weft allowlist |
+| `verifyWeftDependencies` | no | only with `weft { enforceDependencyWhitelist = true }` | Every declared dependency is on the Weft allowlist, and Compose Resources is at least `weft { minimumComposeResourcesVersion }` |
 | `verifyWeftHealth` | yes | no | Every configured and module-declared health check answers correctly |
 
 The split is deliberate: `check` must pass in an offline sandbox and on every pull request, while a
@@ -158,8 +158,11 @@ weft {
     enforceDependencyWhitelist = true       // also run with `check`
     allowedDependencyGroups.add("de.mypkg") // approve a group, or the whole family with `de.mypkg.*`
     allowedDependencies.add("io.ktor:ktor-client-okhttp") // approve one exact module
+    minimumComposeResourcesVersion = "1.12" // the Web reader floor; "" turns the rule off
 }
 ~~~
+
+- A declared `org.jetbrains.compose.components:components-resources` older than `minimumComposeResourcesVersion` fails with both versions and the configuration that declares it. The reader bundled with Compose 1.10 copies fetched bytes with a `@JsFun` body that dereferences `wasmExports`, which the Kotlin 2.5.0 Web glue no longer defines, so a Web page that reads any resource (a design-system font, an icon) stayed blank. The default floor is the version the design-system leaves declare (1.12); a platform-managed dependency has no version of its own and is not judged.
 
 - Direct `androidx.compose.material*`, `org.jetbrains.compose.material*`, `run.thespot.montage`, and `top.yukonga.miuix` groups are forbidden in an app or feature module, including Material 3 and material-icons. `requireDesignSystemForComposeUi` defaults to true and requires exactly one `run.thespot.weft:weft-designsystem-*` leaf alongside Compose UI-layer coordinates; a second leaf fails the build. A `:weft-designsystem:*` leaf is the only module that may declare its underlying UI library, and it sets `designSystemModule` (the plugin does this from the project path). A legitimate UI-foundation library may disable the requirement explicitly; exact-coordinate exceptions use `allowedDependencies`.
 - The default groups include `run.thespot.montage`, `top.yukonga.miuix`, and `de.jensklingenberg.ktorfit` for the design-system leaves and the required

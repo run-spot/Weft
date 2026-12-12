@@ -4,6 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from copy import deepcopy
 import json
+import re
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -1042,6 +1045,121 @@ class CiWorkflowTests(unittest.TestCase):
                 encoding="utf-8"
             )
             self.assertNotIn("sdkmanager", desktop_text)
+
+class WebComposeResourcesTests(unittest.TestCase):
+    """A scaffolded Web app pins the Compose Resources reader and fails on drift (#138)."""
+
+    def scaffold_web_app(self, directory: str) -> Path:
+        profiles = weft.load_profiles()
+        project = Path(directory) / "web-app"
+        weft.scaffold(profiles["cmp-client-only"], "web-app", project, targets="wasm")
+        return project
+
+    def guard(self, project: Path) -> tuple[int, str]:
+        result = subprocess.run(
+            [sys.executable, str(project / weft.COMPOSE_RESOURCES_GUARD_PATH)],
+            cwd=str(project),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return result.returncode, result.stdout + result.stderr
+
+    def test_scaffold_pins_compose_resources_to_the_compose_runtime(self) -> None:
+        with TemporaryDirectory() as directory:
+            project = self.scaffold_web_app(directory)
+            catalog = (project / "gradle" / "libs.versions.toml").read_text(encoding="utf-8")
+            self.assertIn(
+                'compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", '
+                'version.ref = "compose" }',
+                catalog,
+            )
+            compose = re.search(r'^compose = "([^"]+)"$', catalog, re.MULTILINE)
+            self.assertIsNotNone(compose)
+            self.assertFalse(weft_compose_is_older(compose.group(1)))
+            web_build = (project / "webApp" / "build.gradle.kts").read_text(encoding="utf-8")
+            self.assertIn("implementation(libs.compose.components.resources)", web_build)
+            self.assertTrue((project / weft.COMPOSE_RESOURCES_GUARD_PATH).is_file())
+
+    def test_guard_and_verification_pass_on_a_fresh_scaffold(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = self.scaffold_web_app(directory)
+            code, output = self.guard(project)
+            self.assertEqual(code, 0, output)
+            self.assertEqual(weft.verify_project(project, profiles), [])
+
+    def test_an_old_compose_version_fails_with_both_versions(self) -> None:
+        with TemporaryDirectory() as directory:
+            project = self.scaffold_web_app(directory)
+            catalog_path = project / "gradle" / "libs.versions.toml"
+            catalog_path.write_text(
+                catalog_path.read_text(encoding="utf-8").replace('compose = "1.12.1"', 'compose = "1.10.1"'),
+                encoding="utf-8",
+            )
+            code, output = self.guard(project)
+            self.assertEqual(code, 1, output)
+            self.assertIn("1.10.1", output)
+            self.assertIn("1.12 or newer", output)
+
+    def test_an_alias_that_stops_following_compose_fails(self) -> None:
+        with TemporaryDirectory() as directory:
+            project = self.scaffold_web_app(directory)
+            catalog_path = project / "gradle" / "libs.versions.toml"
+            catalog_path.write_text(
+                catalog_path.read_text(encoding="utf-8").replace(
+                    'components-resources", version.ref = "compose"',
+                    'components-resources", version = "1.13.0"',
+                ),
+                encoding="utf-8",
+            )
+            code, output = self.guard(project)
+            self.assertEqual(code, 1, output)
+            self.assertIn("version.ref = \"compose\"", output)
+
+    def test_an_explicit_older_pin_fails_naming_the_file(self) -> None:
+        with TemporaryDirectory() as directory:
+            project = self.scaffold_web_app(directory)
+            build = project / "composeApp" / "build.gradle.kts"
+            build.write_text(
+                build.read_text(encoding="utf-8")
+                + '\ndependencies {\n    implementation("org.jetbrains.compose.components:components-resources:1.10.0")\n}\n',
+                encoding="utf-8",
+            )
+            code, output = self.guard(project)
+            self.assertEqual(code, 1, output)
+            self.assertIn("composeApp/build.gradle.kts", output)
+            self.assertIn("components-resources:1.10.0", output)
+
+    def test_a_web_shell_without_the_alias_fails(self) -> None:
+        with TemporaryDirectory() as directory:
+            project = self.scaffold_web_app(directory)
+            build = project / "webApp" / "build.gradle.kts"
+            build.write_text(
+                build.read_text(encoding="utf-8").replace(
+                    "            implementation(libs.compose.components.resources)\n", ""
+                ),
+                encoding="utf-8",
+            )
+            code, output = self.guard(project)
+            self.assertEqual(code, 1, output)
+            self.assertIn("libs.compose.components.resources", output)
+
+    def test_verification_reports_a_missing_guard(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = self.scaffold_web_app(directory)
+            (project / weft.COMPOSE_RESOURCES_GUARD_PATH).unlink()
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("missing Web Compose Resources guard" in error for error in errors), errors
+            )
+
+
+def weft_compose_is_older(version: str) -> bool:
+    """True when the scaffolded catalog's Compose version predates the Web reader floor."""
+    parts = tuple(int(part) for part in version.split(".")[:2])
+    return parts < (1, 12)
 
 
 class RepositoryLanguageTests(unittest.TestCase):

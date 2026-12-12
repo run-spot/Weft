@@ -21,6 +21,17 @@ version is `0`, a minor or patch release may still change behavior — every suc
   the recorded workflow is missing or no longer runs one of the three gates. Apple compilation stays
   opt-in: an `ios`-only app starts with the gates and no compile step, because Kotlin/Native Apple
   compilation needs a macOS runner.
+- **Scaffold: Compose Resources version guard for Web (`#138`)** — a generated project keeps
+  `compose-components-resources` on the `compose` version in `gradle/libs.versions.toml` (1.12 or
+  newer), declares the alias in the Web shell, and ships `scripts/verify_compose_resources.py`,
+  which `python3 scripts/weft.py verify --project <path>` also runs. A scaffolded Web app can no
+  longer silently resolve the 1.10 reader whose `wasmExports` dereference blanks every page, and a
+  drift fails verification with the versions named instead of at runtime.
+- **`verifyWeftDependencies`: Compose Resources floor** — a declared
+  `org.jetbrains.compose.components:components-resources` older than
+  `weft { minimumComposeResourcesVersion }` (the version the design-system leaves declare, 1.12 by
+  default) fails with both versions and the configuration that declares it. `verifyWeftDependencies`
+  is still opt-in through `weft { enforceDependencyWhitelist = true }`.
 
 ### Fixed
 
@@ -29,6 +40,12 @@ version is `0`, a minor or patch release may still change behavior — every suc
   dependencies (`kotlin-stdlib`, `kotlin-gradle-plugin`, AGP, the Compose Gradle plugin) and every
   Gradle invocation failed before any task, including the scaffolded CI workflow. It now declares
   `google()` and `mavenCentral()`, as the toolkit's own `build-logic` does.
+
+### Changed
+
+- **Web guidance** — on Weft 0.9.1 or newer no hand-written `wasmExports` shim is needed in the Web
+  `Main.kt`; an app that still carries one from 0.9.0 can delete it. Recorded in `docs/harness.md`,
+  `docs/architecture/dependency-policy.md`, `README.md`, and the `weft-scaffold` skill.
 
 ## [0.9.1] - 2026-12-11 · `weft-bom:2026.12.11`
 

@@ -21,7 +21,9 @@ import java.io.File
  * - `verifyWeftHealth` is a separate, networked task: it runs every health check the modules and the
  *   build declare, and fails when a credential is blank, rejected, or the endpoint is unreachable.
  * - `verifyWeftDependencies` checks the declared library allowlist and joins `check` once a build
- *   sets `weft { enforceDependencyWhitelist = true }`.
+ *   sets `weft { enforceDependencyWhitelist = true }`. It also fails a declared Compose Resources
+ *   version older than `weft { minimumComposeResourcesVersion }` (Compose 1.12 by default), because
+ *   the older reader dereferences `wasmExports` and blanks a Kotlin 2.5.0 Web page.
  * - `verifyWeftAgents` checks that the module keeps a hierarchical `AGENTS.md` landmark and runs
  *   with `check` unless the module opts out with `weft { requireModuleAgents = false }`.
  * - `verifyWeftTargets` checks the module's declared platform targets, conventions, source sets,
@@ -122,13 +124,16 @@ public class WeftGradlePlugin : Plugin<Project> {
             task.group = "verification"
             task.description =
                 "Fails when a dependency declared in this module is not on the Weft allowlist, when " +
-                    "more than one design system is declared, or when Compose UI is declared without one."
+                    "more than one design system is declared, when Compose UI is declared without one, " +
+                    "or when Compose Resources is declared below the Web target's floor."
             task.declaredDependencies.set(project.provider { collectDeclaredDependencies(project) })
+            task.declaredDependencyVersions.set(project.provider { collectDeclaredDependencyVersions(project) })
             task.declaredProjectDependencies.set(project.provider { collectProjectDependencies(project) })
             task.designSystemModule.set(extension.designSystemModule)
             task.allowedDependencyGroups.set(extension.allowedDependencyGroups)
             task.allowedDependencies.set(extension.allowedDependencies)
             task.requireDesignSystemForComposeUi.set(extension.requireDesignSystemForComposeUi)
+            task.minimumComposeResourcesVersion.set(extension.minimumComposeResourcesVersion)
         }
 
         project.tasks.register("verifyWeftHealth", WeftHealthCheckTask::class.java) { task ->
