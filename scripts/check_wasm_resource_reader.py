@@ -14,6 +14,11 @@ for. This check fails when that declaration disappears, because a silent downgra
 Web consumer again without failing a build.
 
 Run directly, or through `./scripts/verify.sh`.
+
+The scaffold ships the same rule to generated apps: `harness/templates/verify_compose_resources.py`
+lands in a new project as `scripts/verify_compose_resources.py`, and `weft-gradle-plugin`'s
+`verifyWeftDependencies` fails a declared Compose Resources version below
+`weft { minimumComposeResourcesVersion }` (1.12 by default) in any Weft app.
 """
 
 from __future__ import annotations
