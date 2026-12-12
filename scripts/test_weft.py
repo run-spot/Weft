@@ -900,6 +900,150 @@ class TargetSelectionTests(unittest.TestCase):
             self.assertFalse(any("ktor-client-cio" in e for e in errors), errors)
 
 
+class CiWorkflowTests(unittest.TestCase):
+    def test_scaffold_writes_a_ci_workflow_that_runs_the_three_gates(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            workflow = project / ".github" / "workflows" / "verify.yml"
+            self.assertTrue(workflow.is_file())
+            text = workflow.read_text(encoding="utf-8")
+            for gate in ("verifyWeftPlugins", "verifyWeftDependencies", "verifyWeftAgents"):
+                self.assertIn(gate, text)
+            self.assertIn("./gradlew :androidApp:compileDebugKotlin", text)
+            self.assertIn("pull_request:", text)
+            self.assertIn("workflow_dispatch:", text)
+            self.assertNotIn("\t", text)
+            manifest = (project / "WEFT.md").read_text(encoding="utf-8")
+            self.assertIn("ci_workflow: .github/workflows/verify.yml", manifest)
+            self.assertIn("ci_compile: :androidApp:compileDebugKotlin", manifest)
+            self.assertEqual(weft.verify_project(project, profiles), [])
+
+    def test_ci_workflow_picks_the_cheapest_compile_check_for_the_targets(self) -> None:
+        profiles = weft.load_profiles()
+        cases = {
+            "desktop": (":desktopApp:compileKotlin", (":webApp:", ":androidApp:")),
+            "wasm": (":webApp:compileKotlinWasmJs", (":desktopApp:", ":androidApp:")),
+            "android": (":androidApp:compileDebugKotlin", (":desktopApp:", ":webApp:")),
+        }
+        with TemporaryDirectory() as directory:
+            for target_id, (expected, absent) in cases.items():
+                project = Path(directory) / f"{target_id}-app"
+                weft.scaffold(
+                    profiles["cmp-client-only"],
+                    f"{target_id}-app",
+                    project,
+                    targets=target_id,
+                )
+                text = (project / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+                self.assertIn(f"./gradlew {expected}", text, target_id)
+                for other in absent:
+                    self.assertNotIn(f"./gradlew {other}", text, target_id)
+                self.assertIn(expected, (project / "WEFT.md").read_text(encoding="utf-8"))
+
+    def test_multi_target_scaffold_keeps_one_compile_step(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "multi-app"
+            weft.scaffold(
+                profiles["cmp-client-only"],
+                "multi-app",
+                project,
+                targets="android,desktop,wasm",
+            )
+            text = (project / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+            compile_steps = [line for line in text.splitlines() if line.strip().startswith("run: ./gradlew :")]
+            self.assertEqual(len(compile_steps), 1, compile_steps)
+            self.assertIn(":desktopApp:compileKotlin", compile_steps[0])
+
+    def test_apple_only_scaffold_keeps_apple_compilation_opt_in(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "ios-app"
+            weft.scaffold(profiles["cmp-client-only"], "ios-app", project, targets="ios")
+            text = (project / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+            self.assertIn("verifyWeftPlugins verifyWeftDependencies verifyWeftAgents", text)
+            self.assertNotIn("compileKotlinIos", text)
+            self.assertNotIn("runs-on: macos", text)
+            manifest = (project / "WEFT.md").read_text(encoding="utf-8")
+            self.assertIn("ci_compile: none", manifest)
+            self.assertEqual(weft.verify_project(project, profiles), [])
+
+    def test_scaffold_copies_a_runnable_gradle_wrapper(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            gradlew = project / "gradlew"
+            self.assertTrue(gradlew.is_file())
+            self.assertTrue(gradlew.stat().st_mode & 0o111, "gradlew must be executable")
+            properties = project / "gradle" / "wrapper" / "gradle-wrapper.properties"
+            self.assertTrue(properties.is_file())
+            self.assertIn("distributionUrl", properties.read_text(encoding="utf-8"))
+            self.assertTrue((project / "gradle" / "wrapper" / "gradle-wrapper.jar").is_file())
+
+    def test_verify_rejects_a_missing_ci_workflow(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            (project / ".github" / "workflows" / "verify.yml").unlink()
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("records ci_workflow" in e and "file is missing" in e for e in errors),
+                errors,
+            )
+
+    def test_verify_rejects_a_ci_workflow_that_drops_a_gate(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            workflow = project / ".github" / "workflows" / "verify.yml"
+            workflow.write_text(
+                workflow.read_text(encoding="utf-8").replace(" verifyWeftAgents", ""),
+                encoding="utf-8",
+            )
+            errors = weft.verify_project(project, profiles)
+            self.assertTrue(
+                any("must run verifyWeftAgents" in e for e in errors),
+                errors,
+            )
+
+    def test_generated_build_logic_resolves_kotlin_dsl_dependencies(self) -> None:
+        # The workflow's first Gradle call compiles build-logic, so an included build without
+        # repositories fails before any gate runs.
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            project = Path(directory) / "sample-app"
+            weft.scaffold(profiles["cmp-client-only"], "sample-app", project)
+            settings = (project / "build-logic" / "settings.gradle.kts").read_text(encoding="utf-8")
+            self.assertIn("dependencyResolutionManagement {", settings)
+            self.assertIn("repositories {", settings)
+            self.assertIn("google()", settings)
+            self.assertIn("mavenCentral()", settings)
+
+    def test_ci_workflow_shapes_the_android_sdk_step_by_target(self) -> None:
+        profiles = weft.load_profiles()
+        with TemporaryDirectory() as directory:
+            with_android = Path(directory) / "mobile-app"
+            weft.scaffold(profiles["cmp-client-only"], "mobile-app", with_android)
+            android_text = (with_android / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+            self.assertIn("sdkmanager \"platforms;android-${compile_sdk:-36}\"", android_text)
+            desktop_only = Path(directory) / "desktop-only"
+            weft.scaffold(
+                profiles["cmp-client-only"],
+                "desktop-only",
+                desktop_only,
+                targets="desktop",
+            )
+            desktop_text = (desktop_only / ".github" / "workflows" / "verify.yml").read_text(
+                encoding="utf-8"
+            )
+            self.assertNotIn("sdkmanager", desktop_text)
+
+
 class RepositoryLanguageTests(unittest.TestCase):
     repo_root = Path("/workspace/build/project")
     korean = "\uac12\uc740"  # a token plus its particle, written as escapes to keep this file ASCII
