@@ -20,6 +20,7 @@ internal object CapabilityRegistry {
         "Material3DesignSystemWeftContribution" to "WeftDesignSystem", "Material3DesignSystemKoinModule" to "WeftDesignSystem",
         "MiuixDesignSystemWeftContribution" to "WeftDesignSystem", "MiuixDesignSystemKoinModule" to "WeftDesignSystem",
         "UnityGameWeftContribution" to "WeftGameEngine", "UnityGameKoinModule" to "WeftGameEngine",
+        "SystemAudioWeftContribution" to "WeftAudioEngine", "SystemAudioKoinModule" to "WeftAudioEngine",
     )
 
     const val DESIGN_SYSTEM_TYPE = "WeftDesignSystem"

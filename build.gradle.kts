@@ -13,6 +13,7 @@ val weftLibraryProjects = listOf(
     ":weft-sensor:gps",
     ":weft-game:unity",
     ":weft-game:bevy",
+    ":weft-audio:system",
     ":weft-login",
     ":weft-push",
     ":weft-bluetooth",
@@ -41,6 +42,7 @@ val weftReleasePublishTasks = buildList {
             ":weft-sensor:gps:publishToMavenCentral",
             ":weft-game:unity:publishToMavenCentral",
             ":weft-game:bevy:publishToMavenCentral",
+            ":weft-audio:system:publishToMavenCentral",
             ":weft-login:publishToMavenCentral",
             ":weft-push:publishToMavenCentral",
             ":weft-bluetooth:publishToMavenCentral",
@@ -88,10 +90,28 @@ tasks.register("verify") {
         "verifyWeftMapLayout",
         "verifyWeftSensorLayout",
         "verifyWeftGameLayout",
+        "verifyWeftAudioLayout",
         "verifyWeftDesignSystemLayout",
         "verifyKakaoMapPublication",
         "verifyNaverMapPublication",
     )
+}
+
+tasks.register("verifyWeftAudioLayout") {
+    group = "verification"
+    description = "Checks that the audio namespace contains only published engine leaves."
+    doLast {
+        val audioNamespace = project(":weft-audio")
+        check(audioNamespace.childProjects.keys == setOf("system")) {
+            "Expected :weft-audio:system as the audio leaf, found ${audioNamespace.childProjects.keys}"
+        }
+        check(audioNamespace.tasks.findByName("check") == null) {
+            "The :weft-audio namespace project must not own a check task."
+        }
+        check(audioNamespace.tasks.names.none { it.startsWith("publish") }) {
+            "The :weft-audio namespace project must not publish an artifact."
+        }
+    }
 }
 
 tasks.register("verifyWeftMapLayout") {
@@ -272,6 +292,7 @@ tasks.register("verifyWeftBomPublication") {
                     "weft-gps",
                     "weft-game-unity",
                     "weft-game-bevy",
+                    "weft-audio-system",
                     "weft-login",
                     "weft-push",
                     "weft-bluetooth",
@@ -387,6 +408,12 @@ gradle.taskGraph.whenReady {
         check(":weft-game:bevy:check" in taskPaths) {
             "Root verification must check the :weft-game:bevy leaf."
         }
+        check(":weft-audio:check" !in taskPaths) {
+            "Root verification must not request the :weft-audio namespace check task."
+        }
+        check(":weft-audio:system:check" in taskPaths) {
+            "Root verification must check the :weft-audio:system leaf."
+        }
         check(":weft-designsystem:check" !in taskPaths) {
             "Root verification must not request the :weft-designsystem namespace check task."
         }
@@ -420,6 +447,12 @@ gradle.taskGraph.whenReady {
         }
         check(":weft-game:bevy:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-game:bevy leaf."
+        }
+        check(":weft-audio:publishToMavenCentral" !in taskPaths) {
+            "Release publication must not publish the :weft-audio namespace project."
+        }
+        check(":weft-audio:system:publishToMavenCentral" in taskPaths) {
+            "Release publication must publish the :weft-audio:system leaf."
         }
         check(":weft-bluetooth:publishToMavenCentral" in taskPaths) {
             "Release publication must publish the :weft-bluetooth leaf."
