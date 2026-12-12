@@ -481,7 +481,7 @@ private fun DemoSectionPreview() {
                 )
                 WeftListItem(
                     headline = "Version",
-                    trailing = { WeftText("0.9.1", role = WeftTextRole.Amount) },
+                    trailing = { WeftText("0.10.0", role = WeftTextRole.Amount) },
                 )
             }
         }

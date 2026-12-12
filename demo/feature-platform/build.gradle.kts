@@ -39,10 +39,10 @@ kotlin {
             // The demo contract, Weft components, navigation routes, and Koin annotations all come
             // from :demo-core, so a feature module names only the capabilities it demonstrates.
             api(project(":demo-core"))
-            implementation("run.thespot.weft:weft-login:0.9.1")
-            implementation("run.thespot.weft:weft-push:0.9.1")
-            implementation("run.thespot.weft:weft-live:0.9.1")
-            implementation("run.thespot.weft:weft-game-unity:0.9.1")
+            implementation("run.thespot.weft:weft-login:0.10.0")
+            implementation("run.thespot.weft:weft-push:0.10.0")
+            implementation("run.thespot.weft:weft-live:0.10.0")
+            implementation("run.thespot.weft:weft-game-unity:0.10.0")
         }
     }
 }

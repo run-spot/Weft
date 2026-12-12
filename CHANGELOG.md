@@ -10,9 +10,35 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
-Audio arrives as a capability, the game profile gains the screens around the engine, and a
-scaffolded app starts with CI and a Compose Resources guard. All of it is addition: no type is
-removed or renamed, and no call site changes.
+## [0.10.0] - 2026-12-13 · `weft-bom:2026.12.13`
+
+Audio becomes a capability, the game profile gains the screens around its engine, and a scaffolded
+app starts with the checks that keep it honest. All of it is addition: nothing is removed or
+renamed, and no call site changes.
+
+`:weft-core` now defines the audio contract the same way it defines maps, the design system, and the
+game engine — one engine per runtime, installed through the same duplicate-install check, with a bus
+model and a parameterised loop so an engine note follows RPM. The new `:weft-audio:system` leaf
+implements it on Android with framework APIs only (`SoundPool`, `MediaPlayer`, `AudioManager` focus)
+and reports `WeftAudioState.Unavailable` on iOS, Desktop, and Web instead of a silent stub, so a
+shared composition root builds everywhere and only plays where a runtime exists. A game that shipped
+silent — grip-zero among them — can add sound without a platform branch in a screen.
+
+`weft-game` gained the screens every game writes alone, in `docs/architecture/game-screens.md`:
+stage select with locked states, stars and progress records; the pause and result overlays composed
+in `WeftGameView`'s overlay slot; and analog touch controls that track each pointer, with safe-area
+placement, handedness, and icon-only shapes.
+
+Two gates arrive with the scaffold. A generated app starts with `.github/workflows/verify.yml`,
+which runs `verifyWeftPlugins`, `verifyWeftDependencies`, and `verifyWeftAgents` plus one compile
+check for the cheapest selected target, so the rules are enforced from the first push instead of by
+habit. And a Compose Resources version guard keeps a Web build on the reader that copies inside the
+Kotlin/Wasm runtime: a scaffolded app declares the alias, ships
+`scripts/verify_compose_resources.py`, and `verifyWeftDependencies` fails a declaration below
+`weft { minimumComposeResourcesVersion }`, so the `wasmExports` blank page of 0.9.1 cannot return
+through drift. Pull requests also compile the Apple sources (`verify-apple-compile`) while the full
+`verify-apple` link stays opt-in on `main`, so an `expect` without its iOS `actual` fails in minutes
+rather than after a merge.
 
 ### Added
 

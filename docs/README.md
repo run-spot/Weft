@@ -7,15 +7,17 @@
 
 ## Releases
 
-Current release: `0.9.1` on `weft-bom:2026.12.11`. `0.9.1` is a patch release for two defects a
-`0.9.0` consumer could hit: a Web app that rendered any Montage screen stayed blank
-(`kotlin.js.JsException: wasmExports is not defined`, because the Compose Resources reader the
-Montage leaf brought in was built against Compose 1.10), and a `WeftBottomSheet` lost whatever its
-content held as soon as it closed, which also left Navigation 3 unable to present one. Both fixes
-are additive — `WeftBottomSheet(stateKey=)` and `WeftNavHost(sceneStrategies=)` are defaulted
-parameters and `WeftSheetSceneStrategy` is a new type — so a `0.9.0` caller compiles unchanged once
-recompiled, with no removal, rename or signature change. The 0.4.4 → 0.5.0 guide below is still the
-migration path for an app coming from `0.4.4` or earlier.
+Current release: `0.10.0` on `weft-bom:2026.12.13`. `0.10.0` is a minor release in three parts.
+Audio becomes a capability: `:weft-core` defines `WeftAudioEngine` and its bus/cue/parameter model,
+and the new `:weft-audio:system` leaf implements it on Android with framework APIs only, reporting
+`WeftAudioState.Unavailable` on iOS, Desktop, and Web rather than a silent stub
+([Audio capability](architecture/audio.md)). `weft-game` gains the screens every game writes alone —
+stage select, pause and result overlays, analog touch controls — in
+[Game screens](architecture/game-screens.md). And a scaffolded app starts with CI: `.github/workflows/verify.yml`
+runs the three verify gates plus one compile check, a Compose Resources guard keeps a Web build on
+the 1.12+ reader, and pull requests compile the Apple sources. Everything is additive — no type is
+removed or renamed — so a `0.9.1` caller compiles unchanged. The 0.4.4 → 0.5.0 guide below is still
+the migration path for an app coming from `0.4.4` or earlier.
 
 - [Changelog](../CHANGELOG.md)
 - [Migrating from 0.4.4 to 0.5.0](migration/0.4.4-to-0.5.0.md)
