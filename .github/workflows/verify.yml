@@ -43,6 +43,112 @@ jobs:
       - name: Verify library builds and publication metadata
         run: ./gradlew verify
 
+  verify-apple-compile-scope:
+    # Decides whether a pull request earns a macOS runner. This is a job rather than a workflow-level
+    # `paths:` trigger because a workflow its own paths filter skips reports no status at all: a
+    # required check would then sit at "Expected" for every pull request that touched, say, only
+    # Android sources. A job skipped by its own `if` still reports, so the check stays mergeable.
+    name: verify-apple-compile scope
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      kotlin: ${{ steps.paths.outputs.kotlin }}
+      swift: ${{ steps.paths.outputs.swift }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The diff is taken from the merge base, so a branch that has fallen behind `main` does
+          # not report `main`'s own changes as its own.
+          fetch-depth: 0
+      - name: Read the changed paths
+        id: paths
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          # `fetch-depth: 0` already brought every branch; fetch only if a later edit lowers it, so a
+          # missing base ref fails here instead of quietly reporting "nothing changed".
+          git rev-parse --verify --quiet "refs/remotes/origin/$BASE_REF" > /dev/null ||
+            git fetch --no-tags --quiet origin "$BASE_REF"
+          # `demo/` is its own Gradle build with no CI job of its own, so its sources do not decide
+          # whether this build's iOS sources are compiled.
+          changed="$(git diff --name-only "origin/$BASE_REF...HEAD" | grep -v '^demo/' || true)"
+
+          # Kotlin: the shared source sets count as well, because an `expect` added to `commonMain`
+          # without its iOS `actual` is exactly the break this job exists to catch. The build files
+          # count because they choose targets, source sets, and dependencies.
+          kotlin=false
+          if printf '%s\n' "$changed" | grep -Eq \
+              -e '^build-logic/' \
+              -e '^gradle/' \
+              -e '^(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|gradlew|gradlew\.bat)$' \
+              -e '(^|/)build\.gradle\.kts$' \
+              -e '(^|/)src/(commonMain|commonTest|ios[A-Za-z0-9]*|apple[A-Za-z0-9]*)/' \
+              -e '^\.github/workflows/verify\.yml$'; then
+            kotlin=true
+          fi
+
+          # Swift: the SwiftPM façades and their manifests, which `swift test` on main owns.
+          swift=false
+          if printf '%s\n' "$changed" | grep -Eq -e '(^|/)iosInterop/' -e '(^|/)Package\.swift$'; then
+            swift=true
+          fi
+
+          printf 'Apple compile scope: kotlin=%s swift=%s\n' "$kotlin" "$swift"
+          {
+            printf 'kotlin=%s\n' "$kotlin"
+            printf 'swift=%s\n' "$swift"
+          } >> "$GITHUB_OUTPUT"
+
+  verify-apple-compile:
+    # The Apple coverage a pull request can afford: compile every iOS Kotlin source set and the four
+    # SwiftPM façades, link nothing, boot no simulator. #125 is why it exists — an `ULong` passed
+    # where `WeftNativeSegmentedControl.ios.kt` declares `Long` compiled on every Linux leg and
+    # failed three consecutive `main` runs, because no pull request ever compiled an iOS source set.
+    # Type and signature errors are that class, and they surface at compile time; the links, the
+    # simulator test binaries, and the rest of the Apple matrix stay in `verify-apple` below, on main
+    # pushes, tags, and manual runs.
+    #
+    # The task names go unqualified so Gradle matches them in every project that has them: a module
+    # added later needs no edit here, and a module without iOS tests has no
+    # `compileTestKotlinIosSimulatorArm64` to match.
+    name: verify-apple-compile
+    needs: verify-apple-compile-scope
+    if: >-
+      needs.verify-apple-compile-scope.outputs.kotlin == 'true' ||
+      needs.verify-apple-compile-scope.outputs.swift == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        if: needs.verify-apple-compile-scope.outputs.kotlin == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+        if: needs.verify-apple-compile-scope.outputs.kotlin == 'true'
+      - name: Install Android SDK platform
+        if: needs.verify-apple-compile-scope.outputs.kotlin == 'true'
+        run: sdkmanager "platforms;android-37.0"
+      - uses: gradle/actions/setup-gradle@v4
+        if: needs.verify-apple-compile-scope.outputs.kotlin == 'true'
+      - name: Compile iOS Kotlin sources without linking
+        if: needs.verify-apple-compile-scope.outputs.kotlin == 'true'
+        run: >-
+          ./gradlew
+          compileKotlinIosArm64
+          compileKotlinIosSimulatorArm64
+          compileTestKotlinIosSimulatorArm64
+      - name: Compile SwiftPM façades without running their tests
+        if: needs.verify-apple-compile-scope.outputs.swift == 'true'
+        run: |
+          swift build --package-path weft-live/iosInterop/WeftLiveKit
+          swift build --package-path weft-billing/iosInterop/WeftBillingKit
+          swift build --package-path weft-biometrics/iosInterop/WeftBiometricsKit
+          swift build --package-path weft-designsystem/montage/iosInterop/WeftGlassKit
+
   verify-apple-swiftpm:
     # The four SwiftPM façades are dependency-free pure Swift, so they need neither the Android SDK
     # nor Gradle. They keep their own job because one `swift test` invocation once sat here for six
@@ -63,7 +169,8 @@ jobs:
 
   verify-apple:
     # Apple framework links take ~20 minutes on macOS runners, so pull requests gate on the Linux
-    # verify job only; main pushes, release tags, and manual runs cover Apple. The work is split
+    # verify job and on the compile-only `verify-apple-compile` above; main pushes, release tags, and
+    # manual runs cover the links. The work is split
     # across matrix legs so one slow or wedged leg neither blocks the others nor doubles the
     # wall-clock time of a job that now covers every published Apple target.
     #
