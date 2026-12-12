@@ -10,6 +10,26 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+### Added
+
+- **`weft-scaffold` / `scripts/weft.py`** — a scaffolded app now starts with CI. The generator writes
+  `.github/workflows/verify.yml` that runs `verifyWeftPlugins`, `verifyWeftDependencies` and
+  `verifyWeftAgents`, then one compile check for the cheapest selected target (Desktop JVM, Web Wasm,
+  then Android), on `ubuntu-latest` with Temurin 17 for `main` pushes, pull requests, and manual
+  dispatch. It also copies the toolkit's Gradle wrapper so the workflow can start Gradle, and
+  `WEFT.md` records `ci_workflow:` and `ci_compile:`; `scripts/weft.py verify --project` fails when
+  the recorded workflow is missing or no longer runs one of the three gates. Apple compilation stays
+  opt-in: an `ios`-only app starts with the gates and no compile step, because Kotlin/Native Apple
+  compilation needs a macOS runner.
+
+### Fixed
+
+- **`weft-scaffold` Build-logic settings** — the generated `build-logic/settings.gradle.kts` declared
+  its version catalog but no repositories, so the included build could not resolve `kotlin-dsl`'s own
+  dependencies (`kotlin-stdlib`, `kotlin-gradle-plugin`, AGP, the Compose Gradle plugin) and every
+  Gradle invocation failed before any task, including the scaffolded CI workflow. It now declares
+  `google()` and `mavenCentral()`, as the toolkit's own `build-logic` does.
+
 ## [0.9.1] - 2026-12-11 · `weft-bom:2026.12.11`
 
 A patch release for two defects, fixed without removing or renaming anything: a Web app that

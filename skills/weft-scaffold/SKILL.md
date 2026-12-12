@@ -14,7 +14,18 @@ If the checkout is available, consult docs/harness.md, docs/architecture/module-
 3. Print the selected plan with `python3 scripts/weft.py plan --profile <profile-id>` (or `python3 scripts/weft.py plan --profile <profile-id> --targets android,ios,desktop,wasm` to inspect the resolved target plan).
 4. Choose exactly one design system and pass it to the generator: `montage`, `material3`, or `miuix`. When the choice is unspecified, the design system defaults to Montage (`:weft-designsystem:montage`).
 5. Generate with `python3 scripts/weft.py scaffold --profile <profile-id> --name <kebab-case-name> --output <empty-or-new-path> --design-system <montage|material3|miuix> [--targets android,ios,desktop,wasm]`.
-6. Validate with `python3 scripts/weft.py verify --project <generated-path>`, then report generated modules, selected targets, and unresolved choices.
+6. Validate with `python3 scripts/weft.py verify --project <generated-path>`, then report generated modules, selected targets, the generated CI workflow, and unresolved choices.
+
+## CI is part of the scaffold contract
+
+A scaffold writes `.github/workflows/verify.yml` and copies the toolkit's Gradle wrapper, so a new app is checked from its first push instead of after someone remembers to add CI. Run the commands below rather than inventing a workflow:
+
+- `./gradlew verifyWeftPlugins verifyWeftDependencies verifyWeftAgents` — the three architecture gates. A failing gate is fixed in the code or answered with the documented reason-marked opt-out; it is never silenced by deleting the workflow.
+- one compile check for the cheapest selected target, in the order Desktop JVM (`:desktopApp:compileKotlin`), Web Wasm (`:webApp:compileKotlinWasmJs`), Android (`:androidApp:compileDebugKotlin`). It compiles one app shell and its module graph without assembling, linking, or running tests.
+
+The job runs on `ubuntu-latest` with Temurin 17, triggers on `main` pushes, pull requests, and manual dispatch, holds `contents: read`, and installs the Android SDK platform the build declares (the Android KMP library plugin is on every module). Apple framework linking and Kotlin/Native Apple compilation need a macOS runner, so they stay opt-in and out of the pull-request job; an app that selects only `ios` starts with the gates and a comment saying so. `WEFT.md` records `ci_workflow:` and `ci_compile:`, and `verify --project` fails when the recorded workflow is missing or no longer runs all three gates.
+
+Keep the workflow in step with the app: when a target is added after scaffolding, update the compile step, the Android SDK step, and `targets:` in `WEFT.md` in the same change.
 
 ## Target selection
 
@@ -73,4 +84,4 @@ Preview every UI composable. The structural scaffold only creates source-set pla
 
 Implement app navigation with Navigation 3: add `run.thespot.weft:weft-navigation` to the presentation module, declare `@Serializable` routes and a `@Factory` `WeftNavEntry` per feature, and collect them in the host with `getAll<WeftNavEntry>()`. Keep the `WeftNavTransitions` defaults for push, pop, and predictive back.
 
-Keep app startup, `UIApplicationDelegate`-level behavior, screens, state, and business logic in Kotlin. Swift app code is limited to an Xcode bootstrap/forwarder, widgets/extensions, or the narrow Objective-C-visible SwiftPM SDK façade. Do not replace required libraries or add one-off dependencies. Use `supabase/` for Supabase project configuration, migrations, RLS policies, and Edge Functions; keep credentials in ignored local files or deployment secret storage. The current generator creates module directories, source-set placeholders, module READMEs, and WEFT.md. It does not pin tool versions, write Gradle convention plugins or Xcode projects, or claim the project builds. If the user asks for a complete app, continue from the structural scaffold by implementing and validating the build files, required conventions, app features, and Android/iOS builds; do not stop after making directories. Do not publish artifacts, create remote repositories, or add credentials as part of scaffolding.
+Keep app startup, `UIApplicationDelegate`-level behavior, screens, state, and business logic in Kotlin. Swift app code is limited to an Xcode bootstrap/forwarder, widgets/extensions, or the narrow Objective-C-visible SwiftPM SDK façade. Do not replace required libraries or add one-off dependencies. Use `supabase/` for Supabase project configuration, migrations, RLS policies, and Edge Functions; keep credentials in ignored local files or deployment secret storage. The current generator creates module directories, source-set placeholders, module READMEs, the GitHub Actions workflow, a copied Gradle wrapper, and WEFT.md. It does not pin tool versions, write Gradle convention plugins or Xcode projects, or claim the project builds. If the user asks for a complete app, continue from the structural scaffold by implementing and validating the build files, required conventions, app features, and Android/iOS builds; do not stop after making directories. Do not publish artifacts, create remote repositories, or add credentials as part of scaffolding.

@@ -10,7 +10,7 @@ Help create and maintain Kotlin Multiplatform and Compose Multiplatform apps usi
 ## Route the request
 
 - For architecture-only work, return the chosen profile, module ownership, dependencies, unresolved product decisions, and compatibility questions without changing files.
-- For scaffold-only work, use the Weft CLI when it is available and state clearly that its current output is structural.
+- For scaffold-only work, use the Weft CLI when it is available and state clearly that its current output is structural. A scaffold writes `.github/workflows/verify.yml` and copies the Gradle wrapper, so `verifyWeftPlugins`, `verifyWeftDependencies`, and `verifyWeftAgents` plus one compile check run from the first push; keep that workflow in step when the app's targets or toolchain change, and fix a failing gate rather than deleting it.
 - When asked to build a working app, continue beyond a structural scaffold: implement the Gradle and Xcode setup, app flows, and required libraries, then validate the requested Android and iOS behavior.
 - For review, inspect the project against the required stack and the nearest `AGENTS.md` before reporting gaps. Every module keeps its own hierarchical AGENTS.md landmark; a missing or placeholder module document is a blocking gap that `verifyWeftAgents` reports.
 

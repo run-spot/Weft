@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -105,6 +106,22 @@ TARGET_ALIASES = {"jvm": "desktop", "web": "wasm"}
 KMP_MODULE_KINDS = {"kmp-library", "kmp-feature", "compose-multiplatform-app"}
 REPOSITORY_TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".py", ".sh"}
 GENERATED_PATH_PARTS = {".git", ".gradle", "build", "checkouts", "swiftPMCheckout"}
+CI_WORKFLOW_PATH = Path(".github") / "workflows" / "verify.yml"
+CI_VERIFY_GATES = ("verifyWeftPlugins", "verifyWeftDependencies", "verifyWeftAgents")
+# The cheapest compile check a Linux runner can make for a target, cheapest target first. Each one
+# compiles a generated app shell and its module graph without assembling, linking, or testing, and
+# iOS is absent because Kotlin/Native Apple compilation needs a macOS runner.
+CI_COMPILE_CHECKS = (
+    ("desktop", "compileKotlin", "the Desktop JVM app shell"),
+    ("wasm", "compileKotlinWasmJs", "the Web Wasm app shell"),
+    ("android", "compileDebugKotlin", "the Android app shell"),
+)
+GRADLE_WRAPPER_FILES = (
+    "gradlew",
+    "gradlew.bat",
+    Path("gradle") / "wrapper" / "gradle-wrapper.jar",
+    Path("gradle") / "wrapper" / "gradle-wrapper.properties",
+)
 REQUIRED_SKILL_RULES = {
     "weft-architect": (
         "dependency-policy.md",
@@ -1115,6 +1132,12 @@ def show_plan(profile: dict[str, Any], targets: Any = None) -> None:
     print("- Gradle: multi-project build with included build-logic and weft.* convention plugins")
     print("- Dependency policy: required stack plus strict direct-dependency allowlist")
     print("- iOS implementation: Kotlin-first; Swift is limited to Xcode bootstrap, widgets/extensions, and SDK façades")
+    compile_check = ci_compile_check(selected_targets, policy)
+    ci_compile = compile_check[0] if compile_check else "no compile check (Apple-only targets need a macOS runner)"
+    print(
+        f"- CI: `.github/workflows/verify.yml` runs verifyWeftPlugins, verifyWeftDependencies, "
+        f"verifyWeftAgents, and {ci_compile}; the Gradle wrapper is copied so the workflow can run"
+    )
     print("- Toolchain: choose an officially compatible tuple; no versions are pinned by this plan.")
     if targets is not None:
         print()
@@ -1379,6 +1402,11 @@ def write_build_logic(target: Path) -> None:
 }
 
 dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
     versionCatalogs {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))
@@ -1834,6 +1862,128 @@ includeBuild("build-logic")
         write_module_build_file(target, module, profile, name, design_system, targets, policy)
 
 
+def write_gradle_wrapper(target: Path) -> None:
+    """Copy the toolkit's own Gradle wrapper so the generated CI can run `./gradlew`.
+
+    The scaffold still leaves the toolchain tuple open, but a workflow that cannot start Gradle
+    enforces nothing on the first push. The wrapper the Weft checkout builds with is one known
+    version the generated app can keep or re-pin with `gradle wrapper --gradle-version <version>`.
+    """
+    for relative in GRADLE_WRAPPER_FILES:
+        source = ROOT / relative
+        if not source.is_file():
+            continue
+        destination = target / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        if Path(relative).name == "gradlew":
+            destination.chmod(0o755)
+
+
+def ci_compile_check(targets: list[str], policy: dict[str, Any]) -> tuple[str, str] | None:
+    """Return the gradle task and label of the cheapest compile check for these targets."""
+    selected = set(targets)
+    for target_id, task, label in CI_COMPILE_CHECKS:
+        if target_id not in selected:
+            continue
+        module = module_gradle_path(target_app_module_path(target_id, policy))
+        return f"{module}:{task}", label
+    return None
+
+
+CI_WORKFLOW_TEMPLATE = """# Weft CI for __PROJECT_NAME__ (targets: __TARGETS__).
+#
+# CI is part of the Weft scaffold contract, not an afterthought: a new app is verified from its
+# first push instead of after someone remembers to add a workflow. This one runs the three
+# architecture gates and the cheapest compile check the selected targets allow on a Linux runner:
+#
+#   ./gradlew verifyWeftPlugins verifyWeftDependencies verifyWeftAgents
+__COMPILE_COMMAND__
+#
+# Apple framework linking and Kotlin/Native Apple compilation need a macOS runner and a pinned
+# toolchain tuple, so they stay opt-in and outside this pull-request job.
+#
+# Keep this file in step with the app: when a target is added after scaffolding, update the
+# compile step, the Android SDK step, and `targets:` in WEFT.md in the same change.
+
+name: Verify
+
+on:
+  # Rename the branch here when the repository's default branch is not `main`.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push of the same ref supersedes an unfinished run; only pull requests cancel.
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Every Weft module carries the Android KMP library plugin, so the build needs an SDK even
+      # when Android is not one of the app's targets.
+      - uses: android-actions/setup-android@v4
+__ANDROID_PLATFORM_STEP__      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify Weft architecture gates
+        run: ./gradlew verifyWeftPlugins verifyWeftDependencies verifyWeftAgents
+__COMPILE_STEP__"""
+
+
+ANDROID_PLATFORM_STEP = """      - name: Install the Android SDK platform the build declares
+        run: |
+          compile_sdk="$(sed -n 's/^android\\.compileSdk=//p' gradle.properties | tail -n 1)"
+          sdkmanager "platforms;android-${compile_sdk:-36}"
+"""
+
+
+def render_ci_workflow(name: str, targets: list[str], policy: dict[str, Any]) -> str:
+    compile_check = ci_compile_check(targets, policy)
+    if compile_check is None:
+        compile_step = (
+            "      # This app selects only Apple targets, and Apple compilation needs a macOS runner.\n"
+            "      # Add an opt-in macOS compile job once the toolchain tuple is pinned, or scaffold a\n"
+            "      # `desktop` or `wasm` target, before relying on a compile gate here.\n"
+        )
+        compile_command = "# (This app selects only Apple targets, so there is no compile step here.)"
+    else:
+        task, label = compile_check
+        compile_step = f"      - name: Compile {label}\n        run: ./gradlew {task}\n"
+        compile_command = f"#   ./gradlew {task}"
+    android_step = ANDROID_PLATFORM_STEP if "android" in targets else ""
+    return (
+        CI_WORKFLOW_TEMPLATE.replace("__PROJECT_NAME__", name)
+        .replace("__TARGETS__", ", ".join(targets))
+        .replace("__COMPILE_COMMAND__", compile_command)
+        .replace("__ANDROID_PLATFORM_STEP__", android_step)
+        .replace("__COMPILE_STEP__", compile_step)
+    )
+
+
+def write_ci_workflow(
+    target: Path,
+    name: str,
+    targets: list[str],
+    policy: dict[str, Any],
+) -> str:
+    """Write the starter CI workflow and return the compile check it runs."""
+    write_text_file(target / CI_WORKFLOW_PATH, render_ci_workflow(name, targets, policy))
+    compile_check = ci_compile_check(targets, policy)
+    return compile_check[0] if compile_check else "none"
+
+
 def write_project_sources(
     target: Path,
     profile: dict[str, Any],
@@ -2174,6 +2324,8 @@ def scaffold(
 
     write_gradle_skeleton(target, profile, name, design_system, selected_targets, modules, policy)
     write_project_sources(target, profile, name, selected_targets)
+    write_gradle_wrapper(target)
+    ci_compile = write_ci_workflow(target, name, selected_targets, policy)
 
     entries = target_entries(policy)
     target_lines = []
@@ -2205,7 +2357,7 @@ def scaffold(
         "",
         f"project: {name}",
         f"profile: {profile['id']}",
-        "generator_version: 0.3.0",
+        "generator_version: 0.4.0",
         "ui_sharing: " + profile["uiSharing"],
         "backend: " + profile["backend"],
         "targets: " + ", ".join(selected_targets),
@@ -2221,6 +2373,8 @@ def scaffold(
         "dependency_policy: required-stack-and-strict-allowlist",
         "ios_implementation: kotlin-first",
         "toolchain_status: undecided",
+        f"ci_workflow: {CI_WORKFLOW_PATH.as_posix()}",
+        f"ci_compile: {ci_compile}",
         "",
         "## Targets",
         "",
@@ -2233,7 +2387,9 @@ def scaffold(
         f"- Install exactly one design system: `:weft-designsystem:{design_system}` (montage is the default when the choice is unspecified; material3 and miuix are the alternatives). Screen code uses the Weft* components and WeftTheme tokens from :weft-core.",
         "- Implement the Navigation 3 host: weft-navigation, a WeftNavEntry @Factory in every feature module, and getAll<WeftNavEntry>() in the presentation module.",
         "- Add build-logic convention plugins, apply a weft.* convention in every Gradle project, and enforce dependency verification by default.",
-        "- Add build scripts and CI, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
+        "- Add the remaining build scripts, then verify Android, iOS, Ktorfit generation, Koin graph checks, and Montage rendering before calling this project build-ready.",
+        "- Keep the generated CI workflow in step with the app: it runs the three verify gates and",
+        f"  `{ci_compile}`, and Apple compilation stays opt-in on a macOS runner.",
         "- Run the selected target set through `./gradlew check` and each platform's own entry point before calling the app build-ready.",
         "- Write the startup smoke test: start the real Koin application, resolve `Weft`, and resolve every installed plugin type and `WeftNavEntry`, so a Koin registry overwrite or a detached contribution fails in CI instead of at first launch.",
         *backend_decisions,
@@ -2251,11 +2407,14 @@ def scaffold(
     )
     (target / "README.md").write_text(
         f"# {name}\n\nGenerated with Weft profile `{profile['id']}` for targets `{', '.join(selected_targets)}`.\n\n"
-        "This is a structural scaffold, not a build-ready app. It writes the Gradle skeleton, conventions, and selected platform entry points; see WEFT.md for the toolchain and validation work still required.\n",
+        "This is a structural scaffold, not a build-ready app. It writes the Gradle skeleton, conventions, "
+        "selected platform entry points, the Gradle wrapper, and a CI workflow that runs the Weft verify "
+        "gates; see WEFT.md for the toolchain and validation work still required.\n",
         encoding="utf-8",
     )
     print(f"Created structural scaffold at {target}")
     print(f"Targets: {', '.join(selected_targets)}")
+    print(f"CI: {CI_WORKFLOW_PATH.as_posix()} runs the three verify gates and {ci_compile}")
     print("Next: select a verified toolchain tuple, review build-logic conventions, and run ./gradlew check for the selected targets.")
 
 
@@ -2862,6 +3021,27 @@ def verify_target_scaffold(
     return errors
 
 
+def verify_project_ci_workflow(project: Path, manifest: str) -> list[str]:
+    """Check the CI workflow a manifest records, so a deleted or gutted workflow is caught.
+
+    A project that deliberately keeps its own CI can drop the `ci_workflow:` line; a recorded
+    path must exist and still run all three verify gates.
+    """
+    errors: list[str] = []
+    match = re.search(r"^ci_workflow:\s*(\S+)\s*$", manifest, re.MULTILINE)
+    if not match:
+        return errors
+    relative = match.group(1)
+    workflow = project / relative
+    if not workflow.is_file():
+        return [f"WEFT.md records ci_workflow: {relative} but the file is missing"]
+    text = workflow.read_text(encoding="utf-8")
+    for gate in CI_VERIFY_GATES:
+        if gate not in text:
+            errors.append(f"{relative} must run {gate}")
+    return errors
+
+
 def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     project = project_path.expanduser().resolve()
@@ -2929,6 +3109,7 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     elif "structural scaffold" not in project_readme.read_text(encoding="utf-8"):
         errors.append("project README must state whether this scaffold is build-ready")
     errors.extend(verify_target_scaffold(project, profile, targets, policy))
+    errors.extend(verify_project_ci_workflow(project, manifest))
     errors.extend(verify_project_dependencies(project, profile, targets=targets))
     errors.extend(verify_navigation_layout(project, profile))
     errors.extend(verify_di_layout(project))
