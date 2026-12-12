@@ -40,6 +40,8 @@ migration path for an app coming from `0.4.4` or earlier.
 - [Sensor capabilities](architecture/sensors.md)
 - [Bluetooth capability](architecture/bluetooth.md)
 - [Game engines](architecture/games.md)
+- [Game screens: stage select, pause, result, and touch controls](architecture/game-screens.md)
+- [Audio capability and module convention](architecture/audio.md)
 - [Maven Central publishing](architecture/maven-central-publishing.md)
 - [Backend choices and PKCE setup](architecture/backend.md)
 - [Supabase login with Weft](architecture/login.md)

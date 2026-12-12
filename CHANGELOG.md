@@ -10,6 +10,10 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+Audio arrives as a capability, the game profile gains the screens around the engine, and a
+scaffolded app starts with CI and a Compose Resources guard. All of it is addition: no type is
+removed or renamed, and no call site changes.
+
 ### Added
 
 - **`weft-scaffold` / `scripts/weft.py`** — a scaffolded app now starts with CI. The generator writes
@@ -32,6 +36,24 @@ version is `0`, a minor or patch release may still change behavior — every suc
   `weft { minimumComposeResourcesVersion }` (the version the design-system leaves declare, 1.12 by
   default) fails with both versions and the configuration that declares it. `verifyWeftDependencies`
   is still opt-in through `weft { enforceDependencyWhitelist = true }`.
+- **`weft-core` / `weft-audio-system`** — audio is installed like the other capabilities. `:weft-core`
+  owns `WeftAudioEngine` (one engine per runtime, bus gains, scoped ducking, `suspend`/`resume`),
+  `WeftAudioPlugin`, the `WeftAudioBus`/`WeftAudioCue`/`WeftAudioSource` model, the
+  `WeftAudioHandle`/`WeftAudioParameters` pair that makes a loop parameterised (an engine note follows
+  RPM through `rate`), the honest `WeftAudioPlaybackState`/`WeftAudioState` split, and
+  `WeftAudioRecordingEngine` for previews and tests. `:weft-audio:system` implements it on Android with
+  `SoundPool` for one-shots and loops, `MediaPlayer` for music, `AudioManager` focus, and
+  `ActivityLifecycleCallbacks`; iOS, Desktop, and Web report `WeftAudioState.Unavailable` instead of a
+  silent stub. Android apps call `initializeWeftAudio(context)` before building the runtime. Games that
+  shipped silent - grip-zero among them - can now add sound without a platform branch in a screen.
+  See `docs/architecture/audio.md` and the new `weft-audio` skill.
+- **`weft-game` skill / docs** — `docs/architecture/game-screens.md` adds the screens every game needs
+  around the engine: stage select (cards, locked state, stars, progress records, the recommended-next
+  rule), the pause and result overlays composed inside `WeftGameView`'s overlay slot, and the touch
+  controls (analog zones that track every pointer, pressed states from token alphas, safe-area
+  placement, handedness, icon-only controls), plus the `Stage`/`StageRecord`/`GameProgress` state
+  shape, the versioned result message the engine bridge reports back, and previews for each pattern.
+  The `weft-game` skill points at it and at the audio skill.
 
 ### Fixed
 

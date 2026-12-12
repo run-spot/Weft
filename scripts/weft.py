@@ -38,6 +38,7 @@ REQUIRED_SKILLS = [
     "weft-review",
     "weft-game",
     "weft-game-bevy",
+    "weft-audio",
     "weft-icon",
     "assetkit",
     "weft-r8",
@@ -292,6 +293,21 @@ REQUIRED_SKILL_RULES = {
         "hierarchical AGENTS.md landmark",
         "verifyWeftAgents",
     ),
+    "weft-audio": (
+        "dependency-policy.md",
+        "exactly one audio engine",
+        "WeftAudioEngine",
+        "WeftAudioCue",
+        "WeftAudioParameters",
+        "setBusGain",
+        "duck",
+        "initializeWeftAudio",
+        "WeftAudioState.Unavailable",
+        "assetkit",
+        "Preview every UI composable",
+        "verifyWeftPlugins",
+        "WEFT_MISSING_COMPOSE_PREVIEW",
+    ),
     "weft-icon": (
         "iconkit-cli",
         "github:run-spot/iconkit-cli",
@@ -442,6 +458,8 @@ CAPABILITY_PLUGIN_TYPES: dict[str, str] = {
     "MiuixDesignSystemKoinModule": "WeftDesignSystem",
     "UnityGameWeftContribution": "WeftGameEngine",
     "UnityGameKoinModule": "WeftGameEngine",
+    "SystemAudioWeftContribution": "WeftAudioEngine",
+    "SystemAudioKoinModule": "WeftAudioEngine",
 }
 SHARED_BINDING_TYPES = ("WeftContribution", "WeftNavEntry")
 DESIGN_SYSTEM_TYPE = "WeftDesignSystem"
@@ -458,6 +476,7 @@ PLUGIN_SYMBOL_TYPES: dict[str, str] = {
     "Material3DesignSystem": DESIGN_SYSTEM_TYPE,
     "MiuixDesignSystem": DESIGN_SYSTEM_TYPE,
     "UnityGame": "WeftGameEngine",
+    "SystemAudio": "WeftAudioEngine",
     "WeftAnalytics": "AnalyticsPlugin",
 }
 DI_ALLOW_SHARED_BINDING_RE = re.compile(r"(?://|\*)[ \t]*WEFT_ALLOW_SHARED_BINDING[ \t]*:[ \t]*\S")

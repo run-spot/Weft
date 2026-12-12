@@ -23,6 +23,8 @@ library contributions, but Koin must remain outside this module and its public A
 
 The module contains no vendor SDK, platform adapter, or provider-specific implementation. It owns the shared installation contract, the provider-neutral map contract, and the provider-neutral design-system contract, and must stay free of Android and Apple framework types so that capability modules on `commonMain` can depend on it.
 
+The `audio/` package owns the provider-neutral audio engine, cue, mix, and playback contracts.
+
 Three pieces of the contract reach beyond installation:
 
 - **`LocalWeft` and `WeftApp`** give composables the runtime without threading a parameter through
