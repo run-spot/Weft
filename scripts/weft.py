@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -122,6 +123,13 @@ GRADLE_WRAPPER_FILES = (
     Path("gradle") / "wrapper" / "gradle-wrapper.jar",
     Path("gradle") / "wrapper" / "gradle-wrapper.properties",
 )
+# The Compose Resources reader a Web build links: see scripts/check_wasm_resource_reader.py.
+COMPOSE_RESOURCES_GROUP = "org.jetbrains.compose.components"
+COMPOSE_RESOURCES_ARTIFACT = "components-resources"
+COMPOSE_RESOURCES_ALIAS = "compose-components-resources"
+COMPOSE_RESOURCES_MINIMUM = "1.12"
+COMPOSE_RESOURCES_GUARD_PATH = Path("scripts") / "verify_compose_resources.py"
+COMPOSE_RESOURCES_GUARD_TEMPLATE = ROOT / "harness" / "templates" / "verify_compose_resources.py"
 REQUIRED_SKILL_RULES = {
     "weft-architect": (
         "dependency-policy.md",
@@ -1366,6 +1374,8 @@ def project_agents_template(
             "## Verification",
             "",
             "- `python3 scripts/weft.py verify --project .` from the Weft checkout.",
+            "- `python3 scripts/verify_compose_resources.py` before a Web release; it fails when Compose",
+            "  Resources drifts below the reader the Web target needs.",
             "- `./gradlew check` once the Gradle build exists.",
             "",
         ]
@@ -1610,6 +1620,11 @@ compose-runtime = {{ module = "org.jetbrains.compose.runtime:runtime", version.r
 compose-foundation = {{ module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }}
 compose-ui = {{ module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }}
 compose-desktop = {{ module = "org.jetbrains.compose.desktop:desktop-jvm", version.ref = "compose" }}
+# Compose Resources must track the Compose runtime. The reader bundled with Compose 1.10 dereferences
+# `wasmExports`, which the Kotlin 2.5.0 Web glue no longer defines, so a Web page that reads any
+# resource (a design-system font, an icon) stays blank. `scripts/verify_compose_resources.py` fails
+# the build when this alias or the `compose` version drifts below 1.12.
+compose-components-resources = {{ module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }}
 koin-core = {{ module = "io.insert-koin:koin-core", version.ref = "koin" }}
 koin-annotations = {{ module = "io.insert-koin:koin-annotations", version.ref = "koin" }}
 koin-compose = {{ module = "io.insert-koin:koin-compose", version.ref = "koin" }}
@@ -1636,6 +1651,19 @@ compose-gradle-plugin = {{ module = "org.jetbrains.compose:compose-gradle-plugin
 weft-verify = {{ id = "run.thespot.weft.verify", version.ref = "weft" }}
 """
     write_text_file(target / "gradle" / "libs.versions.toml", catalog)
+
+
+def write_compose_resources_guard(target: Path) -> None:
+    """
+    Writes the Compose Resources guard the generated app runs before a Web release.
+
+    The guard is the file `harness/templates/verify_compose_resources.py`, copied into the project so
+    the app can run the same check in CI that `weft.py verify --project` runs here.
+    """
+    write_text_file(
+        target / COMPOSE_RESOURCES_GUARD_PATH,
+        COMPOSE_RESOURCES_GUARD_TEMPLATE.read_text(encoding="utf-8"),
+    )
 
 
 def write_module_build_file(
@@ -1777,6 +1805,10 @@ kotlin {{
             implementation(libs.compose.runtime)
             implementation(libs.compose.ui)
             implementation(libs.compose.foundation)
+            // Declaring Compose Resources here keeps the Web bundle on a reader that copies inside the
+            // Kotlin/Wasm runtime. The reader 1.10 brought in before Weft 0.9.1 dereferences
+            // `wasmExports`, which this toolchain no longer defines, so the page would stay blank.
+            implementation(libs.compose.components.resources)
         }}
     }}
 }}
@@ -1857,6 +1889,7 @@ includeBuild("build-logic")
         "android.useAndroidX=true\nkotlin.code.style=official\n",
     )
     write_version_catalog(target, design_system)
+    write_compose_resources_guard(target)
     write_build_logic(target)
     for module in modules:
         write_module_build_file(target, module, profile, name, design_system, targets, policy)
@@ -3115,6 +3148,7 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
     errors.extend(verify_di_layout(project))
     errors.extend(verify_capability_installations(project))
     errors.extend(verify_gradle_structure(project, profile, targets=targets))
+    errors.extend(verify_compose_resources(project))
     project_name_match = re.search(r"^project:\s*(\S+)\s*$", manifest, re.MULTILINE)
     project_name = project_name_match.group(1) if project_name_match else project.name
     errors.extend(verify_project_module_agents(project, project_name, profile, targets=targets))
@@ -3123,6 +3157,37 @@ def verify_project(project_path: Path, profiles: dict[str, dict[str, Any]]) -> l
 
 def normalize_catalog_alias(alias: str) -> str:
     return re.sub(r"[-_.]+", ".", alias).strip(".")
+
+
+def verify_compose_resources(project: Path) -> list[str]:
+    """Runs the Compose Resources guard the scaffold ships, so Web drift fails verification.
+
+    The generated project carries `scripts/verify_compose_resources.py`; running that copy here keeps
+    one implementation for both the app's CI and `weft.py verify --project`.
+    """
+    guard = project / COMPOSE_RESOURCES_GUARD_PATH
+    if not guard.is_file():
+        return [
+            f"missing Web Compose Resources guard: {COMPOSE_RESOURCES_GUARD_PATH.as_posix()} "
+            "(the scaffold writes it so a Compose Resources downgrade fails the build instead of "
+            "leaving a blank page)"
+        ]
+    result = subprocess.run(
+        [sys.executable, str(guard)],
+        cwd=str(project),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 0:
+        return []
+    output = [
+        line.strip()
+        for line in (result.stdout + "\n" + result.stderr).splitlines()
+        if line.strip()
+    ]
+    findings = [f"Compose Resources guard: {line}" for line in output]
+    return findings or ["Compose Resources guard failed"]
 
 
 def load_catalog_coordinates(project: Path) -> dict[str, tuple[str, str]]:

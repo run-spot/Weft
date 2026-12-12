@@ -9,6 +9,12 @@ package run.thespot.weft.gradle.analysis
  * approved may still bring its own transitive dependencies.
  */
 internal object DependencyWhitelist {
+    /** Group whose `components-resources` artifact carries the Compose Resources reader. */
+    private const val composeResourcesGroup: String = "org.jetbrains.compose.components"
+
+    /** Artifact holding the reader that must not fall below [ComposeResourcesVersion.MINIMUM]. */
+    private const val composeResourcesArtifact: String = "components-resources"
+
     /**
      * Groups a Weft app may depend on without further configuration.
      *
@@ -61,6 +67,15 @@ internal object DependencyWhitelist {
 
     fun isComposeUi(usage: Usage): Boolean = composeUiGroups.any { matchesGroup(it, usage.group) }
 
+    /**
+     * True for the Compose Resources artifact, whose reader has a version floor on the Web target.
+     *
+     * Only `components-resources` carries the resource reader; the sibling components artifacts
+     * (`components-ui-tooling-preview`) have no Web reader and no floor.
+     */
+    fun isComposeResources(usage: Usage): Boolean =
+        usage.name == composeResourcesArtifact && matchesGroup(composeResourcesGroup, usage.group)
+
     private val composeUiGroups = listOf(
         "org.jetbrains.compose.ui", "org.jetbrains.compose.foundation", "org.jetbrains.compose.material",
         "org.jetbrains.compose.material3", "org.jetbrains.compose.components",
@@ -75,6 +90,17 @@ internal object DependencyWhitelist {
         val name: String,
     ) {
         val coordinate: String get() = "$group:$name"
+    }
+
+    /** A declared external module dependency together with the version the build script pins. */
+    data class VersionedUsage(
+        val configuration: String,
+        val group: String,
+        val name: String,
+        val version: String,
+    ) {
+        val coordinate: String get() = "$group:$name"
+        val usage: Usage get() = Usage(configuration, group, name)
     }
 
     fun isApproved(
@@ -135,6 +161,39 @@ internal object DependencyWhitelist {
         append(
             "The runtime also rejects a second installation with `DuplicateWeftPluginException`, " +
                 "because every design system installs under `WeftDesignSystem`.",
+        )
+    }
+
+    /**
+     * The message a Compose Resources version failure shows: the declared version, the floor, and why
+     * the floor exists, so the fix is a version bump rather than a search through a blank Web page.
+     */
+    fun composeResourcesVersionReport(declared: List<VersionedUsage>, minimum: String): String = buildString {
+        appendLine(
+            "Weft Compose Resources verification failed: ${declared.size} declared " +
+                "dependenc${if (declared.size == 1) "y is" else "ies are"} below the $minimum the " +
+                "Web target needs.",
+        )
+        declared.forEach { usage ->
+            appendLine(
+                "- `${usage.coordinate}:${usage.version}` is declared in `${usage.configuration}`; " +
+                    "Compose Resources $minimum or newer is required.",
+            )
+        }
+        appendLine()
+        appendLine(
+            "The reader bundled with Compose Resources 1.10 copies fetched bytes with a `@JsFun` body " +
+                "that dereferences `wasmExports`, which the Kotlin 2.5.0 Web glue no longer defines, so " +
+                "every resource read (a design-system font, an icon) throws and cancels the composition: " +
+                "a Web page that renders any Weft screen stays blank. Compose Resources $minimum or newer " +
+                "copies inside the Kotlin/Wasm runtime.",
+        )
+        append(
+            "Raise the declaration to $minimum or newer (in a version catalog, keep the " +
+                "`compose-components-resources` alias on the Compose runtime version), or remove it and " +
+                "let the design-system leaf's own $minimum declaration win Gradle's conflict resolution. " +
+                "A module that is not built for the Web target can skip the rule with " +
+                "`weft { minimumComposeResourcesVersion = \"\" }`.",
         )
     }
 
