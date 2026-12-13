@@ -20,6 +20,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftTopBarItem
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassTopBarView
 
@@ -91,6 +92,7 @@ internal actual fun WeftGlassTopBar(
 
     val colors = DesignSystemTheme.colors
     val typography = DesignSystemTheme.typography
+    val isDark = LocalWeftTheme.current.isDark
     val density = LocalDensity.current
     // The bar reaches the window edge, so the status-bar inset belongs inside its material rather
     // than above it; Compose hands it over in points, which is what UIKit lays out in.
@@ -123,6 +125,7 @@ internal actual fun WeftGlassTopBar(
             factory = { bar },
             modifier = Modifier.matchParentSize(),
             update = { view ->
+                view.overrideUserInterfaceStyle = isDark.toUiUserInterfaceStyle()
                 view.updateTextWithTitle(
                     title,
                     titleSize.toDouble(),

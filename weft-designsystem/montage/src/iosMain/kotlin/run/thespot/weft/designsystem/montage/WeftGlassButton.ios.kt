@@ -18,6 +18,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassButtonView
 
 /**
@@ -49,6 +50,7 @@ internal actual fun WeftGlassButton(
 
     val colors = DesignSystemTheme.colors
     val typography = DesignSystemTheme.typography
+    val isDark = LocalWeftTheme.current.isDark
     // Montage's label size carries the token's sp value; a style with no size of its own falls back
     // to 15 sp rather than handing UIKit a NaN point size.
     val fontSize = typography.label1Medium.fontSize.value
@@ -71,6 +73,7 @@ internal actual fun WeftGlassButton(
             factory = { button },
             modifier = Modifier.matchParentSize(),
             update = { view ->
+                view.overrideUserInterfaceStyle = isDark.toUiUserInterfaceStyle()
                 view.updateText(
                     text,
                     fontSize.toDouble(),

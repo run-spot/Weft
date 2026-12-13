@@ -14,6 +14,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import kotlinx.cinterop.cValue
 import platform.Foundation.NSOperatingSystemVersion
 import platform.Foundation.NSProcessInfo
@@ -56,13 +57,15 @@ internal actual fun WeftNativeSlider(
     val holder = remember { SliderHolder { reported -> latestOnValueChange(reported) } }
 
     val colors = DesignSystemTheme.colors
+    val isDark = LocalWeftTheme.current.isDark
 
     UIKitView(
         factory = { holder.control },
         modifier = modifier
             .height(MontageSliderHeight)
             .fillMaxWidth(),
-        update = { _ ->
+        update = { view ->
+            view.overrideUserInterfaceStyle = isDark.toUiUserInterfaceStyle()
             holder.update(
                 value = value,
                 valueRange = valueRange,

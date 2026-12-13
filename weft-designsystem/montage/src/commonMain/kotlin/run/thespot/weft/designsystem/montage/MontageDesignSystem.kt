@@ -2,6 +2,7 @@ package run.thespot.weft.designsystem.montage
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
@@ -310,12 +312,19 @@ private class MontageWeftDesignSystem(
         if (WeftGlassSheet(visible, onDismissRequest, modifier, content)) return
         if (!visible) return
         val colors = DesignSystemTheme.colors
+        // montage-kmp 0.0.13 defines `materialDimmer` as an opaque dark token rather than a
+        // translucent scrim; clamp high-alpha values so the underlying screen stays visible.
+        val scrimColor = if (colors.materialDimmer.alpha >= 0.85f) {
+            colors.materialDimmer.copy(alpha = 0.52f)
+        } else {
+            colors.materialDimmer
+        }
         Box(modifier = modifier.fillMaxSize()) {
             // The scrim is a sibling below the sheet, so a tap on the sheet never reaches it.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(colors.materialDimmer)
+                    .background(scrimColor)
                     .clickable(onClick = onDismissRequest),
             )
             Column(
@@ -1082,13 +1091,13 @@ private fun MontageSwitch(
 }
 
 /**
- * The Compose segmented control: one pill with two to five equal segments, the selected one filled.
+ * The Compose segmented control: one soft-filled track with two to five equal segments and a
+ * single elevated selected pill.
  *
- * Montage publishes no segmented control, so this leaf draws it from foundation primitives the way
- * the skill's "one pill of 2–4 segments" shape asks a screen to: a 32 dp capsule in the inactive
- * interaction colour, each segment a `selectable` inside a `selectableGroup` with the radio role,
- * and the selected segment filled with the elevated background. The segments share their width
- * equally because the titles are short labels, not content.
+ * `montage-kmp 0.0.13`'s `WantedSegmentedControlSolid` stretches its knob across the full track
+ * width under Compose 1.12, so this leaf draws the Montage segmented control from foundation
+ * primitives using `backgroundNormalAlternative` for the track (not the darker
+ * `interactionInactive`) and `backgroundElevatedNormal` for the selected segment.
  */
 @Composable
 private fun MontageSegmentedControl(
@@ -1100,13 +1109,16 @@ private fun MontageSegmentedControl(
 ) {
     val colors = DesignSystemTheme.colors
     val typography = DesignSystemTheme.typography
-    val pill = CircleShape
+    val trackShape = RoundedCornerShape(10.dp)
+    val segmentShape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
-            .height(MontageSegmentedControlHeight)
-            .clip(pill)
-            .background(colors.interactionInactive)
-            .selectableGroup(),
+            .height(36.dp)
+            .clip(trackShape)
+            .background(colors.backgroundNormalAlternative)
+            .padding(3.dp)
+            .selectableGroup()
+            .let { if (enabled) it else it.alpha(0.45f) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEachIndexed { index, title ->
@@ -1120,9 +1132,16 @@ private fun MontageSegmentedControl(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(2.dp)
-                    .clip(pill)
-                    .background(if (selected) colors.backgroundElevatedNormal else Color.Transparent)
+                    .clip(segmentShape)
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .background(colors.backgroundElevatedNormal)
+                                .border(0.5.dp, colors.lineNormalAlternative, segmentShape)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .selectable(
                         selected = selected,
                         enabled = enabled,

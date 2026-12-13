@@ -14,6 +14,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import kotlinx.cinterop.cValue
 import platform.Foundation.NSOperatingSystemVersion
 import platform.Foundation.NSProcessInfo
@@ -61,6 +62,7 @@ internal actual fun WeftNativeSegmentedControl(
 
     val colors = DesignSystemTheme.colors
     val typography = DesignSystemTheme.typography
+    val isDark = LocalWeftTheme.current.isDark
     // Montage's label size carries the token's sp value; a style with no size of its own falls back
     // to 15 points rather than handing UIKit a NaN point size.
     val labelSize = typography.label1Medium.fontSize.value
@@ -71,7 +73,8 @@ internal actual fun WeftNativeSegmentedControl(
         modifier = modifier
             .height(MontageSegmentedControlHeight)
             .fillMaxWidth(),
-        update = { _ ->
+        update = { view ->
+            view.overrideUserInterfaceStyle = isDark.toUiUserInterfaceStyle()
             holder.update(
                 options = options,
                 selectedIndex = selectedIndex,

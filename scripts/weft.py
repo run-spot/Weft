@@ -2199,7 +2199,9 @@ class WeftNetworkClient(
         write_text_file(
             target / "androidApp" / "src" / "main" / "AndroidManifest.xml",
             f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="{name}">
+    <application
+        android:label="{name}"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name="{pkg}.android.MainActivity"
             android:exported="true">
