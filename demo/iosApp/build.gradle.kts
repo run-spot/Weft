@@ -49,6 +49,10 @@ abstract class BuildSwiftPackageDependenciesTask @Inject constructor(
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
+    // Compose Multiplatform aggregates library composeResources (such as Montage's Pretendard
+    // fonts and vector icons) into `iosSimulatorArm64AggregateResources` so the Xcode-less
+    // simulator bundle can copy them under `compose-resources/`.
+    alias(libs.plugins.compose.multiplatform)
 }
 
 kotlin {
@@ -126,6 +130,7 @@ val syncIosSimulatorApp = tasks.register<Sync>("syncIosSimulatorApp") {
     dependsOn(deleteIosSimulatorApp)
     dependsOn("linkDebugExecutableIosSimulatorArm64")
     dependsOn(buildSwiftPackageDependencies)
+    dependsOn("iosSimulatorArm64AggregateResources")
 
     from(simulatorExecutable) {
         rename { "WeftDemo" }
@@ -134,6 +139,12 @@ val syncIosSimulatorApp = tasks.register<Sync>("syncIosSimulatorApp") {
         }
     }
     from("src/Info.plist")
+    // Xcode builds populate `<App>.app/compose-resources/` via `syncComposeResourcesForIos`.
+    // Because this module assembles the simulator `.app` directly from a Kotlin/Native executable,
+    // copy the aggregated Compose Resources here so Montage fonts and icons load at runtime.
+    from(tasks.named("iosSimulatorArm64AggregateResources")) {
+        into("compose-resources")
+    }
     from(swiftPackageProducts) {
         include("*.bundle/**", "Assets.car")
     }
