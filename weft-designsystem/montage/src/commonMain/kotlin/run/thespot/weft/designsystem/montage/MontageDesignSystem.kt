@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
@@ -80,6 +81,7 @@ import com.wanted.android.wanted.design.bottombar.WantedBottomAppBarDefaults
 import com.wanted.android.wanted.design.contents.listcell.WantedListCell
 import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackButtonVariant
 import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackView
+import com.wanted.android.wanted.design.input.segmentedcontrol.WantedSegmentedControlSolid
 import com.wanted.android.wanted.design.input.textinput.textfield.WantedTextField
 import com.wanted.android.wanted.design.loading.skeleton.WantedSkeletonRectangle
 import com.wanted.android.wanted.design.navigations.topbar.WantedTopAppBarDefaults
@@ -1089,13 +1091,11 @@ private fun MontageSwitch(
 }
 
 /**
- * The Compose segmented control: one pill with two to five equal segments, the selected one filled.
+ * The Compose segmented control backed by Montage's `WantedSegmentedControlSolid`.
  *
- * Montage publishes no segmented control, so this leaf draws it from foundation primitives the way
- * the skill's "one pill of 2–4 segments" shape asks a screen to: a 32 dp capsule in the inactive
- * interaction colour, each segment a `selectable` inside a `selectableGroup` with the radio role,
- * and the selected segment filled with the elevated background. The segments share their width
- * equally because the titles are short labels, not content.
+ * Delegates to Montage's own segmented control (animated knob, fill token track, and Montage
+ * typography) instead of hand-drawing a pill. When [enabled] is false, taps are ignored and the
+ * control dims to signal the disabled state.
  */
 @Composable
 private fun MontageSegmentedControl(
@@ -1105,48 +1105,12 @@ private fun MontageSegmentedControl(
     modifier: Modifier,
     enabled: Boolean,
 ) {
-    val colors = DesignSystemTheme.colors
-    val typography = DesignSystemTheme.typography
-    val pill = CircleShape
-    Row(
-        modifier = modifier
-            .height(MontageSegmentedControlHeight)
-            .clip(pill)
-            .background(colors.interactionInactive)
-            .selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEachIndexed { index, title ->
-            val selected = index == selectedIndex
-            val contentColor = when {
-                !enabled -> colors.labelDisable
-                selected -> colors.labelNormal
-                else -> colors.labelAlternative
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(2.dp)
-                    .clip(pill)
-                    .background(if (selected) colors.backgroundElevatedNormal else Color.Transparent)
-                    .selectable(
-                        selected = selected,
-                        enabled = enabled,
-                        role = Role.RadioButton,
-                        onClick = { onSelect(index) },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = title,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    style = typography.label1Medium.copy(color = contentColor),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+    WantedSegmentedControlSolid(
+        options,
+        selectedIndex,
+        if (enabled) modifier else modifier.alpha(0.45f),
+    ) { index ->
+        if (enabled) onSelect(index)
     }
 }
 
