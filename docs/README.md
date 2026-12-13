@@ -7,7 +7,15 @@
 
 ## Releases
 
-Current release: `0.10.0` on `weft-bom:2026.12.13`. `0.10.0` is a minor release in three parts.
+Current release: `0.10.1` on `weft-bom:2026.12.14`. `0.10.1` is a patch release on top of `0.10.0`:
+`WeftGlassBar` on iOS 26+ now delegates directly to native `UITabBar` for the gliding Liquid Glass
+selection lens, all Montage UIKit views sync `overrideUserInterfaceStyle` with `WeftTheme.isDark`,
+`MontageDesignSystem` uses Montage surface tokens for the Compose segmented control and a
+translucent scrim for `WeftBottomSheet`, `demo/iosApp` bundles `compose-resources/` for Xcode-less
+simulator builds (guarded by `scripts/check_ios_simulator_resources.py`), and scaffolded Android
+manifests include `NoActionBar`.
+
+Previous minor release: `0.10.0` on `weft-bom:2026.12.13`. `0.10.0` is a minor release in three parts.
 Audio becomes a capability: `:weft-core` defines `WeftAudioEngine` and its bus/cue/parameter model,
 and the new `:weft-audio:system` leaf implements it on Android with framework APIs only, reporting
 `WeftAudioState.Unavailable` on iOS, Desktop, and Web rather than a silent stub

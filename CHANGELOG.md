@@ -10,6 +10,40 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-14 · `weft-bom:2026.12.14`
+
+A patch release focused on real-device iOS 26 Liquid Glass fidelity, Montage component polish, and
+Xcode-less simulator reliability.
+
+### Changed
+
+- **`:weft-designsystem:montage` (`WeftGlassBar` on iOS 26+, `#145`)** — replaced the custom
+  `UIGlassEffect` capsule bottom bar with Apple's native `UITabBar` inside `WeftGlassKit`,
+  preserving `UITabBarItem` identity across recompositions so the inner Liquid Glass selection lens
+  glides and morphs smoothly on tap and finger drag, with template icons scaled to 24 pt.
+- **`:weft-designsystem:montage` (iOS UIKit interface style sync, `#145`)** — synced
+  `overrideUserInterfaceStyle` from `LocalWeftTheme.current.isDark` across `WeftGlassTopBar`,
+  `WeftGlassBottomBar`, `WeftGlassButton`, `WeftGlassSheet` (plus nested `WeftThemeProvider`),
+  `WeftNativeSegmentedControl`, and `WeftNativeSlider` so in-app light/dark overrides match UIKit
+  glass materials even when the host OS uses the opposite appearance.
+- **`:weft-designsystem:montage` (segmented control & bottom-sheet scrim, `#145`)** — updated the
+  Compose fallback `MontageSegmentedControl` to use `backgroundNormalAlternative` for the track and
+  `backgroundElevatedNormal` with a subtle hairline border for the selected segment, and clamped
+  `materialDimmer` to `0.52f` alpha when opaque (`>= 0.85f`) in `bottomSheet` so the underlying
+  screen stays visible behind the scrim on Android, Desktop, and Web.
+
+### Fixed
+
+- **`demo/iosApp` & `skills/weft-scaffold` (`#144`)** — applied `libs.plugins.compose.multiplatform`
+  to `demo/iosApp` and wired `iosSimulatorArm64AggregateResources` into `WeftDemo.app/compose-resources/`
+  inside `syncIosSimulatorApp` so Montage fonts and icons load on Xcode-less simulator runs instead
+  of throwing `MissingResourceException`. Added `scripts/check_ios_simulator_resources.py` to
+  `scripts/verify.sh` and documented both iOS Compose Resources packaging paths in
+  `skills/weft-scaffold/SKILL.md`.
+- **`scripts/weft.py` (`#145`)** — added `android:theme="@android:style/Theme.Material.Light.NoActionBar"`
+  to the scaffolded `androidApp/src/main/AndroidManifest.xml` so edge-to-edge Compose apps do not
+  display a legacy native ActionBar.
+
 ## [0.10.0] - 2026-12-13 · `weft-bom:2026.12.13`
 
 Audio becomes a capability, the game profile gains the screens around its engine, and a scaffolded
