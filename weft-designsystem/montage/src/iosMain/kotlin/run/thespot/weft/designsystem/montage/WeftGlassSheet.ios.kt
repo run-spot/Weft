@@ -27,6 +27,8 @@ import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
 import run.thespot.weft.core.LocalWeft
 import run.thespot.weft.core.WeftApp
+import run.thespot.weft.core.designsystem.LocalWeftTheme
+import run.thespot.weft.core.designsystem.WeftThemeProvider
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassSheetPresenter
 
 /**
@@ -73,31 +75,36 @@ internal actual fun WeftGlassSheet(
     if (!presenter.hasGlass) return false
 
     val weft = LocalWeft.current
+    val isDark = LocalWeftTheme.current.isDark
+    val latestIsDark by rememberUpdatedState(isDark)
     val latestContent by rememberUpdatedState(content)
     val scene = remember {
         ComposeUIViewController {
             WeftApp(weft) {
-                val density = LocalDensity.current
-                var measuredHeightPx by remember { mutableStateOf(0) }
-                LaunchedEffect(measuredHeightPx) {
-                    val px = measuredHeightPx
-                    if (px > 0) {
-                        presenter.updateContentHeight(with(density) { px.toDp().value.toDouble() })
+                WeftThemeProvider(isDarkTheme = latestIsDark) {
+                    val density = LocalDensity.current
+                    var measuredHeightPx by remember { mutableStateOf(0) }
+                    LaunchedEffect(measuredHeightPx) {
+                        val px = measuredHeightPx
+                        if (px > 0) {
+                            presenter.updateContentHeight(with(density) { px.toDp().value.toDouble() })
+                        }
                     }
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { size -> measuredHeightPx = size.height }
-                        .padding(horizontal = 20.dp, vertical = 20.dp),
-                ) {
-                    latestContent()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { size -> measuredHeightPx = size.height }
+                            .padding(horizontal = 20.dp, vertical = 20.dp),
+                    ) {
+                        latestContent()
+                    }
                 }
             }
         }
     }
 
     SideEffect {
+        scene.overrideUserInterfaceStyle = isDark.toUiUserInterfaceStyle()
         if (visible) {
             val host = topWeftViewController() ?: return@SideEffect
             presenter.presentContent(

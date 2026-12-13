@@ -310,12 +310,19 @@ private class MontageWeftDesignSystem(
         if (WeftGlassSheet(visible, onDismissRequest, modifier, content)) return
         if (!visible) return
         val colors = DesignSystemTheme.colors
+        // montage-kmp 0.0.13 defines `materialDimmer` as an opaque dark token rather than a
+        // translucent scrim; clamp high-alpha values so the underlying screen stays visible.
+        val scrimColor = if (colors.materialDimmer.alpha >= 0.85f) {
+            colors.materialDimmer.copy(alpha = 0.52f)
+        } else {
+            colors.materialDimmer
+        }
         Box(modifier = modifier.fillMaxSize()) {
             // The scrim is a sibling below the sheet, so a tap on the sheet never reaches it.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(colors.materialDimmer)
+                    .background(scrimColor)
                     .clickable(onClick = onDismissRequest),
             )
             Column(

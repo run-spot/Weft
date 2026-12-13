@@ -18,6 +18,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import kotlinx.cinterop.ExperimentalForeignApi
+import run.thespot.weft.core.designsystem.LocalWeftTheme
 import run.thespot.weft.core.designsystem.WeftNavItem
 import swiftPMImport.run.thespot.weft.weft.designsystem.montage.WeftGlassBar
 
@@ -54,6 +55,7 @@ internal actual fun WeftGlassBottomBar(
 
     val colors = DesignSystemTheme.colors
     val typography = DesignSystemTheme.typography
+    val isDark = LocalWeftTheme.current.isDark
     val density = LocalDensity.current
     // The glass reaches the window edge, so the gesture bar's inset belongs inside the bar rather
     // than under the content; Compose hands it over in points, which is what UIKit lays out in.
@@ -69,6 +71,7 @@ internal actual fun WeftGlassBottomBar(
             .fillMaxWidth()
             .height(bar.heightWithBottomInset(bottomInset.value.toDouble()).toFloat().dp),
         update = { view ->
+            view.overrideUserInterfaceStyle = isDark.toUiUserInterfaceStyle()
             // The badge's fill and text are the leaf's negative tokens — Montage's colour scheme
             // names the error colour `statusNegative` and its content `staticWhite`: the mark says
             // how much is waiting, which is the one thing a bar ever draws in red.
