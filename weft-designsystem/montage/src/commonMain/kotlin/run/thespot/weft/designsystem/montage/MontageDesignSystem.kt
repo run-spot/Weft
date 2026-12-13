@@ -2,6 +2,7 @@ package run.thespot.weft.designsystem.montage
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,6 @@ import com.wanted.android.wanted.design.bottombar.WantedBottomAppBarDefaults
 import com.wanted.android.wanted.design.contents.listcell.WantedListCell
 import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackButtonVariant
 import com.wanted.android.wanted.design.feedback.fallback.WantedFallbackView
-import com.wanted.android.wanted.design.input.segmentedcontrol.WantedSegmentedControlSolid
 import com.wanted.android.wanted.design.input.textinput.textfield.WantedTextField
 import com.wanted.android.wanted.design.loading.skeleton.WantedSkeletonRectangle
 import com.wanted.android.wanted.design.navigations.topbar.WantedTopAppBarDefaults
@@ -1091,11 +1091,13 @@ private fun MontageSwitch(
 }
 
 /**
- * The Compose segmented control backed by Montage's `WantedSegmentedControlSolid`.
+ * The Compose segmented control: one soft-filled track with two to five equal segments and a
+ * single elevated selected pill.
  *
- * Delegates to Montage's own segmented control (animated knob, fill token track, and Montage
- * typography) instead of hand-drawing a pill. When [enabled] is false, taps are ignored and the
- * control dims to signal the disabled state.
+ * `montage-kmp 0.0.13`'s `WantedSegmentedControlSolid` stretches its knob across the full track
+ * width under Compose 1.12, so this leaf draws the Montage segmented control from foundation
+ * primitives using `backgroundNormalAlternative` for the track (not the darker
+ * `interactionInactive`) and `backgroundElevatedNormal` for the selected segment.
  */
 @Composable
 private fun MontageSegmentedControl(
@@ -1105,12 +1107,58 @@ private fun MontageSegmentedControl(
     modifier: Modifier,
     enabled: Boolean,
 ) {
-    WantedSegmentedControlSolid(
-        options,
-        selectedIndex,
-        if (enabled) modifier else modifier.alpha(0.45f),
-    ) { index ->
-        if (enabled) onSelect(index)
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+    val trackShape = RoundedCornerShape(10.dp)
+    val segmentShape = RoundedCornerShape(8.dp)
+    Row(
+        modifier = modifier
+            .height(36.dp)
+            .clip(trackShape)
+            .background(colors.backgroundNormalAlternative)
+            .padding(3.dp)
+            .selectableGroup()
+            .let { if (enabled) it else it.alpha(0.45f) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEachIndexed { index, title ->
+            val selected = index == selectedIndex
+            val contentColor = when {
+                !enabled -> colors.labelDisable
+                selected -> colors.labelNormal
+                else -> colors.labelAlternative
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(segmentShape)
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .background(colors.backgroundElevatedNormal)
+                                .border(0.5.dp, colors.lineNormalAlternative, segmentShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(index) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = title,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    style = typography.label1Medium.copy(color = contentColor),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
