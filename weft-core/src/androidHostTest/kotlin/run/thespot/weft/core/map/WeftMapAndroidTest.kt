@@ -3,6 +3,7 @@ package run.thespot.weft.core.map
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
@@ -104,8 +105,14 @@ private class FakeMapProvider(
 }
 
 private fun composeOnHost(content: @Composable () -> Unit) {
+    // `runRecomposeAndApplyChanges` reads a MonotonicFrameClock from the context it runs in and
+    // throws when there is none — an uncaught exception the test framework reports against whichever
+    // test starts next, which is how this helper used to break a neighbour. The clock here never
+    // sends a frame: the helper composes once, the tests assert on what composition recorded, and
+    // cancellation ends the runner before it needs a tick.
+    val frameClock = BroadcastFrameClock()
     val recomposer = Recomposer(Dispatchers.Unconfined)
-    val scope = CoroutineScope(Dispatchers.Unconfined)
+    val scope = CoroutineScope(Dispatchers.Unconfined + frameClock)
     val recomposerJob = scope.launch { recomposer.runRecomposeAndApplyChanges() }
     val composition = Composition(NoOpUiApplier, recomposer)
     try {
