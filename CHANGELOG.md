@@ -10,6 +10,26 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+### Added
+
+- **`:weft-game:bevy` (iOS Metal surface)** — `weft-game-bevy` now runs the Bevy scene on iOS
+  instead of reporting `WeftGameState.Unsupported`. The `iosMain` surface hosts an `MTKView`, hands
+  its `UIView` to the crate through a new C ABI (`runtime/include/weft_bevy_ios.h`, bound by
+  `runtime/weft_bevy_ios.def` with cinterop), and Bevy presents into the view's `CAMetalLayer`
+  through wgpu's Metal backend exactly as it presents into an `ANativeWindow` through Vulkan on
+  Android. `runtime/scripts/build-ios.sh` and `./gradlew :weft-game:bevy:buildBevyRustIos` build
+  `weft_bevy_runtime.xcframework` for the device and Apple Silicon simulator; the leaf still ships no
+  engine binary, so compiling and publishing need no Rust toolchain. Desktop JVM and Web keep
+  reporting `Unsupported`.
+
+### Changed
+
+- **`:weft-game:bevy` (runtime layout)** — the crate splits its platform halves
+  (`bridge`/`bridge_android`/`bridge_ios`, `app_view`/`app_view_ios`, `asset_io`/`asset_io_ios`,
+  `ffi`/`ffi_ios`) around one shared scene, and the `jni` and `ndk-sys` dependencies moved under
+  `cfg(target_os = "android")` so an iOS build never compiles them. The runtime version is `0.2.0`
+  and the JNI ABI is unchanged.
+
 ## [0.10.1] - 2026-12-14 · `weft-bom:2026.12.14`
 
 A patch release focused on real-device iOS 26 Liquid Glass fidelity, Montage component polish, and

@@ -1,0 +1,12 @@
+# Bindings for the iOS half of the runtime, declared in runtime/include/weft_bevy_ios.h.
+#
+# There is no `staticLibraries` line on purpose: this leaf publishes Kotlin only, and a klib cannot
+# carry a 100 MB `.a`. The library that implements these symbols is built by
+# `./gradlew :weft-game:bevy:buildBevyRustIos` and linked by the app that hosts the game surface, so
+# compiling this module (and publishing it) needs no Rust toolchain and embeds no absolute path in the
+# klib metadata. An app that links nothing fails at its own link step, naming the missing symbol.
+#
+# `includeDirs` is supplied by build.gradle.kts, which points it at runtime/include.
+language = C
+headers = weft_bevy_ios.h
+package = run.thespot.weft.game.bevy.runtime

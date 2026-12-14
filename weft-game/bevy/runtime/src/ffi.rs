@@ -14,7 +14,7 @@ use jni::sys::{jboolean, jfloat, jint, jlong, jstring};
 
 use crate::app_view::AndroidSurface;
 use crate::scene::RuntimeControl;
-use crate::{asset_io, bridge, scene};
+use crate::{asset_io, bridge, bridge_android, scene};
 
 struct Session {
     thread: std::thread::JoinHandle<()>,
@@ -45,7 +45,7 @@ pub extern "system" fn Java_run_thespot_weft_game_bevy_BevyNative_nativePrepare(
     _this: JObject,
     asset_manager: JObject,
 ) -> jboolean {
-    bridge::install_vm(&mut env);
+    bridge_android::install_vm(&mut env);
     let manager = unsafe { ndk_sys::AAssetManager_fromJava(env.get_raw(), asset_manager.as_raw()) };
     asset_io::install(manager);
     u8::from(!manager.is_null()) as jboolean
@@ -77,7 +77,7 @@ pub extern "system" fn Java_run_thespot_weft_game_bevy_BevyNative_nativeCreate(
         .unwrap_or_default();
     let config = scene::parse_config(&config_text);
 
-    if !bridge::install_callback(&mut env, &callback) {
+    if !bridge_android::install_callback(&mut env, &callback) {
         bridge::error("could not keep a reference to the Kotlin callback");
     }
 
@@ -95,7 +95,7 @@ pub extern "system" fn Java_run_thespot_weft_game_bevy_BevyNative_nativeCreate(
         if outcome.is_err() {
             bridge::error("bevy runtime panicked (see logcat: adb logcat -s bevy_bevy_runtime)");
         }
-        bridge::detach_current_thread();
+        bridge_android::detach_current_thread();
     });
 
     match spawned {
@@ -160,7 +160,7 @@ pub extern "system" fn Java_run_thespot_weft_game_bevy_BevyNative_nativeSend(
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_run_thespot_weft_game_bevy_BevyNative_nativeDestroy(_env: JNIEnv, _this: JObject) {
     teardown(true);
-    bridge::clear_callback();
+    bridge_android::clear_callback();
 }
 
 #[unsafe(no_mangle)]

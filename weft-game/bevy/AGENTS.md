@@ -8,11 +8,13 @@
 browser (`wasmJs`).
 
 The artifact ships no engine binary, the same rule the Unity leaf follows. Bevy renders through wgpu
-into a native window, so the Android source set drives a `SurfaceView` and hands the native half an
-`ANativeWindow`; that native half is the Rust crate in `runtime/`, which the app cross-compiles and
-packages as `libweft_bevy_runtime.so`. Kotlin side and Rust side are versioned together but built
-apart: the leaf's `check`, publication metadata, and every non-Android target work with no Rust
-toolchain on the machine. iOS, Desktop and the browser have no runtime here and report
+into a native window, so the mobile source sets own the surface and hand the native half a raw window
+handle: Android drives a `SurfaceView` and passes an `ANativeWindow`, iOS hosts an `MTKView` and
+passes its `UIView`, whose layer is a `CAMetalLayer`. That native half is the Rust crate in
+`runtime/`, which the app cross-compiles and packages as `libweft_bevy_runtime.so` (Android) or
+`weft_bevy_runtime.xcframework` (iOS). Kotlin side and Rust side are versioned together but built
+apart: the leaf's `check`, publication metadata, and every non-mobile target work with no Rust
+toolchain on the machine. Desktop and the browser have no runtime here and report
 `WeftGameState.Unsupported`, so a shared composition root compiles and publishes everywhere.
 
 ## Entry points
@@ -26,7 +28,7 @@ toolchain on the machine. iOS, Desktop and the browser have no runtime here and 
   `engineVersion`, and `loadError` as `StateFlow`s, so a HUD can show FPS and an app can explain a
   missing `.so` without parsing a message.
 - `BevyGamePlatform.kt` is the common boundary: `expect` surface and `expect` initial state, with
-  Android, iOS, JVM, and Wasm actuals beside it, and `bevyUnsupportedReason` for the three targets
+  Android, iOS, JVM, and Wasm actuals beside it, and `bevyUnsupportedReason` for the two targets
   without a runtime.
 - `BevyNative.kt` (Android) is the JNI surface of `libweft_bevy_runtime.so` - `nativePrepare`,
   `nativeCreate`, `nativeSurfaceChanged`, `nativeSurfaceDestroyed`, `nativePause`, `nativeResume`,
@@ -35,12 +37,22 @@ toolchain on the machine. iOS, Desktop and the browser have no runtime here and 
 - `BevyGameBridge.kt` (Android) implements `WeftGameBridge` over those entry points.
 - `BevyGamePlatform.android.kt` owns the `SurfaceView`, the three holder transitions, the host
   lifecycle, and the release path.
+- `BevyIosNative.kt` (iOS) is the C surface of the same crate, bound by cinterop from
+  `runtime/include/weft_bevy_ios.h` through `runtime/weft_bevy_ios.def`: `weft_bevy_ios_create`,
+  `_resize`, `_pause`, `_resume`, `_send`, `_destroy`, `_is_running`, `_version`.
+- `BevyIosHost.kt` (iOS) owns the `MTKView`, the first-size start, the app lifecycle, the release
+  path, and `BevyIosReports`, the single main-queue hop the C callback reports through.
+- `BevyGameBridge.ios.kt` (iOS) implements `WeftGameBridge` over the C entry points.
+- `BevyGamePlatform.ios.kt` hosts the `MTKView` in `UIKitView` and forwards the Compose size.
 - `runtime/` is the Rust crate (`weft_bevy_runtime`): `src/scene.rs` builds the Bevy app and the
-  rotating-cube scene, `src/ffi.rs` exports the JNI symbols, `src/bridge.rs` holds the command queue
-  and the reverse callbacks, `src/app_view.rs` wraps the `ANativeWindow`, and `src/asset_io.rs` reads
-  packaged assets.
+  rotating-cube scene, `src/bridge.rs` holds the command queue and the platform-neutral sink,
+  `src/ffi.rs` exports the JNI symbols, `src/ffi_ios.rs` the C symbols, `src/app_view.rs` wraps the
+  `ANativeWindow`, `src/app_view_ios.rs` borrows the `UIView`, and the two `asset_io*` modules read
+  packaged assets from an `AAssetManager` and from the app bundle.
 - `runtime/scripts/build-android.sh` cross-compiles for `arm64-v8a`, strips the `.so`, and exits 0
   with a `SKIP` line when the toolchain is absent.
+- `runtime/scripts/build-ios.sh` builds both iOS slices into one xcframework and exits 0 with a
+  `SKIP` line when it is not on macOS or the Rust targets or Xcode are missing.
 - `koin/BevyGameWeftContribution.kt` installs the engine for apps that collect `WeftContribution`.
 
 ## Dependencies
@@ -60,8 +72,11 @@ toolchain on the machine. iOS, Desktop and the browser have no runtime here and 
 - Keep the JNI symbol names in `runtime/src/ffi.rs` in step with `BevyNative`: a renamed Kotlin class
   or a `internal` module changes the JVM name and `System.loadLibrary` then fails at runtime, not at
   build time.
-- Android is the only target with a runtime. A new target needs a real surface and a wgpu backend,
-  not a placeholder that pretends to run the engine.
+- Keep `runtime/include/weft_bevy_ios.h`, `runtime/weft_bevy_ios.def`, and `BevyIosNative` in step.
+  cinterop turns a header change into a compile error, so a new function is three edits in one
+  commit, not two.
+- Android and iOS are the only targets with a runtime. A new target needs a real surface and a wgpu
+  backend, not a placeholder that pretends to run the engine.
 - The engine reports `WeftGameState.Error` when the app shipped no library; never draw an empty
   surface in its place.
 - Keep the frame counters on `BevyRuntime` instead of the controller's message channel: a tick per
@@ -77,4 +92,8 @@ toolchain on the machine. iOS, Desktop and the browser have no runtime here and 
 - `./gradlew :weft-game:bevy:compileKotlinIosArm64 :weft-game:bevy:compileKotlinIosSimulatorArm64`
 - `./gradlew :weft-game:bevy:buildBevyRust` - needs Rust, `cargo-ndk`, and an Android NDK;
   `-PweftBevyRustRelease=true` builds the stripped release library.
+- `./gradlew :weft-game:bevy:buildBevyRustIos` - needs macOS, Xcode, and the two
+  `aarch64-apple-ios*` Rust targets; writes `build/rust/ios/weft_bevy_runtime.xcframework`.
+- `./gradlew :weft-game:bevy:compileKotlinIosArm64` also runs the cinterop, so it proves the header
+  and the Kotlin bindings agree without a device.
 - `./gradlew verifyWeftGameLayout` - namespace layout and leaf registration.

@@ -38,6 +38,27 @@ kotlin {
         target.binaries.framework {
             baseName = "WeftDemo"
             isStatic = true
+
+            // `weft-game-bevy` on iOS is a thin Kotlin surface over a Rust crate the app links
+            // itself, so the demo links the slice when it has been built next door with
+            // `./gradlew :weft-game:bevy:buildBevyRustIos`. Without it, the iOS link stops on
+            // `_weft_bevy_ios_create`, which is the documented signal that the runtime is missing;
+            // the Android app packages the `.so` the same way.
+            val slice = if (target.name == "iosSimulatorArm64") "ios-arm64-simulator" else "ios-arm64"
+            val bevyRuntime = rootDir.resolve(
+                "../weft-game/bevy/build/rust/ios/weft_bevy_runtime.xcframework/$slice/libweft_bevy_runtime.a",
+            )
+            if (bevyRuntime.exists()) {
+                linkerOpts(
+                    bevyRuntime.absolutePath,
+                    "-framework", "Metal",
+                    "-framework", "QuartzCore",
+                    "-framework", "CoreGraphics",
+                    "-framework", "CoreFoundation",
+                    "-framework", "UIKit",
+                    "-framework", "Foundation",
+                )
+            }
         }
     }
 

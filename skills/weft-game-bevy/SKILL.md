@@ -1,15 +1,15 @@
 ---
 name: weft-game-bevy
-description: "Put a Bevy (Rust) game inside a Weft Compose screen on Android: install BevyGame as the one WeftGameEngine, build and package libweft_bevy_runtime.so, drive the SurfaceView ANativeWindow JNI surface through BevyNative and BevyNativeCallback, read BevyRuntime frame statistics, and keep the callback methods against R8."
+description: "Put a Bevy (Rust) game inside a Weft Compose screen on Android or iOS: install BevyGame as the one WeftGameEngine, build and package libweft_bevy_runtime.so and weft_bevy_runtime.xcframework, drive the SurfaceView ANativeWindow JNI surface through BevyNative and BevyNativeCallback, drive the MTKView C surface through BevyIosNative and BevyIosReports, read BevyRuntime frame statistics, and keep the callback methods against R8."
 ---
 
 # Weft Bevy Game
 
 `:weft-game:bevy` runs a normal Bevy app inside a Compose screen without winit and without a
-`GameActivity`. The Kotlin half owns a `SurfaceView`, hands its `ANativeWindow` to
-`libweft_bevy_runtime.so`, and translates the surface lifecycle into the native ABI; the Rust half
-builds the world, runs the render loop on its own thread, and calls back into Kotlin for readiness,
-frame statistics, game messages, and errors.
+`GameActivity`. The Kotlin half owns the surface - a `SurfaceView` on Android, an `MTKView` on iOS -
+hands the native window (`ANativeWindow` or `UIView`) to the Rust crate, and translates the surface
+lifecycle into the native ABI; the Rust half builds the world, runs the render loop on its own
+thread, and calls back into Kotlin for readiness, frame statistics, game messages, and errors.
 
 Use this skill when an app chooses Bevy as its game engine, when a Bevy surface stays in `Loading`,
 when the `.so` cannot load, or when someone asks whether the game needs a second Android activity
@@ -210,6 +210,33 @@ The three holder transitions are the ABI:
   `nativeSend`, `nativePause`, `nativeResume`, and `nativeDestroy`. The names are the contract; a
   custom bridge is a new engine leaf, not an app change.
 
+## The iOS surface and the C ABI
+
+`weft-game/bevy/src/iosMain/.../BevyIosHost.kt` owns the iOS boundary, and it mirrors the Android
+order with two differences: there is no library to load (the app links it) and the reverse channel is
+a C function pointer instead of an object.
+
+1. **Create the view.** `MTKView(frame, device = MTLCreateSystemDefaultDevice())` with `paused`,
+   `enableSetNeedsDisplay = false`, and `autoResizeDrawable = true`. It must be an `MTKView`: wgpu's
+   Metal backend reads the view's backing layer and needs a `CAMetalLayer`, which is exactly what
+   `MTKView` is. Bevy presents into that layer, so the view's own draw loop stays off.
+2. **Wait for a size.** `UIKitView` reports the size through `Modifier.onGloballyPositioned`, and the
+   first non-zero size calls `weft_bevy_ios_create(view, width, height, scale, configJson, callback)`
+   with physical pixels and the screen scale factor. A later size calls `weft_bevy_ios_resize`.
+3. **Report back.** `staticCFunction` built the callback once, so it cannot capture the surface:
+   `BevyIosReports` holds the current host, copies the C strings, and delivers on the main queue.
+   Event kinds are `0` ready, `1` frame, `2` message, `3` error; their numbers live in
+   `BevyIosNative` and in `runtime/include/weft_bevy_ios.h`.
+4. **Release in order.** `weft_bevy_ios_destroy` stops the loop and joins its thread, and only then
+   may UIKit drop the view - `BevyGameBridge.ios.kt` `dispose` is that call, and `BevyIosHost.detach`
+   runs it before Compose takes the view away.
+
+The bindings come from `runtime/weft_bevy_ios.def` over `runtime/include/weft_bevy_ios.h`, so a
+signature change is a compile error at `compileKotlinIosArm64`. The def carries no `staticLibraries`:
+the leaf publishes Kotlin only, `buildBevyRustIos` writes the xcframework, and the app links it. An
+app that links nothing fails at its own link step (`_weft_bevy_ios_create`), which is the iOS
+counterpart of an Android app that shipped no `.so`.
+
 The JNI entry points are exactly these, and `runtime/src/ffi.rs` exports them under
 `Java_run_thespot_weft_game_bevy_BevyNative_<method>`:
 
@@ -303,8 +330,11 @@ a release build.
 
 ## Limits recorded here
 
-- Android only. iOS, Desktop JVM, and Web start at `WeftGameState.Unsupported` with a reason naming
+- Android and iOS only. Desktop JVM and Web start at `WeftGameState.Unsupported` with a reason naming
   the platform; `WeftGameView` draws the placeholder. Do not add a fake surface to pretend otherwise.
+- iOS hosts an `MTKView` and links `weft_bevy_runtime.xcframework` into the app target
+  (`buildBevyRustIos`); the leaf ships no binary, so an app that links nothing fails at its own link
+  step, named `weft_bevy_ios_create`. The iOS path is proven by compiling, not by a device run.
 - `arm64-v8a` only, and the device needs Vulkan. A device without it fails render initialization and
   reports `Error`.
 - The bundled runtime has no winit, no `GameActivity`, no audio plugin, and no text rendering. Adding
@@ -319,6 +349,8 @@ a release build.
 ./scripts/verify.sh                                            # in the Weft repository
 ./gradlew :weft-game:bevy:check                                # leaf, Android and JVM tests
 ./gradlew :weft-game:bevy:buildBevyRust                        # the .so, on a machine with Rust
+./gradlew :weft-game:bevy:buildBevyRustIos                     # the xcframework, on macOS with Xcode
+./gradlew :weft-game:bevy:compileKotlinIosArm64                # header and bindings agree
 ./gradlew :androidApp:assembleRelease                          # in the app
 adb install -r androidApp/build/outputs/apk/release/*.apk
 adb logcat -s Bevy weft_bevy_runtime
