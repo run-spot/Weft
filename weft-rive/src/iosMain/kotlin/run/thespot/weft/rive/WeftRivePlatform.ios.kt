@@ -160,8 +160,13 @@ private fun ByteArray.toNSData(): NSData {
     return usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = size.toULong()) }
 }
 
-/** The status the façade reports, as the controller's lifecycle. */
-private fun String.toRiveState(message: String?): WeftRiveState =
+/**
+ * The status the façade reports, as the controller's lifecycle.
+ *
+ * The status arrives nullable because the façade's block is declared with an optional string, so a
+ * missing status is treated like the loading report it stands in for.
+ */
+private fun String?.toRiveState(message: String?): WeftRiveState =
     when (this) {
         "ready" -> WeftRiveState.Ready
         "error" -> WeftRiveState.Error(
