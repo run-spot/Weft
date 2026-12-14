@@ -31,7 +31,7 @@ android {
         targetSdk = 37
         versionCode = 101
         // The demo APK ships with the library release it exercises.
-        versionName = "0.10.1"
+        versionName = "0.11.0"
 
         ndk {
             // The only native library here is the Bevy runtime, and it is built for arm64.
@@ -58,13 +58,13 @@ dependencies {
     implementation(project(":composeApp"))
     // The activity initializes the adapters it installs: the two sensors and the notification
     // service that presents local push notifications.
-    implementation("run.thespot.weft:weft-ads:0.10.1")
-    implementation("run.thespot.weft:weft-billing:0.10.1")
+    implementation("run.thespot.weft:weft-ads:0.11.0")
+    implementation("run.thespot.weft:weft-billing:0.11.0")
     // The Activity initializes the biometric runtime and attaches itself for the prompt.
-    implementation("run.thespot.weft:weft-biometrics:0.10.1")
-    implementation("run.thespot.weft:weft-gps:0.10.1")
-    implementation("run.thespot.weft:weft-bluetooth:0.10.1")
-    implementation("run.thespot.weft:weft-push:0.10.1")
+    implementation("run.thespot.weft:weft-biometrics:0.11.0")
+    implementation("run.thespot.weft:weft-gps:0.11.0")
+    implementation("run.thespot.weft:weft-bluetooth:0.11.0")
+    implementation("run.thespot.weft:weft-push:0.11.0")
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
     // Fragments are not used by the demo itself: BiometricPrompt requires a FragmentActivity host.

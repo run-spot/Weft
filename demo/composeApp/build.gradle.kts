@@ -104,14 +104,14 @@ kotlin {
             implementation(project(":feature-media"))
             implementation(project(":feature-biometrics"))
 
-            implementation("run.thespot.weft:weft-kakaomap:0.10.1")
-            implementation("run.thespot.weft:weft-gps:0.10.1")
-            implementation("run.thespot.weft:weft-bluetooth:0.10.1")
-            implementation("run.thespot.weft:weft-push:0.10.1")
-            implementation("run.thespot.weft:weft-game-unity:0.10.1")
-            implementation("run.thespot.weft:weft-game-bevy:0.10.1")
+            implementation("run.thespot.weft:weft-kakaomap:0.11.0")
+            implementation("run.thespot.weft:weft-gps:0.11.0")
+            implementation("run.thespot.weft:weft-bluetooth:0.11.0")
+            implementation("run.thespot.weft:weft-push:0.11.0")
+            implementation("run.thespot.weft:weft-game-unity:0.11.0")
+            implementation("run.thespot.weft:weft-game-bevy:0.11.0")
             // The shell installs the biometric prompt, so it names the plugin itself.
-            implementation("run.thespot.weft:weft-biometrics:0.10.1")
+            implementation("run.thespot.weft:weft-biometrics:0.11.0")
 
             implementation(libs.koin.core)
             implementation(libs.koin.annotations)

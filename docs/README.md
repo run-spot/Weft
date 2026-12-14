@@ -7,13 +7,22 @@
 
 ## Releases
 
-Current release: `0.10.1` on `weft-bom:2026.12.14`. `0.10.1` is a patch release on top of `0.10.0`:
-`WeftGlassBar` on iOS 26+ now delegates directly to native `UITabBar` for the gliding Liquid Glass
-selection lens, all Montage UIKit views sync `overrideUserInterfaceStyle` with `WeftTheme.isDark`,
-`MontageDesignSystem` uses Montage surface tokens for the Compose segmented control and a
-translucent scrim for `WeftBottomSheet`, `demo/iosApp` bundles `compose-resources/` for Xcode-less
-simulator builds (guarded by `scripts/check_ios_simulator_resources.py`), and scaffolded Android
-manifests include `NoActionBar`.
+Current release: `0.11.0` on `weft-bom:2026.12.15`. `0.11.0` is a minor release on top of `0.10.1`:
+`:weft-game:bevy` now runs the Bevy scene on iOS, not just Android. `iosMain` hosts an `MTKView`,
+hands its `UIView` to the Rust crate through a new C ABI bound with cinterop, and the crate presents
+into the view's `CAMetalLayer` through wgpu's Metal backend — the iOS counterpart of the
+`ANativeWindow`/Vulkan path. `runtime/scripts/build-ios.sh` and
+`./gradlew :weft-game:bevy:buildBevyRustIos` build `weft_bevy_runtime.xcframework`, which the app
+links; the published leaf still ships no engine binary, so a Maven consumer needs no Rust toolchain.
+Desktop JVM and Web keep reporting `WeftGameState.Unsupported`. See
+[Game engines](architecture/games.md) for the C ABI and the app-side link.
+
+Previous patch release: `0.10.1` on `weft-bom:2026.12.14`. `WeftGlassBar` on iOS 26+ delegates
+directly to native `UITabBar` for the gliding Liquid Glass selection lens, all Montage UIKit views
+sync `overrideUserInterfaceStyle` with `WeftTheme.isDark`, `MontageDesignSystem` uses Montage surface
+tokens for the Compose segmented control and a translucent scrim for `WeftBottomSheet`,
+`demo/iosApp` bundles `compose-resources/` for Xcode-less simulator builds (guarded by
+`scripts/check_ios_simulator_resources.py`), and scaffolded Android manifests include `NoActionBar`.
 
 Previous minor release: `0.10.0` on `weft-bom:2026.12.13`. `0.10.0` is a minor release in three parts.
 Audio becomes a capability: `:weft-core` defines `WeftAudioEngine` and its bus/cue/parameter model,
