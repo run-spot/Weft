@@ -12,7 +12,9 @@ import androidx.compose.ui.unit.dp
 /**
  * The few marks the demo draws itself.
  *
- * Weft ships no icon set, and `WeftBottomNavigation` takes a `WeftNavItem(label, icon: ImageVector)`
+ * Weft's published set is `WeftIcons` in `:weft-core`; this demo still pins a released version that
+ * predates it, so it keeps its own five vectors until the pin moves. `WeftBottomNavigation` takes a
+ * `WeftNavItem(label, icon: ImageVector)`
  * that the app supplies. Every leaf tints the vector it is given - Montage through a colour filter,
  * Material 3 and MIUIX through `Icon`'s tint - so these paths carry no colour of their own: a black
  * stroke is the one value no leaf can mistake for a token, and each is drawn on the 24 unit

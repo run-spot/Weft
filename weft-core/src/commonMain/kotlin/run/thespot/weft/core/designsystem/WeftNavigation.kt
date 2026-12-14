@@ -56,8 +56,9 @@ public data class WeftNavItem(
  * )
  * ```
  *
- * Icons are `ImageVector`s the app supplies: Weft has no icon set yet, so a screen builds or imports
- * its own vectors. When `WeftIcon` lands, this contract is expected to take that type instead.
+ * Icons are `ImageVector`s: `WeftIcons` in this module ships the basic set, and a screen may still
+ * build or import its own vector. When `WeftIcon` lands as a named type, this contract is expected to
+ * take that type instead.
  * A [WeftNavItem.badge] travels with its item: the leaf draws it on the icon and announces it with
  * the label, and a bar that cannot draw one still switches destinations exactly the same way.
  *
