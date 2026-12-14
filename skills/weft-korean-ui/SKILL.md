@@ -120,9 +120,9 @@ Full detail, layout skeletons, and Weft code shapes:
   `WeftNavItem(label, icon, enabled, badge)`, where `badge` is a short display string ("3", "99+")
   the screen owns — the bar draws it on the icon and announces it with the label; the bar checks the
   2..5 range and the index itself, and it draws its own navigation-bar inset.
-  The icon is an `ImageVector` the app supplies, because Weft ships no icon set — the one gap the
-  bar does not close (see [references/weft-mapping.md](references/weft-mapping.md)). Do not ship a
-  Material `NavigationBar`.
+  The icon is an `ImageVector`: `WeftIcons` in `:weft-core` ships the basic set (home, search,
+  person, bell, and so on), and the contract still takes any vector the app builds (see
+  [references/weft-mapping.md](references/weft-mapping.md)). Do not ship a Material `NavigationBar`.
 - **Back vs close is a semantic, not an icon choice.** `←` returns to the previous screen and keeps
   entered state; `✕` ends the flow or layer and may discard input (SEED `top-navigation`). A modal
   sheet or full-screen flow gets `✕`; a deeper page in the hierarchy gets `←`.
@@ -163,9 +163,9 @@ with an ellipsis. A body line that pretends to be the bar's second line (the dem
 
 A large title is therefore **content**, not a bar: put
 `WeftText(title, role = WeftTextRole.Headline)` in the scrolling column, the way the demo's
-`DemoPage` does. There is no icon set in the contract — `navigationIcon` in the demo is a
-`WeftButton(variant = Text)` labelled "Back"; supply an `ImageVector` built in common code or a
-glyph, and do not import `androidx.compose.material.icons.*`.
+`DemoPage` does. A control that needs a glyph takes `WeftIcons` from `:weft-core`
+(`WeftIcons.Back` for the leading control, `WeftIcons.More` for the overflow), or an `ImageVector`
+the app builds in common code; do not import `androidx.compose.material.icons.*`.
 
 ### Search entry
 
@@ -420,7 +420,7 @@ Weft component → what remains). The load-bearing facts:
 | Need | Today | What remains |
 | --- | --- | --- |
 | Top bar with large title + subtitle + badges | `WeftTopBar` (56dp single-line on Montage, 64dp with a `subtitle`, leaf default elsewhere) | Large title is content; a subtitle is the bar's one extra line; badges/selectors need composition or a further overload |
-| Bottom navigation | `WeftBottomNavigation(items = 2..5, selectedIndex, onSelect)` + `WeftNavItem(label, icon: ImageVector, badge)` | the app supplies the vectors; Weft has no icon set |
+| Bottom navigation | `WeftBottomNavigation(items = 2..5, selectedIndex, onSelect)` + `WeftNavItem(label, icon: ImageVector, badge)` | the app supplies the vector; `WeftIcons` ships the basic set |
 | Sticky CTA | `WeftScaffold(bottomBar = …)` | fine today; the inset padding around the bar is leaf-specific |
 | Range (radius, volume, price ceiling) | `WeftSlider(value, onValueChange, valueRange)` — the caller owns the value and the range | continuous only, no steps; a value outside the range is drawn at the nearest end |
 | List row | `WeftListItem(headline, supporting, leading, trailing, showsChevron, divider, onClick)` | the row carries its own 20dp content inset, chevron and separator, and the headline is one line |

@@ -109,6 +109,15 @@ public interface WeftDesignSystem {
     public val preferredDarkTheme: Boolean?
 
     /**
+     * Whether the app asked for less motion, from [WeftDesignSystemConfig.reduceMotion].
+     *
+     * Compose exposes no portable reduced-motion signal, so the app reports the platform setting and
+     * the leaf reads this flag. A skeleton stops pulsing and an indeterminate indicator stops
+     * spinning when it is `true`; the shape stays, so a screen still shows what is coming.
+     */
+    public val reduceMotion: Boolean
+
+    /**
      * Applies the underlying library theme to [content], for example a `DesignSystemTheme` or a
      * `MaterialTheme` wrapper. Every component below assumes it is inside this call.
      */
@@ -437,6 +446,29 @@ public interface WeftDesignSystem {
     public fun skeleton(modifier: Modifier)
 
     /**
+     * Covers the area [modifier] describes with a dimmed block and a progress indicator.
+     *
+     * The overlay is what a screen draws over content it already has: a refresh, a hand-off after an
+     * action, or a wait that began after the first frame. A screen with nothing drawn yet shows
+     * [skeleton] instead. The dim is [WeftStateTiming.OverlayScrimAlpha] of the background colour on
+     * every leaf, because the colour set has no scrim role.
+     *
+     * The indicator is determinate when [progress] is a number and indeterminate when it is `null`,
+     * and an indeterminate one does not spin when the app asked for less motion. The overlay is
+     * drawn, not presented: it takes no input and covers no control, so a reader can still leave the
+     * screen while it waits.
+     *
+     * @param progress completion in `0f..1f`, or `null` for an indeterminate indicator.
+     * @param message what is happening, in the reader's words, or `null` for no label.
+     */
+    @Composable
+    public fun loadingOverlay(
+        progress: Float?,
+        message: String?,
+        modifier: Modifier,
+    )
+
+    /**
      * Draws an empty, error, or offline state: a [title], optional [body], and one or two actions.
      *
      * At most two actions are drawn, and [actionLabel] is the primary one. A state with nothing to
@@ -450,6 +482,29 @@ public interface WeftDesignSystem {
     public fun stateView(
         title: String,
         body: String?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    )
+
+    /**
+     * Draws an empty or failed state with a mark above its [title].
+     *
+     * An overload rather than a wider [stateView]: a caller that passes no icon keeps the signature
+     * it already compiles against, and a caller that has a mark — usually one of [WeftIcons] — says
+     * so. The mark is drawn in the supporting colour and announces nothing, because [title] already
+     * says what the state is.
+     *
+     * @param icon the mark above [title], or `null` to draw the same shape as the overload without
+     *   it. A null icon is a caller's decision, not a missing implementation.
+     */
+    @Composable
+    public fun stateView(
+        title: String,
+        body: String?,
+        icon: ImageVector?,
         actionLabel: String?,
         onAction: () -> Unit,
         secondaryActionLabel: String?,

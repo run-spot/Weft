@@ -1,5 +1,11 @@
 package run.thespot.weft.designsystem.montage
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,15 +55,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -102,6 +115,7 @@ import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
+import run.thespot.weft.core.designsystem.WeftStateTiming
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBarItem
 import run.thespot.weft.core.designsystem.WeftTheme
@@ -131,7 +145,7 @@ public object MontageDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesig
 
     override fun prepare(block: WeftDesignSystemConfig.() -> Unit): WeftDesignSystem {
         val config = WeftDesignSystemConfig().apply(block)
-        return MontageWeftDesignSystem(config.darkTheme)
+        return MontageWeftDesignSystem(config.darkTheme, config.reduceMotion)
     }
 
     override fun install(plugin: WeftDesignSystem, scope: Weft): Unit = Unit
@@ -141,6 +155,7 @@ public object MontageDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesig
 
 private class MontageWeftDesignSystem(
     override val preferredDarkTheme: Boolean?,
+    override val reduceMotion: Boolean,
 ) : WeftDesignSystem {
     override val id: String = "montage"
 
@@ -581,8 +596,18 @@ private class MontageWeftDesignSystem(
 
     @Composable
     override fun skeleton(modifier: Modifier) {
-        // WantedSkeletonRectangle is a rounded fill with Montage's shimmer already applied.
-        WantedSkeletonRectangle(modifier = modifier)
+        // WantedSkeletonRectangle is a rounded fill with Montage's shimmer already applied, and it
+        // has no switch for motion. A reader who asked for less gets the same rounded fill at a
+        // fixed alpha instead of the shimmer, which keeps the loaded layout's geometry either way.
+        if (reduceMotion) {
+            Box(
+                modifier = modifier.background(
+                    DesignSystemTheme.colors.backgroundNormalAlternative.copy(alpha = 0.35f),
+                ),
+            )
+        } else {
+            WantedSkeletonRectangle(modifier = modifier)
+        }
     }
 
     @Composable
@@ -611,6 +636,68 @@ private class MontageWeftDesignSystem(
             onClickPositive = onAction,
             onClickNegative = onSecondaryAction,
         )
+    }
+
+    @Composable
+    override fun stateView(
+        title: String,
+        body: String?,
+        icon: ImageVector?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    ) {
+        // WantedFallbackView owns the state's typography, spacing, and buttons but publishes no mark
+        // slot, so the mark sits above it in one column and the state keeps its Montage shapes below.
+        if (icon == null) {
+            stateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction, modifier)
+            return
+        }
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                painter = rememberVectorPainter(icon),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                colorFilter = ColorFilter.tint(DesignSystemTheme.colors.labelAlternative),
+            )
+            Spacer(Modifier.height(12.dp))
+            stateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction, Modifier)
+        }
+    }
+
+    @Composable
+    override fun loadingOverlay(progress: Float?, message: String?, modifier: Modifier) {
+        val colors = DesignSystemTheme.colors
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(colors.backgroundNormalNormal.copy(alpha = WeftStateTiming.OverlayScrimAlpha)),
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                WeftLoadingRing(
+                    progress = progress,
+                    trackColor = colors.lineNormalNeutral,
+                    indicatorColor = colors.primaryNormal,
+                    reduceMotion = reduceMotion,
+                )
+                if (message != null) {
+                    Spacer(Modifier.height(12.dp))
+                    BasicText(
+                        text = message,
+                        style = roleStyle(WeftTextRole.Body, DesignSystemTheme.typography).copy(
+                            color = colors.labelNormal,
+                            textAlign = TextAlign.Center,
+                        ),
+                    )
+                }
+            }
+        }
     }
 
     @Composable
@@ -1281,5 +1368,73 @@ private fun MontageNavBadge(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * Draws the progress ring [loadingOverlay] shows.
+ *
+ * The ring is drawn here rather than taken from Montage's own components so the overlay keeps one look on every
+ * target and can stop moving when the app reports reduced motion: an indeterminate ring is a
+ * rotation this module owns, so `reduceMotion` simply does not start it.
+ */
+@Composable
+private fun WeftLoadingRing(
+    progress: Float?,
+    trackColor: Color,
+    indicatorColor: Color,
+    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val rotation = if (progress == null && !reduceMotion) {
+        val transition = rememberInfiniteTransition(label = "weft-loading")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100, easing = LinearEasing),
+            ),
+            label = "weft-loading-rotation",
+        ).value
+    } else {
+        // A determinate ring does not spin, and a reader who asked for less motion gets the shape
+        // it would have had without the rotation.
+        0f
+    }
+    Canvas(
+        modifier = modifier
+            .size(40.dp)
+            .semantics {
+                progressBarRangeInfo = if (progress == null) {
+                    ProgressBarRangeInfo.Indeterminate
+                } else {
+                    ProgressBarRangeInfo(progress, 0f..1f)
+                }
+            },
+    ) {
+        val strokeWidth = 3.dp.toPx()
+        val inset = strokeWidth / 2f
+        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        drawArc(
+            color = trackColor,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+        val sweep = if (progress == null) 270f else (360f * progress).coerceIn(0f, 360f)
+        if (sweep > 0f) {
+            drawArc(
+                color = indicatorColor,
+                startAngle = rotation - 90f,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            )
+        }
     }
 }

@@ -941,6 +941,40 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun weftStateViewWithAnIconDelegatesToTheIconOverload() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        textSink.stateViewIconCalls = 0
+        textSink.stateViewCalls = 0
+        textSink.lastStateViewIcon = null
+
+        compose {
+            WeftApp(weft) {
+                WeftStateView(
+                    title = "No trips yet",
+                    body = "Recorded drives appear here.",
+                    icon = testNavIcon,
+                    actionLabel = "Record one",
+                )
+            }
+        }
+
+        assertEquals(1, textSink.stateViewIconCalls)
+        assertEquals(1, textSink.stateViewCalls)
+        assertEquals(testNavIcon, textSink.lastStateViewIcon)
+        assertEquals("No trips yet", textSink.lastStateViewTitle)
+    }
+
+    @Test
+    fun reduceMotionComesFromTheDesignSystemConfig() {
+        val weft = Weft { install(FirstDesignSystem) { reduceMotion = true } }
+
+        val designSystem = weft.get<WeftDesignSystem>()
+
+        assertTrue(designSystem.reduceMotion)
+        assertEquals("first", designSystem.id)
+    }
+
+    @Test
     fun aBottomNavigationCarriesItsItemsTheSelectionAndTheTapIndex() {
         val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
         textSink.bottomNavigationCalls = 0
@@ -1189,7 +1223,7 @@ class WeftDesignSystemTest {
     }
 }
 
-/** A 24 dp triangle, because the contract takes an [ImageVector] and Weft ships no icon set. */
+/** A 24 dp triangle: the contract takes any [ImageVector], and the test needs a shape of its own. */
 private val testNavIcon: ImageVector = ImageVector.Builder(
     name = "weft.test.nav",
     defaultWidth = 24.dp,
@@ -1290,7 +1324,12 @@ private class RecordingTextSink {
     var lastChipEnabled: Boolean = false
     var lastChipOnClick: (() -> Unit)? = null
     var skeletonCalls: Int = 0
+    var loadingOverlayCalls: Int = 0
+    var lastLoadingOverlayProgress: Float? = null
+    var lastLoadingOverlayMessage: String? = null
     var stateViewCalls: Int = 0
+    var stateViewIconCalls: Int = 0
+    var lastStateViewIcon: ImageVector? = null
     var lastStateViewTitle: String? = null
     var lastStateViewBody: String? = null
     var lastStateViewActionLabel: String? = null
@@ -1326,6 +1365,7 @@ internal class FakeDesignSystem(
 ) : WeftDesignSystem {
     override val displayName: String = id
     override val preferredDarkTheme: Boolean? = config.darkTheme
+    override val reduceMotion: Boolean = config.reduceMotion
 
     @Composable
     override fun provideTheme(isDarkTheme: Boolean, content: @Composable () -> Unit) {
@@ -1520,6 +1560,31 @@ internal class FakeDesignSystem(
         textSink.lastStateViewSecondaryActionLabel = secondaryActionLabel
         textSink.lastStateViewOnAction = onAction
         textSink.lastStateViewOnSecondaryAction = onSecondaryAction
+    }
+
+    @Composable
+    override fun stateView(
+        title: String,
+        body: String?,
+        icon: ImageVector?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    ) {
+        textSink.stateViewIconCalls += 1
+        textSink.lastStateViewIcon = icon
+        // The mark is the only difference between the two state views, so the plain overload
+        // records the rest and the tests assert on one place.
+        stateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction, modifier)
+    }
+
+    @Composable
+    override fun loadingOverlay(progress: Float?, message: String?, modifier: Modifier) {
+        textSink.loadingOverlayCalls += 1
+        textSink.lastLoadingOverlayProgress = progress
+        textSink.lastLoadingOverlayMessage = message
     }
 
     @Composable

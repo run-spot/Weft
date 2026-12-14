@@ -96,6 +96,9 @@ Three pieces of the contract reach beyond installation:
 - `Weft.kt` and `WeftPlugin.kt` define the installation contract, and `WeftContribution.kt` is the modular entry point for a library that registers its own plugins.
 - `WeftApp.kt` and `LocalWeft` hand the runtime to Compose; `WeftHealthCheck.kt` describes the credential probes a leaf reports.
 - `map/` holds the provider-neutral map models and the Compose map content builder that every map leaf implements; `designsystem/` holds the design-system plugin type, tokens, theme provider, and shared components every design-system leaf implements.
+- `designsystem/icons/WeftIcons.kt` is the built-in vector set: 37 stroked marks on the 24 dp grid that a screen passes wherever the contract takes an `ImageVector` (`WeftTopBarItem`, `WeftNavItem`, `WeftStateView`). `WeftIconGeometry.kt` builds them and stays internal; the geometry is Lucide 1.2.163 under the ISC licence, recorded in `THIRD_PARTY_NOTICES.md`.
+- `designsystem/WeftScreenState.kt` is the one screen state (`Idle`, `Loading`, `Ready`, `Empty`, `Failed`), its `WeftScreenStateHost`, the 300/400 ms timing rules, and the `WeftGameState` mapping.
+- `performance/` holds `WeftFrameBudget` (staged work inside a per-frame budget) and `WeftPerfReport` (worst frame, percentiles, long tasks, marks). Neither is a plugin and neither draws; `docs/architecture/performance.md` is their reference.
 
 ## Dependencies
 
