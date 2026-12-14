@@ -1,10 +1,12 @@
 package run.thespot.weft.designsystem.miuix
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,15 +44,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -77,6 +85,7 @@ import run.thespot.weft.core.designsystem.WeftNavItem
 import run.thespot.weft.core.designsystem.WeftShapes
 import run.thespot.weft.core.designsystem.WeftSnackbarData
 import run.thespot.weft.core.designsystem.WeftSpacing
+import run.thespot.weft.core.designsystem.WeftStateTiming
 import run.thespot.weft.core.designsystem.WeftTextRole
 import run.thespot.weft.core.designsystem.WeftTopBarItem
 import run.thespot.weft.core.designsystem.WeftTheme
@@ -127,7 +136,7 @@ public object MiuixDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignS
 
     override fun prepare(block: WeftDesignSystemConfig.() -> Unit): WeftDesignSystem {
         val config = WeftDesignSystemConfig().apply(block)
-        return MiuixWeftDesignSystem(config.darkTheme)
+        return MiuixWeftDesignSystem(config.darkTheme, config.reduceMotion)
     }
 
     override fun install(plugin: WeftDesignSystem, scope: Weft): Unit = Unit
@@ -137,6 +146,7 @@ public object MiuixDesignSystem : WeftPlugin<WeftDesignSystemConfig, WeftDesignS
 
 private class MiuixWeftDesignSystem(
     override val preferredDarkTheme: Boolean?,
+    override val reduceMotion: Boolean,
 ) : WeftDesignSystem {
     override val id: String = "miuix"
 
@@ -496,6 +506,7 @@ private class MiuixWeftDesignSystem(
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),
             color = MiuixTheme.colorScheme.surfaceContainer,
+            motionEnabled = !reduceMotion,
         )
     }
 
@@ -509,6 +520,29 @@ private class MiuixWeftDesignSystem(
         onSecondaryAction: () -> Unit,
         modifier: Modifier,
     ) {
+        stateView(
+            title = title,
+            body = body,
+            icon = null,
+            actionLabel = actionLabel,
+            onAction = onAction,
+            secondaryActionLabel = secondaryActionLabel,
+            onSecondaryAction = onSecondaryAction,
+            modifier = modifier,
+        )
+    }
+
+    @Composable
+    override fun stateView(
+        title: String,
+        body: String?,
+        icon: ImageVector?,
+        actionLabel: String?,
+        onAction: () -> Unit,
+        secondaryActionLabel: String?,
+        onSecondaryAction: () -> Unit,
+        modifier: Modifier,
+    ) {
         val colors = MiuixTheme.colorScheme
         val textStyles = MiuixTheme.textStyles
         val bodyText = body ?: ""
@@ -516,6 +550,15 @@ private class MiuixWeftDesignSystem(
             modifier = modifier.padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (icon != null) {
+                Image(
+                    painter = rememberVectorPainter(icon),
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                    colorFilter = ColorFilter.tint(colors.onSurfaceContainer),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             MiuixText(
                 text = title,
                 style = textStyles.title3,
@@ -544,6 +587,35 @@ private class MiuixWeftDesignSystem(
             }
             if (secondaryActionLabel != null) {
                 MiuixTextButton(text = secondaryActionLabel, onClick = onSecondaryAction)
+            }
+        }
+    }
+
+    @Composable
+    override fun loadingOverlay(progress: Float?, message: String?, modifier: Modifier) {
+        val colors = MiuixTheme.colorScheme
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(colors.background.copy(alpha = WeftStateTiming.OverlayScrimAlpha)),
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                WeftLoadingRing(
+                    progress = progress,
+                    trackColor = colors.outline,
+                    indicatorColor = colors.primary,
+                    reduceMotion = reduceMotion,
+                )
+                if (message != null) {
+                    Spacer(Modifier.height(12.dp))
+                    MiuixText(
+                        text = message,
+                        style = MiuixTheme.textStyles.main,
+                        color = colors.onBackground,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -999,11 +1071,21 @@ private val ChevronRightIcon: ImageVector = ImageVector.Builder(
 /**
  * Draws the animated placeholder a skeleton needs, which MIUIX does not publish.
  *
- * The pulse is an alpha animation, and it has no reduced-motion handling because Compose exposes
- * none; a screen that must respect the setting shows a progress indicator instead.
+ * The pulse is an alpha animation. Compose publishes no portable reduced-motion signal, so the app
+ * reports the setting through `WeftDesignSystemConfig.reduceMotion`; with it on, the placeholder
+ * keeps its shape and colour at a fixed alpha instead of pulsing.
  */
 @Composable
-private fun SkeletonRectangle(modifier: Modifier, shape: Shape, color: Color) {
+private fun SkeletonRectangle(
+    modifier: Modifier,
+    shape: Shape,
+    color: Color,
+    motionEnabled: Boolean,
+) {
+    if (!motionEnabled) {
+        Box(modifier = modifier.clip(shape).background(color.copy(alpha = 0.35f)))
+        return
+    }
     val transition = rememberInfiniteTransition(label = "weft-skeleton")
     val alpha by transition.animateFloat(
         initialValue = 0.35f,
@@ -1107,5 +1189,73 @@ private fun MiuixActionSheetRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * Draws the progress ring [loadingOverlay] shows.
+ *
+ * The ring is drawn here rather than taken from MIUIX's own components so the overlay keeps one look on every
+ * target and can stop moving when the app reports reduced motion: an indeterminate ring is a
+ * rotation this module owns, so `reduceMotion` simply does not start it.
+ */
+@Composable
+private fun WeftLoadingRing(
+    progress: Float?,
+    trackColor: Color,
+    indicatorColor: Color,
+    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val rotation = if (progress == null && !reduceMotion) {
+        val transition = rememberInfiniteTransition(label = "weft-loading")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100, easing = LinearEasing),
+            ),
+            label = "weft-loading-rotation",
+        ).value
+    } else {
+        // A determinate ring does not spin, and a reader who asked for less motion gets the shape
+        // it would have had without the rotation.
+        0f
+    }
+    Canvas(
+        modifier = modifier
+            .size(40.dp)
+            .semantics {
+                progressBarRangeInfo = if (progress == null) {
+                    ProgressBarRangeInfo.Indeterminate
+                } else {
+                    ProgressBarRangeInfo(progress, 0f..1f)
+                }
+            },
+    ) {
+        val strokeWidth = 3.dp.toPx()
+        val inset = strokeWidth / 2f
+        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        drawArc(
+            color = trackColor,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+        val sweep = if (progress == null) 270f else (360f * progress).coerceIn(0f, 360f)
+        if (sweep > 0f) {
+            drawArc(
+                color = indicatorColor,
+                startAngle = rotation - 90f,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            )
+        }
     }
 }

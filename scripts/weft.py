@@ -26,6 +26,7 @@ REQUIRED_DOCS = [
     "docs/architecture/backend.md",
     "docs/architecture/toolchain-policy.md",
     "docs/harness.md",
+    "docs/architecture/performance.md",
 ]
 REQUIRED_SKILLS = [
     "weft-architect",
@@ -43,6 +44,7 @@ REQUIRED_SKILLS = [
     "weft-icon",
     "assetkit",
     "weft-r8",
+    "weft-performance",
 ]
 PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,62}$")
 MARKDOWN_LINK_RE = re.compile(r"\]\(([^)]+)\)")

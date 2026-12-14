@@ -75,8 +75,9 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/weft-icon/SKILL.md`](skills/weft-icon/SKILL.md) | Giving an app its identity: Android adaptive layers, iOS `AppIcon.appiconset`, and Desktop/Web icons from the zero-AI `iconkit-cli`, placed in the app shells |
 | [`skills/assetkit/SKILL.md`](skills/assetkit/SKILL.md) | Getting real CC0 3D, 2D, FX, and audio assets with the zero-AI `assetkit` CLI, inspecting a model before binding, and placing the files in the app shells |
 | [`skills/weft-r8/SKILL.md`](skills/weft-r8/SKILL.md) | Shipping a release build: R8 obfuscation, DEX and resource shrinking, app keeps versus library consumer keeps, `keep.xml`, `mapping.txt`, and the device pass that proves it |
+| [`skills/weft-performance/SKILL.md`](skills/weft-performance/SKILL.md) | Keeping the UI smooth: `WeftFrameBudget` staged initialization, `WeftScreenState` loading/empty/error, the state components each leaf draws, and `WeftPerfReport` worst-frame and long-task capture |
 
-The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The thirteen focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
+The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The fifteen focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
 ### Ready-to-use prompts
 
@@ -348,7 +349,7 @@ See the [harness documentation](docs/harness.md#app-builder-plugin) for packagin
 ```text
 AGENTS.md              workflow, invariants, module map — read first
 docs/                  architecture decisions; the source of truth
-skills/                thirteen agent skills (scaffold, architect, ui, product-research, korean-ui, design-spec, review, apple-bridge, game, game-bevy, icon, assetkit, r8)
+skills/                fifteen agent skills (scaffold, architect, ui, product-research, korean-ui, design-spec, review, apple-bridge, game, game-bevy, audio, icon, assetkit, r8, performance)
 plugins/               shared App Builder package for Codex, Claude Code, and Gemini CLI
 harness/               profiles, dependency-policy.json, fixtures
 scripts/weft.py        profiles / plan / scaffold / verify CLI
@@ -372,6 +373,7 @@ demo/                  Android, iOS and Web consumer of the released Maven Centr
 - [Push notifications](docs/architecture/push-notifications.md)
 - [Billing and purchases](docs/architecture/billing.md)
 - [Ads: AdMob, Desktop banner providers, and Web AdSense slots](docs/architecture/ads.md)
+- [Performance, screen states, and loading](docs/architecture/performance.md)
 - [Media: photo picker, camera, and image transforms](docs/architecture/media.md)
 - [Biometrics and the platform secure store](docs/architecture/biometrics.md)
 - [Sharing and deep links](docs/architecture/share.md)

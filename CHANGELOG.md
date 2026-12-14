@@ -10,7 +10,45 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+A minor release that makes a screen's wait a designed state: the work that causes it is scheduled
+inside a frame budget, the states it moves through are one model every leaf draws, and the result is
+measurable frame by frame. It also ships the icon set an app needed an icon dependency for.
+
 ### Added
+
+- **`:weft-core` (`WeftFrameBudget`, `#149`)** — a scheduler that runs queued units under a per-frame
+  time budget (6 ms by default) and yields to the composition's `MonotonicFrameClock` between
+  batches. Units carry a label, a `WeftWorkPriority` (`CriticalForFirstFrame` before `Deferrable`),
+  and a `WeftCostHint`; a `Heavy` unit runs on a background dispatcher one at a time so a frame
+  callback never blocks on it. `progress` reports `completed`/`total`, the running label, elapsed
+  time, and whether timing is `Measured` or `TimeSliced`; `cancel()` stops the budget and keeps the
+  counters it reached. `rememberWeftFrameBudget()` wires one to the composition and cancels it on
+  dispose.
+- **`:weft-core` (`WeftScreenState`, `#150`, `#152`)** — one screen state (`Idle`, `Loading(progress,
+  message)`, `Ready`, `Empty(title, body, icon, action)`, `Failed(kind, message, detail, retry)`) that
+  `WeftScreenStateHost` draws, applying the show/hide timing rules (`WeftStateTiming`: 300 ms before a
+  wait draws, 400 ms minimum once it shows), choosing a skeleton for a cold entry and an overlay over
+  drawn content for a refresh, and keeping content when a failure arrives after it. `WeftGameState`
+  and `:weft-webview`'s `WeftWebLoadingState` map into it without being replaced.
+- **`:weft-core` (`WeftIcons`)** — 37 stroked `ImageVector` marks (24 dp, 24 unit grid, 1.8f stroke,
+  drawn black so the leaf tints them) covering chrome, actions, content, media, and status, including
+  the direction-aware `Back` and `ChevronRight`. They live in `:weft-core` beside the design-system
+  contract, so an app needs no icon dependency and no new module. Geometry is Lucide 1.2.163 under the
+  ISC licence; see `THIRD_PARTY_NOTICES.md`.
+- **`:weft-core` (`WeftPerfReport`, `#151`)** — an opt-in ring buffer of frame times with the worst
+  frame, mean, p50/p95/p99, labelled long tasks (50 ms threshold), startup marks, and engine samples,
+  plus a `summary()` for a bug report. `worstFrameAvailable` says when a source reported only
+  averages, so a snapshot never invents a worst frame.
+- **`:weft-core` (`stateView` with an icon, `loadingOverlay`, `WeftLoadingOverlay`)** — the state view
+  takes a mark above its title, and the overlay draws a dimmed, token-driven determinate or
+  indeterminate indicator over content that is already drawn.
+- **`:weft-webview`** — `WeftWebLoadingState.toScreenState()` maps a page load onto the screen state.
+- **`:weft-game:bevy`** — `WeftPerfReport.recordEngineStats(BevyFrameStats)` feeds the engine's
+  window average into the app-wide report as a `Sampled` value, leaving `worstFrameAvailable` false
+  because the runtime reports averages at 2 Hz.
+- **`skills/weft-performance` and `docs/architecture/performance.md`** — how to audit a startup for a
+  main-thread burst, split it, design the wait, and read a report worst-frame first, with the
+  measurable targets.
 
 - **`:weft-rive`** — a new capability leaf that plays a Rive animation from one Compose contract.
   `WeftRiveSource.Bytes` carries the `.riv` document, `rememberWeftRiveState` builds the
@@ -28,6 +66,14 @@ version is `0`, a minor or patch release may still change behavior — every suc
   page's bundle. Desktop JVM has no official Rive runtime and reports
   `WeftRiveState.Unsupported(reason)`. The leaf ships `docs/architecture/rive.md`,
   `skills/weft-rive`, and `weft-rive/AGENTS.md`, and `:weft-bom` aligns it.
+
+### Changed
+
+- **`:weft-designsystem:montage`, `material3`, `miuix` (contract 28 → 31 members)** — every leaf
+  implements `reduceMotion` (from `WeftDesignSystemConfig`), `loadingOverlay`, and the `stateView`
+  overload with an icon. Skeletons stop pulsing and indeterminate indicators stop spinning when the app
+  reports reduced motion; shapes, layout, and state timing stay the same. This member addition is why
+  the release is a minor one.
 
 ## [0.11.0] - 2026-12-15 · `weft-bom:2026.12.15`
 

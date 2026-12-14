@@ -57,10 +57,11 @@ Tokens: `LocalWeftTheme.current` → `.colors` (`primary`, `surface`, `surfaceVa
 `.spacing` (`xxs 2, xs 4, sm 8, md 12, lg 16, xl 24, xxl 32`), `.shapes` (`small 4, medium 8,
 large 16, pill`).
 
-Not in the contract: tabs, FAB, an icon set, a status badge, a search field,
-progress, onboarding pager, identity verification. The parts a Korean screen used to compose by
-hand — a list row, a chip, a skeleton, an empty/error state, rich text, a numeric role, bottom
-navigation and a persistent sheet — are components now, and §5 keeps only what is still missing.
+Not in the contract: tabs, FAB, a named icon type, a status badge, a search field, onboarding
+pager, identity verification. The parts a Korean screen used to compose by hand — a list row, a
+chip, a skeleton, an empty/error state with an icon, rich text, a numeric role, bottom navigation,
+a persistent sheet, the loading overlay, and the one screen-state host — are components now, and §5
+keeps only what is still missing. `WeftIcons` ships the basic vectors beside the contract.
 
 ## 2. Components and compositions that are correct today
 
@@ -77,7 +78,7 @@ fun DetailHeader(title: String, subtitle: String?, onBack: () -> Unit, onShare: 
     WeftTopBar(
         title = title,
         navigationIcon = {
-            // No icon set in the contract: a text button is legal and unambiguous.
+            // A text button is legal and unambiguous; WeftIcons ships glyphs for the usual ones.
             WeftButton("Back", onClick = onBack, variant = WeftButtonVariant.Text)
         },
         actions = { WeftButton("Share", onClick = onShare, variant = WeftButtonVariant.Text) },
@@ -112,7 +113,8 @@ fun AppBottomBar(selected: Int, onSelect: (Int) -> Unit) {
 }
 ```
 
-The vectors are the app's (§3): `WeftNavItem` takes an `ImageVector` because Weft has no icon set.
+The vectors are the app's (§3): `WeftNavItem` takes an `ImageVector`, and `WeftIcons` in `:weft-core`
+ships the basic set for it.
 Two to five items and an in-range `selectedIndex` are checked inside `:weft-core` before the leaf is
 reached, so a one-item or six-item bar throws instead of drawing; more than five destinations is a
 top `Tabs` problem, not a sixth tab. The bar draws its own navigation-bar inset — do not wrap it in
@@ -396,7 +398,7 @@ member is a minor release, and no member gets a default implementation.
 
 | Need | Today | What a proposal would add |
 | --- | --- | --- |
-| An icon set | nothing (`material.icons` is forbidden); every `WeftNavItem` and row `leading` takes the app's own `ImageVector` | `WeftIcon` — a small named set in `:weft-core`, and `WeftNavItem(icon: WeftIcon)` once it exists |
+| An icon set | **`WeftIcons`** — 37 named vectors in `:weft-core` on the 24 dp grid (`material.icons` stays forbidden), and every `WeftNavItem` and row `leading` still takes any `ImageVector` | `WeftIcon` as a named type, with `WeftNavItem(icon: WeftIcon)` once the type lands in 1.x |
 | A status badge / pill label | `WeftSurface(shape = pill) + WeftText`; the demo audit found 28 such pills across its screens | `WeftBadge(label, tone)` so a status reads the same on every leaf |
 | A segmented control | **`WeftSegmentedControl`** — on `main` since 0.8.0 | — (shipped) |
 | A search field | `WeftSurface(shape = pill)` + `WeftTextField` + a leading glyph | `WeftSearchField` once more than one app composes the same clear button |

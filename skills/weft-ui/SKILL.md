@@ -64,8 +64,8 @@ provider palette such as `MaterialTheme.colorScheme` or `MiuixTheme.colorScheme`
 | Choice | `WeftChip(label, selected, onClick, enabled)`; `selected` is also the accessibility state |
 | One of two to five | `WeftSegmentedControl(options, selectedIndex, onSelect, enabled)`: titles only, one is always selected, the caller owns the index, and iOS 26 draws the system `UISegmentedControl` in its place |
 | Range | `WeftSlider(value, onValueChange, valueRange, enabled)`: continuous only, the caller owns the value, a value outside the range is drawn at the nearest end, and iOS 26 draws the system `UISlider` in its place |
-| Loading | `WeftSkeleton(modifier)`; the caller sets size, count, and layout, and nothing is announced to a screen reader |
-| Empty/error state | `WeftStateView(title, body, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)` |
+| Loading | `WeftSkeleton(modifier)`; the caller sets size, count, and layout so it matches the loaded content, and nothing is announced to a screen reader; a refresh over drawn content uses `WeftLoadingOverlay(visible, progress, message) { content() }` |
+| Empty/error state | `WeftStateView(title, body, icon = WeftIcons.…, actionLabel, onAction, secondaryActionLabel, onSecondaryAction)`; the whole screen's states come from `WeftScreenStateHost(state, skeleton, content)` |
 | Bottom navigation | `WeftBottomNavigation(items: List<WeftNavItem>, selectedIndex, onSelect)`; two to five items, and `WeftNavItem(label, icon, enabled, badge)` takes the app's own `ImageVector` and an optional short `badge` ("3", "99+") the screen owns, which the bar draws on the icon and announces with the label |
 | Screen frame | `WeftScaffold(topBar, bottomBar, snackbarHost, contentWindowInsets) { innerPadding -> ... }` |
 | Modal sheet | `WeftBottomSheet(visible, onDismissRequest) { ... }` |
@@ -81,7 +81,8 @@ text, and the `Amount` role are components, not compositions: build the screen f
 hand-drawing the row's inset and separator, the chip's press state, or a tabular figure.
 [`../weft-korean-ui/references/weft-mapping.md`](../weft-korean-ui/references/weft-mapping.md) records
 the declared signature and each leaf's current rendering for every one of them, and its §5 lists what
-the contract still lacks (an icon set, a status badge, a search field, tabs, a FAB).
+the contract still lacks (a named icon type — `WeftIcons` ships the vectors — a status badge, a
+search field, tabs, a FAB).
 
 Spacing, layout, scrolling, and alignment come from Compose foundation (`Column`, `Row`,
 `LazyColumn`, `Modifier.verticalScroll`, `Modifier.padding`), which is an approved foundation. If a
@@ -295,6 +296,27 @@ Preview code never calls the network, reads production credentials, or depends o
 device. A composable that cannot render in a preview, such as a platform adapter, carries
 `@Suppress("WEFT_MISSING_COMPOSE_PREVIEW")` with `// WEFT_MISSING_COMPOSE_PREVIEW: <reason>` on the
 line directly above the function.
+
+## Start up and transition without freezing
+
+A screen that does its work in one burst on the main thread freezes its first frame: opening a
+database, decoding thumbnails, building a scene, diffing a page. Split that work with
+`WeftFrameBudget` and show the split through one `WeftScreenState`:
+
+```kotlin
+val budget = rememberWeftFrameBudget()
+LaunchedEffect(Unit) {
+    budget.submit("open database", WeftWorkPriority.CriticalForFirstFrame, WeftCostHint.Heavy) { openDb() }
+    budget.submit("decode covers", costHint = WeftCostHint.Medium) { decodeCovers() }
+}
+WeftScreenStateHost(state = state, skeleton = { ListSkeleton() }, content = { TripList(trips) })
+```
+
+The budget gives each frame about 6 ms of work and yields to the next frame between batches, so the
+screen draws while it initializes. A wait shorter than 300 ms draws nothing; a cold entry shows the
+skeleton and a refresh shows the overlay; an error after content keeps the content and goes to a
+snackbar. Read [`../weft-performance/SKILL.md`](../weft-performance/SKILL.md) for the scheduling
+rules, the state model, and the targets to measure.
 
 ## Validate
 
