@@ -1634,7 +1634,7 @@ kotlinx-serialization = "1.11.0"
 navigation3 = "1.2.0"
 lifecycle-navigation3 = "2.10.0"
 activity = "1.13.0"
-weft = "0.2.0"
+weft = "0.12.0"
 ktorfit = "2.7.5"
 
 [libraries]
