@@ -191,7 +191,7 @@ fn backend() -> Backends {
 }
 
 /// Reader for the assets the app shipped, resolved per host (an `AAssetManager` or the app bundle).
-fn platform_asset_reader() -> Box<dyn bevy::asset::io::AssetReader> {
+fn platform_asset_reader() -> Box<dyn bevy::asset::io::ErasedAssetReader> {
     #[cfg(target_os = "android")]
     {
         Box::new(AndroidAssetReader)
