@@ -49,7 +49,10 @@ internal actual fun WeftRivePlatformSurface(
     val state by controller.state.collectAsState()
 
     LaunchedEffect(view, controller) {
-        view.load(
+        // The Swift declaration is `load(data:...)`; its fixed Objective-C selector is
+        // `loadData:artboard:stateMachine:autoplay:fit:alignment:onState:`, and Kotlin names the
+        // method after the selector's first piece.
+        view.loadData(
             controller.documentBytes.toNSData(),
             controller.artboard,
             controller.stateMachine,
