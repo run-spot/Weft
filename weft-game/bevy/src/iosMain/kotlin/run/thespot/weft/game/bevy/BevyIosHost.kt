@@ -1,6 +1,10 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package run.thespot.weft.game.bevy
 
 import androidx.compose.ui.unit.IntSize
+import kotlin.concurrent.Volatile
+import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSThread
