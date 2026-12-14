@@ -4,25 +4,20 @@
 //! answers [`crate::bridge`] reports by calling that object. The render thread is attached to the
 //! JVM for the lifetime of the loop, and Kotlin hops to the main looper before it touches Compose.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use jni::objects::{GlobalRef, JObject, JValue};
 use jni::{JNIEnv, JavaVM};
 
 use crate::bridge::{self, HostSink};
 
-static JAVA_VM: Mutex<Option<JavaVM>> = Mutex::new(None);
+static JAVA_VM: OnceLock<JavaVM> = OnceLock::new();
 static CALLBACK: Mutex<Option<GlobalRef>> = Mutex::new(None);
 
 /// Keeps the JVM so the render thread can attach to it.
 pub fn install_vm(env: &mut JNIEnv) -> bool {
     match env.get_java_vm() {
-        Ok(vm) => {
-            if let Ok(mut slot) = JAVA_VM.lock() {
-                *slot = Some(vm);
-            }
-            true
-        }
+        Ok(vm) => JAVA_VM.set(vm).is_ok(),
         Err(_) => false,
     }
 }
@@ -46,7 +41,7 @@ pub fn clear_callback() {
 
 /// Detaches the loop thread from the JVM when it is about to die.
 pub fn detach_current_thread() {
-    if let Some(vm) = JAVA_VM.lock().ok().and_then(|slot| slot.clone()) {
+    if let Some(vm) = JAVA_VM.get() {
         unsafe { vm.detach_current_thread() }
     }
 }
@@ -99,7 +94,7 @@ impl HostSink for JniSink {
 
 /// Runs `action` on a JVM-attached render thread with the current callback, if either is missing.
 fn call(action: impl FnOnce(&mut JNIEnv, &GlobalRef)) {
-    let Some(vm) = JAVA_VM.lock().ok().and_then(|slot| slot.clone()) else { return };
+    let Some(vm) = JAVA_VM.get() else { return };
     let Ok(slot) = CALLBACK.lock() else { return };
     let Some(callback) = slot.as_ref() else { return };
     let Ok(mut env) = vm.attach_current_thread_permanently() else { return };
