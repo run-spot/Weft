@@ -9,12 +9,20 @@ import PackageDescription
 // path. Add one product/target pair here per module that ships a Swift wrapper.
 let package = Package(
     name: "Weft",
-    platforms: [.iOS("16.1"), .macOS("10.15")],
+    // macOS 13.1 is the floor `RiveRuntime` declares, and the WeftRiveKit tests build on a macOS
+    // host; every other product keeps its own lower floor.
+    platforms: [.iOS("16.1"), .macOS("13.1")],
     products: [
         .library(name: "WeftLiveKit", targets: ["WeftLiveKit"]),
         .library(name: "WeftBillingKit", targets: ["WeftBillingKit"]),
         .library(name: "WeftBiometricsKit", targets: ["WeftBiometricsKit"]),
         .library(name: "WeftGlassKit", targets: ["WeftGlassKit"]),
+        .library(name: "WeftRiveKit", targets: ["WeftRiveKit"]),
+    ],
+    dependencies: [
+        // `weft-rive`'s façade imports the vendor package directly, so the Kotlin module names one
+        // Swift package and the runtime stays invisible to the KMP publication.
+        .package(url: "https://github.com/rive-app/rive-ios", exact: "6.32.0"),
     ],
     targets: [
         .target(
@@ -52,6 +60,16 @@ let package = Package(
             name: "WeftGlassKitTests",
             dependencies: ["WeftGlassKit"],
             path: "weft-designsystem/montage/iosInterop/WeftGlassKit/Tests/WeftGlassKitTests"
+        ),
+        .target(
+            name: "WeftRiveKit",
+            dependencies: [.product(name: "RiveRuntime", package: "rive-ios")],
+            path: "weft-rive/iosInterop/WeftRiveKit/Sources/WeftRiveKit"
+        ),
+        .testTarget(
+            name: "WeftRiveKitTests",
+            dependencies: ["WeftRiveKit"],
+            path: "weft-rive/iosInterop/WeftRiveKit/Tests/WeftRiveKitTests"
         ),
     ]
 )

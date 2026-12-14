@@ -25,6 +25,7 @@ billing-client = "8.3.0"
 play-services-ads = "25.5.0"
 androidx-biometric = "1.4.0"
 androidx-fragment = "1.9.1"
+rive-android = "11.17.2"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -44,6 +45,9 @@ jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 kakao-maps-android = { module = "com.kakao.maps.open:android", version = "2.15.2" }
 naver-maps-android = { module = "com.naver.maps:map-sdk", version = "3.24.1" }
 lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.10.0-alpha05" }
+# The Android Rive runtime. It ships the editor export's Compose entry point in the same aar, so the
+# leaf declares one dependency and no surface code of its own for the renderer.
+rive-android = { module = "app.rive:rive-android", version.ref = "rive-android" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }

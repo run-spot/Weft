@@ -25,6 +25,7 @@ val weftLiveReleaseEnabled = providers.gradleProperty("weftLiveReleaseEnabled")
 dependencies {
     constraints {
         api(project(":weft-core"))
+        api(project(":weft-rive"))
         api(project(":weft-map:kakaomap"))
         api(project(":weft-map:navermap"))
         api(project(":weft-designsystem:montage"))
