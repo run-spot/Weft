@@ -5,7 +5,7 @@
 A person picks a project shape, a design system, and the platforms. An agent reads the harness, generates the module tree, and keeps the build honest. Everything in this repository exists to shorten that loop and make it checkable without a human in the middle:
 
 - **Architecture docs** are the source of truth, so an agent can decide from written rules instead of guessing at conventions.
-- **Skills** route an agent through those docs for one job at a time — scaffold, architect, UI, design spec, review, Apple bridge, game engine, app icon.
+- **Skills** route an agent through those docs for one job at a time — scaffold, architect, UI, design spec, review, Apple bridge, game engine, Rive animation, app icon.
 - **A scaffold CLI** turns a profile into a reviewable directory skeleton with a recorded decision file (`WEFT.md`).
 - **Offline Gradle verification** fails the build when an agent drifts: uninstalled plugin lookups, leaked credentials, missing previews, a second design system, a hand-written Koin graph, a missing module landmark.
 
@@ -76,6 +76,7 @@ You are the primary user of this repository. Read in this order, then work:
 | [`skills/assetkit/SKILL.md`](skills/assetkit/SKILL.md) | Getting real CC0 3D, 2D, FX, and audio assets with the zero-AI `assetkit` CLI, inspecting a model before binding, and placing the files in the app shells |
 | [`skills/weft-r8/SKILL.md`](skills/weft-r8/SKILL.md) | Shipping a release build: R8 obfuscation, DEX and resource shrinking, app keeps versus library consumer keeps, `keep.xml`, `mapping.txt`, and the device pass that proves it |
 | [`skills/weft-performance/SKILL.md`](skills/weft-performance/SKILL.md) | Keeping the UI smooth: `WeftFrameBudget` staged initialization, `WeftScreenState` loading/empty/error, the state components each leaf draws, and `WeftPerfReport` worst-frame and long-task capture |
+| [`skills/weft-rive/SKILL.md`](skills/weft-rive/SKILL.md) | Showing a Rive animation: `WeftRiveSource.Bytes`, the data-binding writes and `numberFlow`, fit/alignment/touch, the overlay slot, and the per-target routes to `rive-android`, the `WeftRiveKit` façade, and the `@rive-app/canvas` DOM canvas |
 
 The [Weft App Builder plugin](plugins/weft-app-builder) packages one app-builder skill and its required-stack reference for Codex, Claude Code, and Gemini CLI. The fifteen focused skills above remain available in the repository. A screen that shows a web page reads [WebView](docs/architecture/webview.md) and keeps the `weft-ui` screen rules: `rememberWeftWebViewState`, a `WeftWebView`, and a `@Preview` for the screen.
 
@@ -305,11 +306,11 @@ Composables read the runtime from `LocalWeft.current` rather than taking a `Weft
 
 ## Published artifacts
 
-Latest published release: **0.11.0**. It publishes the whole coordinated set: `weft-core`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`), the commerce leaves (`weft-billing`, `weft-ads`), the capture, security, sharing, and analytics leaves (`weft-media`, `weft-biometrics`, `weft-share`, `weft-analytics`), the game engines (`weft-game-unity`, `weft-game-bevy`), the system audio engine (`weft-audio-system`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports. The platform `weft-bom` follows a calendar version, so release `0.11.0` ships as `weft-bom:2026.12.15`.
+Latest published release: **0.12.0**. It publishes the whole coordinated set: `weft-core`, the map and sensor leaves (`weft-kakaomap`, `weft-navermap`, `weft-gps`), the design-system leaves (`weft-designsystem-montage`, `weft-designsystem-material3`, `weft-designsystem-miuix`), the capability leaves (`weft-login`, `weft-push`, `weft-bluetooth`, `weft-navigation`, `weft-webview`), the commerce leaves (`weft-billing`, `weft-ads`), the capture, security, sharing, and analytics leaves (`weft-media`, `weft-biometrics`, `weft-share`, `weft-analytics`), the game engines (`weft-game-unity`, `weft-game-bevy`), the system audio engine (`weft-audio-system`), the animation leaf (`weft-rive`), `weft-live`, and the `weft-gradle-plugin` (`run.thespot.weft.verify`), with the Android, iOS, Desktop, and Web publications each leaf supports. The platform `weft-bom` follows a calendar version, so release `0.12.0` ships as `weft-bom:2026.12.16`.
 
 ```kotlin
 dependencies {
-    implementation(platform("run.thespot.weft:weft-bom:2026.12.15"))
+    implementation(platform("run.thespot.weft:weft-bom:2026.12.16"))
     implementation("run.thespot.weft:weft-core")
     implementation("run.thespot.weft:weft-kakaomap")
 }

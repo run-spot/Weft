@@ -8,7 +8,7 @@ semantic version supplied by the release tag; `weft-bom` carries a calendar vers
 version is `0`, a minor or patch release may still change behavior — every such change is listed under
 **Changed**.
 
-## [Unreleased]
+## [0.12.0] - 2026-12-16 · `weft-bom:2026.12.16`
 
 A minor release that makes a screen's wait a designed state: the work that causes it is scheduled
 inside a frame budget, the states it moves through are one model every leaf draws, and the result is

@@ -70,7 +70,7 @@ kotlin {
             implementation(project(":composeApp"))
             implementation(libs.compose.ui)
             // The app bootstrap starts the ads SDK, so the entry point names weft-ads itself.
-            implementation("run.thespot.weft:weft-ads:0.11.0")
+            implementation("run.thespot.weft:weft-ads:0.12.0")
         }
     }
 }

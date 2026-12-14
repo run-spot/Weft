@@ -7,7 +7,17 @@
 
 ## Releases
 
-Current release: `0.11.0` on `weft-bom:2026.12.15`. `0.11.0` is a minor release on top of `0.10.1`:
+Current release: `0.12.0` on `weft-bom:2026.12.16`. `0.12.0` is a minor release on top of `0.11.0`:
+a screen's wait becomes a designed state and a Rive animation becomes a capability. `:weft-core`
+schedules loaded work inside a frame budget (`WeftFrameBudget`), models every wait as one
+`WeftScreenState` a leaf draws through `WeftScreenStateHost`, and measures the result with
+`WeftPerfReport`; it also ships `WeftIcons`, 37 stroked vectors an app needs no icon dependency for.
+The new `:weft-rive` leaf plays a `.riv` document from one Compose contract on Android, iOS, and the
+browser, with Desktop reporting `Unsupported` - see [Rive](architecture/rive.md). The
+design-system contract grows to 31 members (`reduceMotion`, `loadingOverlay`, and the icon overload
+of `stateView`), with skeletons and indeterminate indicators holding still under reduced motion.
+
+Previous minor release: `0.11.0` on `weft-bom:2026.12.15`. `0.11.0` is a minor release on top of `0.10.1`:
 `:weft-game:bevy` now runs the Bevy scene on iOS, not just Android. `iosMain` hosts an `MTKView`,
 hands its `UIView` to the Rust crate through a new C ABI bound with cinterop, and the crate presents
 into the view's `CAMetalLayer` through wgpu's Metal backend — the iOS counterpart of the
