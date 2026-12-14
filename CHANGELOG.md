@@ -50,6 +50,23 @@ measurable frame by frame. It also ships the icon set an app needed an icon depe
   main-thread burst, split it, design the wait, and read a report worst-frame first, with the
   measurable targets.
 
+- **`:weft-rive`** — a new capability leaf that plays a Rive animation from one Compose contract.
+  `WeftRiveSource.Bytes` carries the `.riv` document, `rememberWeftRiveState` builds the
+  `WeftRiveController` that owns `state`, `isPlaying`, `play`/`pause`/`reset`, the five data-binding
+  writes (`setNumber`, `setBoolean`, `setString`, `setEnum`, `fireTrigger`), and `numberFlow` for
+  reading a value back, and `WeftRive` draws the artboard with `WeftRiveFit`, `WeftRiveAlignment`,
+  `WeftRiveTouch`, and a Compose `overlay` slot that composes on top of it. A write made before the
+  surface attaches is held in a bounded queue and flushed when the runtime can accept it.
+  Android renders through `app.rive:rive-android:11.17.2` (a leaf `implementation` dependency, so an
+  app adds no coordinate for it and `verifyWeftDependencies` sees no new direct dependency); iOS
+  renders through the checked-in `WeftRiveKit` SwiftPM façade over `rive-app/rive-ios 6.32.0`,
+  because the current `RiveRuntime` view and data-binding API is Swift-only; the browser renders
+  through `@rive-app/canvas 2.59.0` on its own fixed-position DOM canvas, loaded from
+  `WeftRiveWebRuntime.scriptUrl` so a missing runtime degrades to `Unsupported` instead of failing a
+  page's bundle. Desktop JVM has no official Rive runtime and reports
+  `WeftRiveState.Unsupported(reason)`. The leaf ships `docs/architecture/rive.md`,
+  `skills/weft-rive`, and `weft-rive/AGENTS.md`, and `:weft-bom` aligns it.
+
 ### Changed
 
 - **`:weft-designsystem:montage`, `material3`, `miuix` (contract 28 → 31 members)** — every leaf

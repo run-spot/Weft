@@ -5,6 +5,7 @@ allprojects {
 
 val weftLibraryProjects = listOf(
     ":weft-core",
+    ":weft-rive",
     ":weft-map:kakaomap",
     ":weft-map:navermap",
     ":weft-designsystem:montage",
@@ -34,6 +35,7 @@ val weftReleasePublishTasks = buildList {
     addAll(
         listOf(
             ":weft-core:publishToMavenCentral",
+            ":weft-rive:publishToMavenCentral",
             ":weft-map:kakaomap:publishToMavenCentral",
             ":weft-map:navermap:publishToMavenCentral",
             ":weft-designsystem:montage:publishToMavenCentral",
@@ -284,6 +286,7 @@ tasks.register("verifyWeftBomPublication") {
             addAll(
                 listOf(
                     "weft-core",
+                    "weft-rive",
                     "weft-kakaomap",
                     "weft-navermap",
                     "weft-designsystem-montage",

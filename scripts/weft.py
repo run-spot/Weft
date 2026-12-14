@@ -40,6 +40,7 @@ REQUIRED_SKILLS = [
     "weft-game",
     "weft-game-bevy",
     "weft-audio",
+    "weft-rive",
     "weft-icon",
     "assetkit",
     "weft-r8",
