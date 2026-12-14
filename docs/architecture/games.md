@@ -335,12 +335,17 @@ controller: `onReady` → `WeftGameState.Running`, `onFrame` → `BevyRuntime.fr
 ### The C ABI (iOS)
 
 `runtime/include/weft_bevy_ios.h` declares the same surface as C, and `runtime/weft_bevy_ios.def`
-binds it into `run.thespot.weft.game.bevy.runtime`, which `BevyIosNative` calls. iOS has no JVM, so
+binds it into `run.thespot.weft.game.bevy.runtime`, which `BevyIosBindings` calls. iOS has no JVM, so
 the reverse channel is a function pointer instead of an object: one
 `WeftBevyIosEventCallback(kind, fps, frames, a, b, c)` carries every report, and Kotlin builds it
 with `staticCFunction`, which is why `BevyIosReports` exists - a static function cannot capture the
 surface. `BevyIosReports` copies the strings and hops to the main queue before the controller is
 touched, so the threading rule is the same on both hosts.
+
+`BevyIosBindings` is an `expect` object with one actual per iOS target, because a cinterop klib
+belongs to a single target compilation and the metadata compilation of a shared source set cannot see
+it. The two actuals are identical on purpose: the header is the only source of truth, and a changed
+signature breaks both.
 
 | Entry point | Effect |
 | --- | --- |

@@ -37,9 +37,11 @@ toolchain on the machine. Desktop and the browser have no runtime here and repor
 - `BevyGameBridge.kt` (Android) implements `WeftGameBridge` over those entry points.
 - `BevyGamePlatform.android.kt` owns the `SurfaceView`, the three holder transitions, the host
   lifecycle, and the release path.
-- `BevyIosNative.kt` (iOS) is the C surface of the same crate, bound by cinterop from
-  `runtime/include/weft_bevy_ios.h` through `runtime/weft_bevy_ios.def`: `weft_bevy_ios_create`,
-  `_resize`, `_pause`, `_resume`, `_send`, `_destroy`, `_is_running`, `_version`.
+- `BevyIosBindings.kt` (iOS) is the C surface of the same crate: an `expect` object whose actuals
+  call the cinterop bindings from `runtime/include/weft_bevy_ios.h` and `runtime/weft_bevy_ios.def`
+  (`weft_bevy_ios_create`, `_resize`, `_pause`, `_resume`, `_send`, `_destroy`, `_is_running`,
+  `_version`). The actuals live in `src/iosArm64Main` and `src/iosSimulatorArm64Main` because a
+  cinterop klib is per target and invisible to the metadata compilation of a shared source set.
 - `BevyIosHost.kt` (iOS) owns the `MTKView`, the first-size start, the app lifecycle, the release
   path, and `BevyIosReports`, the single main-queue hop the C callback reports through.
 - `BevyGameBridge.ios.kt` (iOS) implements `WeftGameBridge` over the C entry points.
@@ -72,9 +74,10 @@ toolchain on the machine. Desktop and the browser have no runtime here and repor
 - Keep the JNI symbol names in `runtime/src/ffi.rs` in step with `BevyNative`: a renamed Kotlin class
   or a `internal` module changes the JVM name and `System.loadLibrary` then fails at runtime, not at
   build time.
-- Keep `runtime/include/weft_bevy_ios.h`, `runtime/weft_bevy_ios.def`, and `BevyIosNative` in step.
-  cinterop turns a header change into a compile error, so a new function is three edits in one
-  commit, not two.
+- Keep `runtime/include/weft_bevy_ios.h`, `runtime/weft_bevy_ios.def`, and the two `BevyIosBindings`
+  actuals in step. cinterop turns a header change into a compile error, so a new function is four
+  edits in one commit, not two - and the two actuals stay identical because the header is the only
+  source of truth.
 - Android and iOS are the only targets with a runtime. A new target needs a real surface and a wgpu
   backend, not a placeholder that pretends to run the engine.
 - The engine reports `WeftGameState.Error` when the app shipped no library; never draw an empty

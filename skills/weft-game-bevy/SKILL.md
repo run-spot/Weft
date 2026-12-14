@@ -232,7 +232,10 @@ a C function pointer instead of an object.
    runs it before Compose takes the view away.
 
 The bindings come from `runtime/weft_bevy_ios.def` over `runtime/include/weft_bevy_ios.h`, so a
-signature change is a compile error at `compileKotlinIosArm64`. The def carries no `staticLibraries`:
+signature change is a compile error at `compileKotlinIosArm64`. They sit behind the `BevyIosBindings`
+`expect` object with one actual per iOS target (`src/iosArm64Main`, `src/iosSimulatorArm64Main`),
+because a cinterop klib is per target and the metadata compilation of `iosMain` cannot see it; the
+two actuals are identical, and a third iOS target copies one of them. The def carries no `staticLibraries`:
 the leaf publishes Kotlin only, `buildBevyRustIos` writes the xcframework, and the app links it. An
 app that links nothing fails at its own link step (`_weft_bevy_ios_create`), which is the iOS
 counterpart of an Android app that shipped no `.so`.

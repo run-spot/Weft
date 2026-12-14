@@ -85,7 +85,7 @@ internal class BevyIosHost(
         if (lastSize?.width == width && lastSize?.height == height) return
         lastSize = IntSize(width, height)
         if (loopStarted) {
-            BevyIosNative.resize(width, height)
+            BevyIosBindings.resize(width, height)
         } else {
             startLoop(width = width, height = height, scale = scale)
         }
@@ -94,7 +94,7 @@ internal class BevyIosHost(
     /**
      * Stops the loop and releases the bridge.
      *
-     * [BevyIosNative.destroy] joins the render thread, so by the time Compose drops the view the
+     * [BevyIosBindings.destroy] joins the render thread, so by the time Compose drops the view the
      * Metal layer has no presenter left. A second call from `onRelease` is harmless.
      */
     fun detach() {
@@ -121,30 +121,29 @@ internal class BevyIosHost(
     ) {
         if (released) return
         when (kind) {
-            BevyIosNative.EVENT_READY -> publishState(WeftGameState.Running)
-            BevyIosNative.EVENT_FRAME -> BevyRuntime.reportFrame(
+            BevyIosEvents.READY -> publishState(WeftGameState.Running)
+            BevyIosEvents.FRAME -> BevyRuntime.reportFrame(
                 BevyFrameStats(framesPerSecond = framesPerSecond, frameCount = frameCount),
             )
-            BevyIosNative.EVENT_MESSAGE -> controller.receiveMessage(
+            BevyIosEvents.MESSAGE -> controller.receiveMessage(
                 target = first.orEmpty(),
                 method = second.orEmpty(),
                 payload = third.orEmpty(),
             )
-            BevyIosNative.EVENT_ERROR -> publishState(
+            BevyIosEvents.ERROR -> publishState(
                 WeftGameState.Error(first ?: "The Bevy runtime reported an error without a message."),
             )
         }
     }
 
     private fun startLoop(width: Int, height: Int, scale: Float) {
-        BevyRuntime.reportVersion(BevyIosNative.version())
-        loopStarted = BevyIosNative.create(
+        BevyRuntime.reportVersion(BevyIosBindings.version())
+        loopStarted = BevyIosBindings.create(
             view = gameView,
             width = width,
             height = height,
             scale = scale,
             configJson = config.sceneJson(),
-            onEvent = bevyIosEventCallback,
         )
         if (!loopStarted) {
             publishState(
@@ -170,12 +169,12 @@ internal class BevyIosHost(
             name = UIApplicationDidEnterBackgroundNotification,
             `object` = null,
             queue = null,
-        ) { _ -> onMain { if (loopStarted && !released) BevyIosNative.pause() } }
+        ) { _ -> onMain { if (loopStarted && !released) BevyIosBindings.pause() } }
         lifecycleObservers += center.addObserverForName(
             name = UIApplicationWillEnterForegroundNotification,
             `object` = null,
             queue = null,
-        ) { _ -> onMain { if (loopStarted && !released) BevyIosNative.resume() } }
+        ) { _ -> onMain { if (loopStarted && !released) BevyIosBindings.resume() } }
     }
 
     private fun removeLifecycleObservers() {
