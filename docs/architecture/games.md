@@ -242,12 +242,14 @@ have: an empty `web` block reports `Unsupported` with the missing property.
 ## `:weft-game:bevy`
 
 Bevy is the second engine leaf and the first one whose runtime is Rust. It targets Android, iOS
-(`iosArm64`, `iosSimulatorArm64`), Desktop JVM, and `wasmJs`, and only Android has a runtime:
+(`iosArm64`, `iosSimulatorArm64`), Desktop JVM, and `wasmJs`, and the two mobile targets have a
+runtime:
 
 | Target | Behaviour |
 | --- | --- |
 | Android | A `SurfaceView` hands its `ANativeWindow` to `libweft_bevy_runtime.so`, which runs a normal Bevy app on its own thread with `ScheduleRunnerPlugin` and wgpu (`Vulkan`) presenting into that window. |
-| iOS, Desktop, Web | `WeftGameState.Unsupported` with a reason naming the platform; `WeftGameView` draws the placeholder. |
+| iOS | An `MTKView` hands its `UIView` to `weft_bevy_runtime.xcframework`, which runs the same app on its own thread with wgpu (`Metal`) presenting into the view's `CAMetalLayer`. |
+| Desktop, Web | `WeftGameState.Unsupported` with a reason naming the platform; `WeftGameView` draws the placeholder. |
 
 ```kotlin
 val weft = Weft {
@@ -265,13 +267,43 @@ not by the published artifact:
 ```sh
 ./gradlew :weft-game:bevy:buildBevyRust                 # debug, build/rust/jniLibs/arm64-v8a
 ./gradlew :weft-game:bevy:buildBevyRust -PweftBevyRustRelease=true
+./gradlew :weft-game:bevy:buildBevyRustIos              # debug, build/rust/ios/weft_bevy_runtime.xcframework
 ```
 
 `runtime/scripts/build-android.sh` resolves `cargo`, `cargo-ndk`, and the NDK, prints a `SKIP` line
 and exits 0 when any of them is missing, and strips the `.so` afterwards. The consuming app adds the
 output to its own `jniLibs` (the demo asks for `weft-game/bevy/build/rust/jniLibs`) and packages
 `arm64-v8a`. A machine that only builds and publishes the Kotlin leaf therefore never needs Rust, and
-`check`, the POM checks, and the non-Android targets run without it.
+`check`, the POM checks, and the non-mobile targets run without it.
+
+`runtime/scripts/build-ios.sh` builds the device and Apple Silicon simulator slices and packs both
+into one `.xcframework` (they share `arm64` but not a platform, so one `lipo` cannot hold them). It
+exits 0 with a `SKIP` line off macOS or without the two `aarch64-apple-ios*` Rust targets or Xcode.
+The app links that xcframework into the target that hosts the surface:
+
+```kotlin
+// In the app's own build, not in this leaf: the path is wherever buildBevyRustIos wrote it. The
+// static library carries no link directives of its own, so the frameworks wgpu's Metal backend uses
+// are listed here too.
+iosArm64 {
+    binaries.framework {
+        linkerOpts(
+            "<repo>/weft-game/bevy/build/rust/ios/weft_bevy_runtime.xcframework/ios-arm64/libweft_bevy_runtime.a",
+            "-framework", "Metal",
+            "-framework", "MetalKit",
+            "-framework", "QuartzCore",
+            "-framework", "CoreGraphics",
+            "-framework", "UIKit",
+            "-framework", "Foundation",
+        )
+    }
+}
+```
+
+Because `runtime/weft_bevy_ios.def` declares no `staticLibraries`, the klib carries the bindings and
+no absolute path, and compiling or publishing this leaf never needs Rust. The cost is that an app
+which links no runtime fails at its own link step (`Undefined symbol: _weft_bevy_ios_create`) instead
+of drawing a surface; that is the iOS counterpart of the `.so` load error and it is deliberate.
 
 Replacing the `.so` in an installed app needs a clean assemble: an incremental `assembleDebug`
 reuses the previous native-library offset and pads the APK with a hole of the old size. Load failures
@@ -299,6 +331,30 @@ runtime rather than at build time.
 The reverse channel is `BevyNativeCallback`, which hops to the main looper before it touches the
 controller: `onReady` → `WeftGameState.Running`, `onFrame` → `BevyRuntime.frameStats`,
 `onMessage` → `WeftGameController.receiveMessage`, `onError` → `WeftGameState.Error`.
+
+### The C ABI (iOS)
+
+`runtime/include/weft_bevy_ios.h` declares the same surface as C, and `runtime/weft_bevy_ios.def`
+binds it into `run.thespot.weft.game.bevy.runtime`, which `BevyIosNative` calls. iOS has no JVM, so
+the reverse channel is a function pointer instead of an object: one
+`WeftBevyIosEventCallback(kind, fps, frames, a, b, c)` carries every report, and Kotlin builds it
+with `staticCFunction`, which is why `BevyIosReports` exists - a static function cannot capture the
+surface. `BevyIosReports` copies the strings and hops to the main queue before the controller is
+touched, so the threading rule is the same on both hosts.
+
+| Entry point | Effect |
+| --- | --- |
+| `weft_bevy_ios_create(ui_view, width, height, scale, config_json, callback)` | Takes the `MTKView`'s `UIView`, builds the world from `config_json`, and starts the loop thread. |
+| `weft_bevy_ios_resize(width, height)` | Queues a resolution change the loop applies on its next frame. |
+| `weft_bevy_ios_pause()` / `weft_bevy_ios_resume()` | Stops and continues frame consumption while keeping the world. |
+| `weft_bevy_ios_send(target, method, payload)` | Queues one outbound message. |
+| `weft_bevy_ios_destroy()` | Stops the loop and joins its thread, so UIKit may release the layer afterwards. |
+| `weft_bevy_ios_is_running()` / `weft_bevy_ios_version()` / `weft_bevy_ios_abi_version()` | Diagnostics. |
+
+The view must be an `MTKView`, not a plain `UIView`: wgpu's Metal backend reads the view's backing
+layer and needs it to be a `CAMetalLayer`, and `MTKView` is the SDK's own view that guarantees it.
+Its draw loop stays off (`paused`, `enableSetNeedsDisplay = false`) because Bevy presents into the
+layer itself, while `autoResizeDrawable` keeps the drawable the size of the view.
 
 ### The scene contract
 
@@ -334,6 +390,12 @@ also exposes `engineVersion` and `loadError` for the same diagnostics purpose.
 - Bevy's Android glue references `android_main` even though this host is a plain `Activity`;
   `runtime/src/lib.rs` therefore defines an empty `android_main`, and the comment there explains why
   removing it breaks `System.loadLibrary`.
+- The iOS path is verified by compiling it, not by running it: `cargo build --target
+  aarch64-apple-ios` and the Apple CI legs prove the header, the bindings, and the Rust compile,
+  while a device or simulator run of the Metal surface has no automation here yet. A render
+  regression that only a GPU shows therefore reaches a person first.
+- The iOS runtime needs Metal; a simulator on a Mac without a Metal device fails in render
+  initialization and reports `Error` through the callback.
 
 ## One engine per runtime
 
@@ -356,4 +418,6 @@ another implementation of the same type.
   job).
 - `./gradlew :weft-game:bevy:buildBevyRust` - the native library, on a machine with Rust,
   `cargo-ndk`, and the Android NDK.
+- `./gradlew :weft-game:bevy:buildBevyRustIos` - the iOS xcframework, on macOS with Xcode and the
+  two `aarch64-apple-ios*` Rust targets.
 - `./gradlew verifyWeftGameLayout verifyWeftBomPublication` - namespace layout and BOM alignment.

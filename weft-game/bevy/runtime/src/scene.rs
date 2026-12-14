@@ -1,4 +1,9 @@
-//! The Bevy app for Stage 1: a rotating cube driven by Kotlin messages, reporting FPS back.
+//! The Bevy app both hosts run: a rotating cube driven by Kotlin messages, reporting FPS back.
+//!
+//! Only three things differ between an Android `SurfaceView` and an iOS `MTKView`: the raw-window
+//! handle, the wgpu backend that handle implies (Vulkan or Metal), and where packaged assets are
+//! read from. Everything else — the window entity, the scene, the command queue, the frame pacing —
+//! is the same code.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -14,9 +19,16 @@ use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
 use bevy::render::settings::{Backends, RenderCreation, WgpuSettings};
 use bevy::window::{PresentMode, PrimaryWindow, RawHandleWrapper, WindowPlugin, WindowResolution, WindowWrapper};
 
-use crate::app_view::AndroidSurface;
-use crate::asset_io::AndroidAssetReader;
 use crate::bridge;
+
+#[cfg(target_os = "android")]
+use crate::app_view::AndroidSurface as PlatformSurface;
+#[cfg(target_os = "android")]
+use crate::asset_io::AndroidAssetReader;
+#[cfg(target_os = "ios")]
+use crate::app_view_ios::IosSurface as PlatformSurface;
+#[cfg(target_os = "ios")]
+use crate::asset_io_ios::BundleAssetReader;
 
 /// Flags the Kotlin side can flip from any thread.
 #[derive(Resource, Clone)]
@@ -114,7 +126,7 @@ pub fn parse_color(text: &str) -> Option<Color> {
 /// The window entity is created here rather than by `WindowPlugin` because there is no desktop
 /// window system to create one from: the handle comes from Kotlin.
 pub fn build_app(
-    surface: AndroidSurface,
+    surface: PlatformSurface,
     width: u32,
     height: u32,
     density: f32,
@@ -124,10 +136,7 @@ pub fn build_app(
     let mut app = App::new();
 
     // Must be registered before `DefaultPlugins`, because `AssetPlugin` builds its sources once.
-    app.register_asset_source(
-        AssetSourceId::Default,
-        AssetSourceBuilder::new(|| Box::new(AndroidAssetReader)),
-    );
+    app.register_asset_source(AssetSourceId::Default, AssetSourceBuilder::new(platform_asset_reader));
 
     app.add_plugins(
         DefaultPlugins
@@ -137,7 +146,7 @@ pub fn build_app(
             .disable::<PipelinedRenderingPlugin>()
             .set(WindowPlugin { primary_window: None, ..default() })
             .set(RenderPlugin {
-                render_creation: RenderCreation::from(WgpuSettings { backends: Some(Backends::VULKAN), ..default() }),
+                render_creation: RenderCreation::from(WgpuSettings { backends: Some(backend()), ..default() }),
                 ..default()
             }),
     );
@@ -153,7 +162,7 @@ pub fn build_app(
         ..default()
     };
     let raw_handle = RawHandleWrapper::new(&WindowWrapper::new(surface))
-        .expect("AndroidSurface implements HasWindowHandle/HasDisplayHandle");
+        .expect("the platform surface implements HasWindowHandle/HasDisplayHandle");
     app.world_mut().spawn((window, PrimaryWindow, raw_handle));
 
     app.insert_resource(ClearColor(Color::srgb(0.02, 0.024, 0.04)));
@@ -167,6 +176,30 @@ pub fn build_app(
     app.add_systems(Last, (report_frame_stats, report_ready));
 
     app
+}
+
+/// The one wgpu backend the host's native window supports: Vulkan on Android, Metal on iOS.
+fn backend() -> Backends {
+    #[cfg(target_os = "android")]
+    {
+        Backends::VULKAN
+    }
+    #[cfg(target_os = "ios")]
+    {
+        Backends::METAL
+    }
+}
+
+/// Reader for the assets the app shipped, resolved per host (an `AAssetManager` or the app bundle).
+fn platform_asset_reader() -> Box<dyn bevy::asset::io::AssetReader> {
+    #[cfg(target_os = "android")]
+    {
+        Box::new(AndroidAssetReader)
+    }
+    #[cfg(target_os = "ios")]
+    {
+        Box::new(BundleAssetReader)
+    }
 }
 
 fn setup_scene(

@@ -13,7 +13,7 @@ import run.thespot.weft.core.game.WeftGameState
  * reports, and the reason the library could not be loaded - lives here instead, so the contract
  * stays provider-neutral and a screen that wants the extras can ask for them explicitly.
  *
- * Only the Android source set reports into it. On Desktop, iOS and the browser the values stay
+ * Only the Android and iOS source sets report into it. On Desktop and the browser the values stay
  * [BevyFrameStats.Unreported] and empty, because those targets host no Bevy runtime.
  *
  * ```kotlin
@@ -35,7 +35,8 @@ public object BevyRuntime {
      *
      * A leaf never ships the engine binary: an app builds it from `runtime/` and packages the
      * `.so`. A surface that finds this value set reports [WeftGameState.Error] with it instead of
-     * drawing a black rectangle.
+     * drawing a black rectangle. On iOS the failure is a link error in the app's own build instead,
+     * because a missing symbol there cannot be caught at runtime.
      */
     public val loadError: StateFlow<String?> = loadFailureState.asStateFlow()
 
