@@ -16,22 +16,22 @@ internal class IosBevyGameBridge : WeftGameBridge {
 
     override fun send(message: WeftGameMessage) {
         if (disposed) return
-        BevyIosNative.send(target = message.target, method = message.method, payload = message.payload)
+        BevyIosBindings.send(target = message.target, method = message.method, payload = message.payload)
     }
 
     override fun pause() {
         if (disposed) return
-        BevyIosNative.pause()
+        BevyIosBindings.pause()
     }
 
     override fun resume() {
         if (disposed) return
-        BevyIosNative.resume()
+        BevyIosBindings.resume()
     }
 
     override fun dispose() {
         if (disposed) return
         disposed = true
-        BevyIosNative.destroy()
+        BevyIosBindings.destroy()
     }
 }
