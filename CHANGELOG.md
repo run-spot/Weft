@@ -10,6 +10,11 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15 · `weft-bom:2026.12.15`
+
+A minor release: the Bevy engine leaf reaches iOS, so a Compose screen can host the same scene on
+both mobile platforms.
+
 ### Added
 
 - **`:weft-game:bevy` (iOS Metal surface)** — `weft-game-bevy` now runs the Bevy scene on iOS
