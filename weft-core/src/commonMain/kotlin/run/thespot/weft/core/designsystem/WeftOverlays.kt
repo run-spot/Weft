@@ -15,8 +15,10 @@ import kotlinx.coroutines.delay
 /**
  * Draws a modal bottom sheet from the bottom edge of the screen.
  *
- * The sheet is a modal surface: the content behind it is dimmed, a tap outside dismisses it, and
- * Android back and the iOS swipe/back affordance call [onDismissRequest]. The content is laid out in
+ * The sheet is a modal surface: the content behind it is dimmed, a tap outside dismisses it,
+ * dragging its handle (or the sheet itself, where the leaf draws no handle) down past the leaf's
+ * threshold dismisses it, and Android back and the iOS swipe/back affordance call
+ * [onDismissRequest]. The content is laid out in
  * a column above the bottom safe area, so a screen that opens a sheet from inside `WeftScaffold`
  * keeps its controls clear of the gesture bar.
  *
@@ -70,8 +72,8 @@ import kotlinx.coroutines.delay
  * and the navigation entry's own saved state carries it across dismissal.
  *
  * @param visible whether the sheet is shown; changing it to `false` dismisses it on every platform.
- * @param onDismissRequest called when the user dismisses the sheet: a scrim tap, Android back, or
- *   the system sheet's grabber or downward swipe.
+ * @param onDismissRequest called when the user dismisses the sheet: a scrim tap, a downward
+ *   handle drag, Android back, or the system sheet's grabber or downward swipe.
  * @param stateKey identity under which the content's `rememberSaveable` values are kept across
  *   dismissal and sheet swaps; `null` keeps nothing between openings.
  * @param content sheet content, laid out in a column.

@@ -100,7 +100,9 @@ A sheet, an action sheet, a dialog, and a snackbar are part of the design-system
 look and behave like the rest of the screen on every leaf and on both platforms.
 
 - **Bottom sheet:** `WeftBottomSheet(visible = ..., onDismissRequest = ...) { ... }` dims the screen,
-dismisses on a tap outside or back, and lays its content out above the bottom safe area.
+dismisses on a tap outside, a downward handle drag, or back, and lays its content out above the
+bottom safe area. On a wide window (Web, Desktop) the Montage sheet caps its width and centres
+instead of stretching edge to edge; do not add a width wrapper of your own around sheet content.
 - **Action sheet:** `WeftActionSheet(visible, onDismissRequest, actions, cancelLabel, anchor = ...)`
 for a short list of choices: change this, remove that, cancel. Rows are data, not a slot, because a
 system action sheet draws text-only rows — an action that needs an icon or a subtitle belongs in a

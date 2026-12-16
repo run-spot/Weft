@@ -326,33 +326,9 @@ private class MontageWeftDesignSystem(
         // KDoc records that decision and the one-line rollback.
         if (WeftGlassSheet(visible, onDismissRequest, modifier, content)) return
         if (!visible) return
-        val colors = DesignSystemTheme.colors
-        // montage-kmp 0.0.13 defines `materialDimmer` as an opaque dark token rather than a
-        // translucent scrim; clamp high-alpha values so the underlying screen stays visible.
-        val scrimColor = if (colors.materialDimmer.alpha >= 0.85f) {
-            colors.materialDimmer.copy(alpha = 0.52f)
-        } else {
-            colors.materialDimmer
-        }
-        Box(modifier = modifier.fillMaxSize()) {
-            // The scrim is a sibling below the sheet, so a tap on the sheet never reaches it.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(scrimColor)
-                    .clickable(onClick = onDismissRequest),
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .background(colors.backgroundElevatedNormal)
-                    .navigationBarsPadding()
-                    .padding(20.dp),
-                content = content,
-            )
-        }
+        // The Compose sheet caps its width and centres on wide windows (Web, Desktop) and
+        // dismisses from its handle drag; see MontageBottomSheet.
+        MontageBottomSheet(onDismissRequest = onDismissRequest, modifier = modifier, content = content)
     }
 
     @Composable
