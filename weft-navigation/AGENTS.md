@@ -11,6 +11,7 @@
 - `WeftNavController.kt` provides injected push, pop, and replacement operations, plus read-only `backStack` and `attached` streams, `publishBackStack`, and `awaitAttached` for callers that need the host's stack shape or readiness. Its interceptor list and `lastRefusal` report what an app's `WeftNavInterceptor` did with a request.
 - `WeftNavInterceptor.kt` defines the synchronous veto/rewrite contract: `WeftNavInterceptor`, `WeftNavInterception` (`Allow`/`Redirect`/`Refuse`), `WeftNavOrigin` (`Feature`/`DeepLink`/`Push`/`Host`), and `WeftNavRefusal` (`Refused`/`Redirected`).
 - `WeftNavResult.kt` defines results travelling back down the stack: `WeftNavResult` (`Value`/`Cancelled`/`TimedOut`/`Failed`), `WeftNavResultRegistry` (`newToken`/`await`/`deliver`/`cancel`/`cancelAll`), the `WeftNavController.popWithResult` extension, and `rememberWeftNavResult`.
+- `WeftHostBackInput.kt` connects embedded host buttons and gesture events through `WeftHostBackEffect`.
 - `WeftNavTransitions.kt` defines the default transitions and platform predictive-pop contract.
 
 ## Dependencies
