@@ -93,13 +93,16 @@ shows up as an empty page in a browser.
   place. `MontageActionSheetRows.kt` draws the Compose fallback: the same rows, 52 dp each, the
   actions in order, a divider, and the cancel row last.
 - `iosInterop/WeftGlassKit` is the Objective-C-visible Swift façade. `WeftGlassBar` owns the
-  `UIGlassEffect` material, the destination views, their taps, and their accessibility elements, and
+  native iOS 26 `UITabBar`, its items and its selection delegate, and
   exposes `hasGlass`, `heightWithBottomInset:`, `resetItems`,
   `appendItemWithLabel:icon:isEnabled:badge:`, `updateBadgeWithContainerColor:contentColor:`, and
   `updateSelectionWithIndex:tintColor:selectedTintColor:disabledTintColor:fontSize:bottomInset:`.
-  The badge is the bar's own 16 pt pill because this surface is not a `UITabBar` and has no
-  `badgeValue`; its geometry lives in the UIKit-free `WeftGlassBarBadgeMetrics`, so `swift test`
-  covers the anchoring and the width on a macOS host.
+  Configure the native items, including badgeValue, before setItems. Reapplying a title or
+  image immediately after attachment can shift the unselected labels on iOS 26. Preserve item
+  identity across selection changes and update an icon only when its source changes.
+  To check alignment, cold-launch with three labeled tabs, capture the first frame before any
+  interaction, then select each tab. Check that each title stays centered under its icon and
+  that all three titles share a baseline. The macOS metrics tests cannot exercise UIKit layout.
   Its geometry lives in the UIKit-free `WeftGlassBarMetrics`: on iOS 26 the material is the system's
   floating capsule (62 pt tall, 21 pt above the window edge, centred and narrowed to its
   destinations at a 21 pt minimum side inset, 4 pt inset around a 54 pt item), and

@@ -10,6 +10,13 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-18 · `weft-bom:2026.12.18`
+
+### Fixed
+
+- **Montage on iOS 26** keeps unselected tab labels centered under their icons on first layout.
+  The native glass tab bar now receives fully configured items and reuses unchanged icons.
+
 ### Changed
 
 - **`:weft-designsystem:montage` (bottom sheet)** — the Compose sheet now draws a drag handle:
