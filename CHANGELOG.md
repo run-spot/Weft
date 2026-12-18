@@ -8,6 +8,16 @@ semantic version supplied by the release tag; `weft-bom` carries a calendar vers
 version is `0`, a minor or patch release may still change behavior — every such change is listed under
 **Changed**.
 
+## [Unreleased]
+
+### Changed
+
+- **`:weft-designsystem:montage` (bottom sheet)** — the Compose sheet now draws a drag handle:
+  pulling it down past the threshold (or flinging it) slides the sheet away and calls
+  `onDismissRequest`, and a shorter pull springs back. On wide windows (Web, Desktop) the sheet
+  caps its width at 640 dp and centres over the scrim instead of stretching across the whole
+  page; phone widths are unchanged. The iOS 26 glass sheet is untouched.
+
 ## [0.12.0] - 2026-12-16 · `weft-bom:2026.12.16`
 
 A minor release that makes a screen's wait a designed state: the work that causes it is scheduled

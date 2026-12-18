@@ -128,6 +128,11 @@ shows up as an empty page in a browser.
   version, adds actions in order, sets `preferredAction` after them, stacks text fields, and
   reports each field's edit; its layout constants and rules live in `WeftAlertMetrics`, and the
   dismissal accounting it shares with the action sheet lives in `WeftAlertPresentation`.
+- `MontageBottomSheet.kt` is the Compose sheet every non-glass platform draws: a scrim that fades
+  with the drag, a sheet capped at `MontageBottomSheetMaxWidth` (640 dp) and centred on wide
+  windows so Web and Desktop do not stretch it edge to edge, and a handle row that owns the
+  downward drag-to-dismiss so scrolling content keeps its own gestures. The release threshold
+  (`montageBottomSheetShouldDismiss`) and the width cap are pinned by `MontageBottomSheetTest`.
 - `koin/MontageDesignSystemWeftContribution.kt` installs the plugin without configuration so an app
   can collect it with `getAll<WeftContribution>()`.
 - `koin/MontageDesignSystemKoinModule.kt` is the Koin Annotations module for this artifact.
