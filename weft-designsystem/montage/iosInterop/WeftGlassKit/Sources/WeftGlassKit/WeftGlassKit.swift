@@ -146,6 +146,7 @@ public final class WeftGlassBar: UIView, UITabBarDelegate {
     private var pendingBadges: [String?] = []
     private var pendingEnabled: [Bool] = []
     private var committedLabels: [String] = []
+    private var committedIcons: [UIImage] = []
     private var selectedIndex: Int32 = 0
     private var unselectedColor: UIColor = .secondaryLabel
     private var selectedColor: UIColor = .label
@@ -246,7 +247,8 @@ public final class WeftGlassBar: UIView, UITabBarDelegate {
 
         let existing = tabBar.items ?? []
         let itemsToUse: [UITabBarItem]
-        if existing.count == pendingLabels.count && committedLabels == pendingLabels {
+        let reuse = existing.count == pendingLabels.count && committedLabels == pendingLabels
+        if reuse {
             itemsToUse = existing
         } else {
             itemsToUse = pendingLabels.indices.map { pos in
@@ -257,13 +259,12 @@ public final class WeftGlassBar: UIView, UITabBarDelegate {
                 )
             }
             committedLabels = pendingLabels
-            tabBar.setItems(itemsToUse, animated: false)
         }
 
         for (pos, item) in itemsToUse.enumerated() where pendingLabels.indices.contains(pos) {
-            item.tag = pos
-            item.title = pendingLabels[pos]
-            item.image = scaledTabIcon(pendingIcons[pos])
+            if reuse, committedIcons[pos] !== pendingIcons[pos] {
+                item.image = scaledTabIcon(pendingIcons[pos])
+            }
             item.isEnabled = pendingEnabled[pos]
             item.badgeValue = pendingBadges[pos]
             item.badgeColor = badgeContainerColor
@@ -272,6 +273,11 @@ public final class WeftGlassBar: UIView, UITabBarDelegate {
                 for: .normal
             )
         }
+
+        // Configure items before attaching them. Reassigning title or image after
+        // setItems can displace unselected labels on the first iOS 26 layout.
+        committedIcons = pendingIcons
+        if !reuse { tabBar.setItems(itemsToUse, animated: false) }
 
         let targetIndex = Int(index)
         if itemsToUse.indices.contains(targetIndex) {
