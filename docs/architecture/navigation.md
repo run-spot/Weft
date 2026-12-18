@@ -110,6 +110,30 @@ Predictive back is platform-specific through `weftPlatformPredictivePopTransitio
 
 `WeftNavHost` uses these defaults. An app overrides `transitionSpec`, `popTransitionSpec`, or `predictivePopTransitionSpec` only with a recorded design decision.
 
+## Embedded hosts and Wasm
+
+A WebView can own the system back button even when Navigation 3 has a stack.
+Install one binding beside `WeftNavHost` under the same dispatcher owner. For a
+host whose listener registration returns an unsubscribe function:
+
+```kotlin
+val routes by controller.backStack.collectAsState()
+WeftHostBackEffect(enabled = routes.size > 1 || hasDismissibleOverlay) { input ->
+    host.subscribeBack(input::complete)
+}
+```
+
+An overlay must register its own NavigationEvent handler to consume back before
+the screen. Disable the subscription at the root to preserve the host's exit
+behavior. Use one event source per back action to avoid a second pop from
+browser history. The app owns the SDK adapter and its subscription lifetime.
+
+A button callback supplies only completion. If a host also supplies gesture
+samples, forward `start(event)`, `progress(event)`, then `cancel()` or
+`complete()` from the UI thread. The binding does not capture browser edge
+gestures or infer progress. During crossfades, set an opaque themed background
+on the host modifier so the WebView canvas cannot flash through both scenes.
+
 ## Observing the host: back stack and attach state
 
 Apps that need the stack shape instead of only its top route read `WeftNavController`'s two streams:
