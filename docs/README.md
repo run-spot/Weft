@@ -7,7 +7,10 @@
 
 ## Releases
 
-Current release: `0.12.1` on `weft-bom:2026.12.18`. Montage fixes the initial alignment of
+Current release: `0.12.2` on `weft-bom:2026.12.19`. [Navigation](architecture/navigation.md)
+adds an opt-in binding for embedded host back buttons and gesture events.
+
+Previous patch release: `0.12.1` on `weft-bom:2026.12.18`. Montage fixes the initial alignment of
 iOS 26 glass tab labels and adds drag-to-dismiss and a 640 dp width limit to Compose bottom sheets.
 
 Previous minor release: `0.12.0` on `weft-bom:2026.12.16`. `0.12.0` is a minor release on top of `0.11.0`:

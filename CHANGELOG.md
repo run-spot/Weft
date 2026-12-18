@@ -10,6 +10,14 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-18 · `weft-bom:2026.12.19`
+
+### Added
+
+- `weft-navigation` adds `WeftHostBackEffect` and `WeftHostBackInput` for embedded hosts.
+  A button can complete a back action, and a host with gesture samples can drive a preview
+  or cancel it through the same Navigation 3 dispatcher. Apps opt in and own the SDK listener.
+
 ## [0.12.1] - 2026-12-18 · `weft-bom:2026.12.18`
 
 ### Fixed

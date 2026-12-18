@@ -1,6 +1,6 @@
 {
   "name": "weft-app-builder",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "Design, build, and review Kotlin Multiplatform apps using the Weft app architecture.",
   "skills": "./skills/"
 }
