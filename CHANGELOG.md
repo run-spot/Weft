@@ -10,6 +10,17 @@ version is `0`, a minor or patch release may still change behavior — every suc
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-27 · `weft-bom:2026.12.27`
+
+### Added
+
+- Accessible `WeftIconButton` across all three design systems, including native Montage glass on iOS 26.
+
+### Changed
+
+- Custom design systems must implement `WeftDesignSystem.iconButton`. They can delegate to `WeftIconButtonDefaults.Content`.
+- Approve Coil 3 core only and scope project dependency and import checks to exclude standalone nested builds.
+
 ## [0.12.2] - 2026-12-18 · `weft-bom:2026.12.19`
 
 ### Added

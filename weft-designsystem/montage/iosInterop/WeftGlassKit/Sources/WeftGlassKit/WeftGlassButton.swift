@@ -87,6 +87,25 @@ public final class WeftGlassButtonView: UIButton {
         fatalError("WeftGlassButtonView is created in code only.")
     }
 
+    /// A single template image fills the circular control. UIKit owns taps and VoiceOver.
+    @objc(updateIcon:label:enabled:color:)
+    public func update(icon: UIImage, label: String, enabled: Bool, color: UIColor) {
+        guard #available(iOS 26.0, *) else { return }
+        var config = UIButton.Configuration.glass()
+        config.cornerStyle = .capsule
+        config.contentInsets = .zero
+        // Compose supplies a 72 pixel raster. Preserve the pixels at a 20 point display size.
+        let image = icon.cgImage.map {
+            UIImage(cgImage: $0, scale: CGFloat(max($0.width, $0.height)) / 20, orientation: icon.imageOrientation)
+        } ?? icon
+        config.image = image.withRenderingMode(.alwaysTemplate)
+        config.baseForegroundColor = color
+        configuration = config
+        isEnabled = enabled
+        accessibilityLabel = label
+        accessibilityTraits = enabled ? .button : [.button, .notEnabled]
+    }
+
     /// Sets the label, its type size, the enabled state, and the label colours.
     ///
     /// The label keeps the token's size and grows with Dynamic Type up to

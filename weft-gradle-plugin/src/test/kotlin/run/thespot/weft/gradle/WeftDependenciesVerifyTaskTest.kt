@@ -45,6 +45,7 @@ class WeftDependenciesVerifyTaskTest {
     fun approvingTheStandardGroupsPasses() {
         val project = project()
         listOf(
+            "io.coil-kt.coil3:coil-core:3.3.0",
             "run.thespot.weft:weft-core:0.1.0-SNAPSHOT",
             "run.thespot.weft:weft-map:0.1.0-SNAPSHOT",
             "run.thespot.weft:weft-designsystem-montage:0.1.0-SNAPSHOT",

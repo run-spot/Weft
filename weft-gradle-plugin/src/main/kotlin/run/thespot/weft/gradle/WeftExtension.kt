@@ -105,7 +105,7 @@ public abstract class WeftExtension @Inject constructor(project: Project) {
 
     /** Exact `group:name` modules `verifyWeftDependencies` approves beyond the allowed groups. */
     public val allowedDependencies: SetProperty<String> =
-        objects.setProperty(String::class.java).convention(emptyList())
+        objects.setProperty(String::class.java).convention(listOf("io.coil-kt.coil3:coil-core"))
 
     /**
      * Requires one Weft design system when this module directly declares Compose UI-layer artifacts.
