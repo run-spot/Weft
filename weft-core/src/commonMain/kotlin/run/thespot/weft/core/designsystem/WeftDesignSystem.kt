@@ -555,4 +555,15 @@ public interface WeftDesignSystem {
         modifier: Modifier,
         enabled: Boolean,
     )
+
+    /** Renders the icon, semantics and tap target as one control. */
+    @Composable
+    public fun iconButton(
+        icon: ImageVector,
+        contentDescription: String,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        variant: WeftButtonVariant,
+    )
 }

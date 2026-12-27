@@ -7,7 +7,7 @@
 
 ## Releases
 
-Current release: `0.12.2` on `weft-bom:2026.12.19`. [Navigation](architecture/navigation.md)
+Current release: `0.13.0` on `weft-bom:2026.12.27`. [Navigation](architecture/navigation.md)
 adds an opt-in binding for embedded host back buttons and gesture events.
 
 Previous patch release: `0.12.1` on `weft-bom:2026.12.18`. Montage fixes the initial alignment of

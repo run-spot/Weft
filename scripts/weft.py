@@ -1634,7 +1634,7 @@ kotlinx-serialization = "1.11.0"
 navigation3 = "1.2.0"
 lifecycle-navigation3 = "2.10.0"
 activity = "1.13.0"
-weft = "0.12.2"
+weft = "0.13.0"
 ktorfit = "2.7.5"
 
 [libraries]
@@ -3378,14 +3378,32 @@ def design_system_declarations(
     return found
 
 
+def independent_build_roots(project: Path) -> set[Path]:
+    """Standalone nested Gradle projects own their dependencies and imports."""
+    registered = {Path(name) for name in registered_module_directories(project)}
+    registered.update({Path("build-logic"), Path("buildSrc")})
+    roots = set()
+    for name in ("settings.gradle", "settings.gradle.kts"):
+        for settings in project.rglob(name):
+            root = settings.parent.relative_to(project)
+            if root.parts and settings.is_file() and not any(
+                module.is_relative_to(root) or root.is_relative_to(module) for module in registered
+            ):
+                roots.add(root)
+    return roots
+
+
 def verify_design_system_imports(project: Path, policy: dict[str, Any]) -> list[str]:
     """Rejects an app or feature module that imports an underlying design-system library."""
     errors: list[str] = []
     prefixes = tuple(policy.get("uiStack", {}).get("forbiddenImportPrefixes", []))
     if not prefixes:
         return errors
+    independent = independent_build_roots(project)
     for source_file in project.rglob("*.kt"):
         relative = source_file.relative_to(project)
+        if independent.intersection(relative.parents):
+            continue
         if any(part in {"build", ".gradle", ".git"} for part in relative.parts):
             continue
         if "weft-designsystem" in relative.parts:
@@ -3975,8 +3993,13 @@ def verify_project_dependencies(
     )
     design_systems: dict[str, list[str]] = {}
 
+    independent = independent_build_roots(project)
     for build_file in gradle_files:
         relative = build_file.relative_to(project)
+        if not build_file.is_file() or independent.intersection(relative.parents):
+            continue
+        if any(part in {"build", ".gradle", ".git"} for part in relative.parts):
+            continue
         if any(relative.parts[: len(server_root)] == server_root for server_root in server_roots):
             continue
         source = build_file.read_text(encoding="utf-8")

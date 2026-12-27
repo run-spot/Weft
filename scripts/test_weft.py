@@ -259,6 +259,27 @@ class RequiredAppStackTests(unittest.TestCase):
             catalog_path.write_text(catalog, encoding="utf-8")
         return project, profile
 
+    def test_coil_core_and_standalone_preview(self) -> None:
+        project, profile = self._project_with_dependency('"io.coil-kt.coil3:coil-core:3.3.0"')
+        (project / ".gradle").mkdir()
+        preview = project / "preview"
+        preview.mkdir()
+        (preview / "settings.gradle").touch()
+        (preview / "build.gradle").write_text(
+            'dependencies { implementation "run.thespot.montage:montage-kmp:0.0.13" }'
+        )
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertFalse(any("coil-core" in e or "preview/" in e for e in errors), errors)
+        with (project / "settings.gradle.kts").open("a") as settings:
+            settings.write('\ninclude(":preview")\n')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(any("preview/build.gradle" in e for e in errors), errors)
+
+    def test_coil_ui_is_not_approved(self) -> None:
+        project, profile = self._project_with_dependency('"io.coil-kt.coil3:coil-compose:3.3.0"')
+        errors = weft.verify_project_dependencies(project, profile)
+        self.assertTrue(any("unapproved dependency" in e and "coil-compose" in e for e in errors), errors)
+
     def test_androidx_material3_direct_dependency_is_forbidden(self) -> None:
         project, profile = self._project_with_dependency('"androidx.compose.material3:material3:1.3.0"')
         errors = weft.verify_project_dependencies(project, profile)

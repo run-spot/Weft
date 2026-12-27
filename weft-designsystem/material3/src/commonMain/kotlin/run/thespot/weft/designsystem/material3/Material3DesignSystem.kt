@@ -649,6 +649,20 @@ private class Material3WeftDesignSystem(
     }
 
     @Composable
+    override fun iconButton(
+        icon: ImageVector,
+        contentDescription: String,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        variant: WeftButtonVariant,
+    ) {
+        run.thespot.weft.core.designsystem.WeftIconButtonDefaults.Content(
+            icon, contentDescription, onClick, modifier, enabled, variant,
+        )
+    }
+
+    @Composable
     override fun button(
         text: String,
         onClick: () -> Unit,

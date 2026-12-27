@@ -109,6 +109,22 @@ class WeftDesignSystemTest {
     }
 
     @Test
+    fun iconButtonForwardsTheVectorLabelStateAndGlassRequest() {
+        val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
+        var taps = 0
+        compose {
+            WeftApp(weft) {
+                WeftIconButton(testNavIcon, "History", { taps++ }, enabled = false, variant = WeftButtonVariant.Glass)
+            }
+        }
+        assertEquals(testNavIcon, textSink.lastIcon)
+        assertEquals("History", textSink.lastButtonText)
+        assertEquals(false, textSink.lastButtonEnabled)
+        assertEquals(WeftButtonVariant.Glass, textSink.lastButtonVariant)
+        assertEquals(0, taps)
+    }
+
+    @Test
     fun weftButtonPassesItsVariantThroughToTheDesignSystem() {
         val weft = Weft { install(FirstDesignSystem) { darkTheme = false } }
         textSink.buttonCalls = 0
@@ -1348,6 +1364,7 @@ private class RecordingTextSink {
     var buttonCalls: Int = 0
     var lastButtonText: String? = null
     var lastButtonEnabled: Boolean? = null
+    var lastIcon: ImageVector? = null
     var lastButtonVariant: WeftButtonVariant? = null
     var lastButtonOnClick: (() -> Unit)? = null
     var sliderCalls: Int = 0
@@ -1613,6 +1630,19 @@ internal class FakeDesignSystem(
         textSink.lastSegmentedControlSelectedIndex = selectedIndex
         textSink.lastSegmentedControlOnSelect = onSelect
         textSink.lastSegmentedControlEnabled = enabled
+    }
+
+    @Composable
+    override fun iconButton(
+        icon: ImageVector,
+        contentDescription: String,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        variant: WeftButtonVariant,
+    ) {
+        textSink.lastIcon = icon
+        button(contentDescription, onClick, modifier, enabled, variant)
     }
 
     @Composable

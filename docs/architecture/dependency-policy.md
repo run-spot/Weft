@@ -81,3 +81,9 @@ Weft app convention plugins apply `:weft-gradle-plugin` (`id("run.thespot.weft.v
 Measured on 2026-12-02 on macOS x86_64 with AGP 9.3.1 and Gradle 9.7.0: Kotlin 2.4.21 / Compose Multiplatform 1.12.1 compiled Montage 0.0.12 `DesignSystemTheme` and `WantedButton` when Compose runtime/UI 1.12.1 were explicitly declared. The 0.0.12 module metadata declares Compose dependencies with `implementation` scope only. The design-system adapters pin one underlying library each (`montage-kmp:0.0.12`, `org.jetbrains.compose.material3:material3:1.9.0`, `top.yukonga.miuix.kmp:miuix-ui:0.9.4`) and the Weft `verify` build compiles all three for Android and iOS; that CI result is the support claim. This measurement alone is not one.
 
 Reviewed 2026-12-02.
+
+### Image loading and standalone builds
+
+The default policy approves `io.coil-kt.coil3:coil-core` for image loading. It does not approve Coil UI libraries.
+The CLI excludes standalone nested Gradle builds with their own settings from app dependency and UI import checks.
+Register app modules and included builds explicitly in `settings.gradle.kts` so they remain in scope.

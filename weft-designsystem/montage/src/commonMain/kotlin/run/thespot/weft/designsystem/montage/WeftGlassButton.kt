@@ -2,6 +2,7 @@ package run.thespot.weft.designsystem.montage
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -40,6 +41,16 @@ internal val MontageGlassButtonVerticalPadding: Dp = 10.dp
 @Composable
 internal expect fun WeftGlassButton(
     text: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+): Boolean
+
+
+@Composable
+internal expect fun WeftGlassIconButton(
+    icon: ImageVector,
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier,
     enabled: Boolean,
